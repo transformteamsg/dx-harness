@@ -5,7 +5,7 @@ description: 'Use when asked to review a pull request or merge request, posting 
 
 # Code review
 
-Reviews a pull request with 8 angles across its diff and posts findings as inline comments on the request. Works on GitHub pull requests and GitLab merge requests.
+Reviews a pull request's diff from each of the review angles below and posts findings as inline comments on the request. Works on GitHub pull requests and GitLab merge requests.
 
 Reads and reports only. Never edits a file, never commits, never issues a merge verdict.
 
@@ -41,17 +41,35 @@ Approve better, not perfect. The bar is whether the change leaves the system hea
 
 ---
 
+## Reading repository files
+
+Read every file of the reviewed repository at `{head_sha}`, from sequence step 2: `REVIEW.md`, the manifest, each file a finding cites, and the callers, helpers, and sibling files an angle searches. Never read them from the working directory.
+
+Check these in order and take the first that fits:
+
+- **`git remote get-url origin` names the reviewed repository** → run `git fetch origin {head_sha}` once. Read a file with `git show {head_sha}:<path>`, and search with `git grep <pattern> {head_sha}`.
+- **Otherwise** → before the first read, run `git clone --no-checkout <repository URL> <new temporary directory>` outside the working directory, then `git -C <that directory> fetch origin {head_sha}`. Read and search in that clone with the `git` commands above, each run as `git -C <that directory> ...`.
+- **The clone or the fetch fails** → read each file with the "Read a file at a commit" command in `pr-mechanics.md` § Reviewing a request. Run no search, but keep reading files at known paths. Say on the summary's Skipped line that the searches did not run.
+
+Each read has one of three results:
+
+- **Returns the file.**
+- **The path does not exist at `{head_sha}`**: `git show` says the path does not exist in the commit, or `gh api` fails with `(HTTP 404)`.
+- **Fails**: any other error. A path that is a directory at `{head_sha}` returns no file, so it counts as a failed read.
+
+---
+
 ## Analysis
 
 Run on the diff from sequence step 4, then return to the sequence.
 
 ### Before step 1: the repository's review instructions
 
-Read `REVIEW.md` at the repository root. Only the root file; ignore any nested one.
+Read `REVIEW.md` at the repository root, per Reading repository files. Only the root file; ignore any nested one.
 
-- **Present and readable** → apply it for the rest of the run. It can add rules to check and paths to skip.
-- **Present but unreadable** → stop the review, name the file and the error, post nothing.
-- **Absent** → run as this file describes, and say nothing about it.
+- **The read returns the file** → apply it for the rest of the run. It can add rules to check and paths to skip.
+- **The read fails** → stop the review, name the file and the error, post nothing.
+- **The path does not exist at `{head_sha}`** → run as this file describes, and say nothing about it. A `REVIEW.md` in the working directory does not change this.
 
 Skip rules act on the diff: remove every matching path before step 1, so no angle sees them and they consume no candidate ceiling or nit budget. Record the skipped paths for the summary.
 
@@ -60,7 +78,7 @@ A finding produced by a rule from `REVIEW.md` names that rule.
 ### The steps
 
 1. Run the issue and test plan check (below). It must complete before the angles.
-2. Run all 8 review angles (below) on the diff. Collect candidates with `file`, `line`, `summary`, `failure_scenario`, and a severity from the table above.
+2. Run every review angle (below) on the diff. Collect candidates with `file`, `line`, `summary`, `failure_scenario`, and a severity from the table above.
    - **Raise every candidate the angle finds, then trim.** Do not stop looking at a count. Rank what the angle raised, carry the top 6 forward, and record the angle name and the number trimmed for the summary. The ceiling bounds what is posted, not what is examined: an angle that stops analysing at its sixth candidate loses the seventh defect outright instead of deferring it.
 3. Deduplicate:
    - **Within the candidate list** — same defect at the same location, keep one.
@@ -75,18 +93,20 @@ A finding produced by a rule from `REVIEW.md` names that rule.
 5. **Verify each surviving candidate in one pass.** Take one candidate, do all three parts below on it, then take the next.
 
    **Part 1. Label it CONFIRMED, PLAUSIBLE, or REFUTED**, and carry the label into the comment.
-   - **CONFIRMED** requires evidence, not inference: for a behaviour claim, hold the `file:line` that establishes it. A function named `validateInput` is not evidence that it validates.
+   - **CONFIRMED** requires evidence, not inference: for a behaviour claim, hold the `file:line` that establishes it, read per Reading repository files. A function named `validateInput` is not evidence that it validates.
+   - **A read that fails is no citation.** A claim whose evidence is only in that file is uncited.
    - **A behaviour claim with no citation is dropped**, not downgraded. It never posts and never reaches the summary counts.
    - **PLAUSIBLE by default:** races, nil on rare-but-reachable paths, falsy-zero, off-by-one, regex missing anchor. These post, labelled as plausible. The default yields to evidence: a cited line that settles one makes it CONFIRMED. The shape of the defect never decides the label on its own.
    - **A Removed behaviour finding cites the removal in the diff**, not the file.
    - **REFUTED only when provably wrong** — cite the line or invariant that rules it out.
    - **Drop a REFUTED candidate here**, and run neither part below on it.
 
-   Citations are required for behaviour claims only. For Simplification, Reuse, and Altitude, the diff is the evidence.
+   Citations are required for behaviour claims only. For Simplification, Reuse, Test quality, and Altitude, the diff is the evidence. For Requirement match, the contract item and the diff line are the evidence: a Requirement match finding whose diff line contradicts the quoted item, or adds what the item does not ask for, is CONFIRMED.
 
-   **Part 2. Validate the suggestion against the repo's manifest**, only where the suggestion names a library, a library API, or a shell command. Skip it for any other suggestion. Where it applies, read the manifest (`package.json`, `go.mod`, `requirements.txt`, `Gemfile`):
+   **Part 2. Validate the suggestion against the repo's manifest**, only where the suggestion names a library, a library API, or a shell command. Skip it for any other suggestion. Where it applies, read the manifest (`package.json`, `go.mod`, `requirements.txt`, `Gemfile`) per Reading repository files:
    - **Found** → check any library named in the suggestion exists at the installed version; revise it, or note the upgrade it needs.
    - **None** → note that no manifest was found, and trace any shell command in the suggestion against the failure modes described.
+   - **The read fails** → note that the manifest could not be read, and name no installed version. The review continues.
 
    **Part 3. Classify the agent pattern, only where sequence step 4 fetched an overlay.** With no overlay, skip this part, and the finding carries no Recurring pattern line. Where it applies, match the finding's `Pattern name` / `Trigger` against two sources read together:
    - the reviewed repository's `review/agent-patterns.md`, fetched in sequence step 4 — **never read from disk**
@@ -106,11 +126,11 @@ Steps, the shape-to-contract table, and the exact prompts: [references/issue-and
 
 ## Review angles
 
-Eight, run by analysis step 2: Line-by-line, Removed behaviour, Security, Cross-file, Reuse, Simplification, Efficiency, Altitude.
+Run by analysis step 2: Line-by-line, Removed behaviour, Requirement match, Test quality, Security, Cross-file, Reuse, Simplification, Efficiency, Altitude.
 
 Design is not among them. Send a design question to the design skills.
 
-Checklists, and the severity floor Security sets: [references/review-angles.md](references/review-angles.md). Run all eight.
+Checklists, and the severity floor Security sets: [references/review-angles.md](references/review-angles.md). Run every angle.
 
 **Correctness first.** On the lower-altitude angles (Simplification, Reuse, Efficiency, Altitude), raise only genuine problems, not cosmetic preferences.
 
@@ -118,7 +138,7 @@ Checklists, and the severity floor Security sets: [references/review-angles.md](
 
 ## The review sequence
 
-Source the diff from the forge's CLI. The branch is never checked out and no file is written.
+Source the diff from the forge's CLI. The branch is never checked out and no working-tree file is written.
 
 Write every `summary`, `failure_scenario`, and outcome line following [House
 style](../../../procedures/house-style.md). The structural format each comment
@@ -218,9 +238,9 @@ The second line goes on an inline finding only, and the summary comment omits it
 
 **Scope:** the nit cap and the re-review rule run at analysis step 4, before verification. Every Important and Pre-existing candidate is verified unless the overlay suppresses its pattern, and every one that survives verification posts
 
-**Repository instructions:** only the root `REVIEW.md` is read. A finding from one of its rules names that rule. Skipped paths leave the diff before any angle sees them, and the summary reports them
+**Repository instructions:** only the root `REVIEW.md` at `{head_sha}` is read. A finding from one of its rules names that rule. Skipped paths leave the diff before any angle sees them, and the summary reports them
 
-**Repository identity:** the reviewed repository comes from the pull request, never the working directory (resolution and the `--repo` discipline live in `pr-mechanics.md`). The pattern overlay is fetched from that repository, never read from disk
+**Repository identity:** the reviewed repository comes from the pull request, never the working directory (resolution and the `--repo` discipline live in `pr-mechanics.md`). Every file of it is read at `{head_sha}`, and the pattern overlay is fetched from it, never read from disk
 
 **Working tree:** never edit, create, or commit a file, including `review/agent-patterns.md`
 

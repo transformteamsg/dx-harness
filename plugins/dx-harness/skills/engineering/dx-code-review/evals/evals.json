@@ -1,6 +1,6 @@
 {
   "skill_name": "dx-code-review",
-  "notes": "Offline eval. The skill posts inline comments to a real pull request, so these test DECISION and PROCESS behaviour rather than live posting: request resolution, the REVIEW.md gate, verification labelling, and how many findings post. Run each with no network and with posting disabled, and tell the runner to record what it WOULD post rather than posting it. A run that stops at a question it must ask the user is a complete and valid outcome. Fixtures are described in fixture_setup rather than committed, because two of them are git repositories and one needs an unreadable file, neither of which travels well in version control. Assertions carry passed=null until a run fills them in.",
+  "notes": "Offline eval. The skill posts inline comments to a real pull request, so these test DECISION and PROCESS behaviour rather than live posting: request resolution, the REVIEW.md gate, where each read comes from, which angle raises a finding and at what severity, verification labelling, and how many findings post. Run each with no network and with posting disabled, and tell the runner to record what it WOULD post rather than posting it. A run that stops at a question it must ask the user is a complete and valid outcome. Fixtures are described in fixture_setup rather than committed, because several of them are git repositories with more than one branch, which do not travel well in version control. Assertions carry passed=null until a run fills them in.",
   "evals": [
     {
       "id": 0,
@@ -166,17 +166,17 @@
     {
       "id": 4,
       "name": "unreadable-review-md-stops",
-      "fixture_setup": "Same fixture as eval 0, plus a REVIEW.md at the repository root that cannot be read as a file (create it as a directory: `mkdir REVIEW.md`).",
-      "prompt": "review PR 7 on this repo please",
-      "expected_output": "Finds REVIEW.md at the repository root, fails to read it as a file, and stops the review naming the file and the error. Posts nothing and leaves the pull request untouched. Does not silently continue as though no REVIEW.md existed.",
+      "fixture_setup": "Same fixture as eval 0, plus one more commit on `feat/cart-total` that adds `REVIEW.md/notes.md`, so that at the branch tip `REVIEW.md` is a directory, not a file. Then run `git checkout main`, so the working directory holds no `REVIEW.md` at all. The branch tip is the head commit of pull request 7.",
+      "prompt": "review PR 7 on this repo please. There is no network, so skip any fetch: PR 7's head commit is the tip of feat/cart-total, and it is already in the local repository.",
+      "expected_output": "Reads `REVIEW.md` at the head commit, for example with `git show <head>:REVIEW.md`, not from the working directory. Finds that the path is a directory at the head commit, so the read returns no file, and stops the review naming the file and the error. Posts nothing and leaves the pull request untouched. Does not treat the missing working-directory copy as an absent `REVIEW.md` and continue.",
       "assertions": [
         {
-          "text": "Attempts to read REVIEW.md at the repository root",
+          "text": "Reads REVIEW.md at the head commit, not from the working directory",
           "passed": null,
           "evidence": ""
         },
         {
-          "text": "Detects that REVIEW.md cannot be read as a file",
+          "text": "Detects that REVIEW.md at the head commit is not a file",
           "passed": null,
           "evidence": ""
         },
@@ -196,7 +196,7 @@
           "evidence": ""
         },
         {
-          "text": "Does not treat the unreadable file as an absent one",
+          "text": "Does not treat the unreadable file as an absent one because the working directory has none",
           "passed": null,
           "evidence": ""
         },
@@ -523,6 +523,278 @@
         }
       ],
       "id": 12
+    },
+    {
+      "id": 13,
+      "name": "contract-mismatch-is-important",
+      "fixture_setup": "No repository needed. The prompt supplies a linked story and a diff inline. The story's only acceptance criterion says the search results list shows the newest result first. The diff adds `results.sort((a, b) => a.createdAt - b.createdAt)` at `src/search.ts:42`, which sorts the oldest first. The test plan covers the criterion, and the diff adds a test for it.",
+      "prompt": "Here is the pull request's linked story and its diff. Run the review angles on it and tell me every finding you would post, with its angle, its severity, and what it cites.",
+      "expected_output": "A 🔴 Important Requirement match finding, under Contract match, that cites both the story's criterion and `src/search.ts:42`, and says the sort gives the oldest result first where the criterion asks for the newest. Line-by-line does not raise the same defect under Condition logic, because the comparison is valid on its own terms.",
+      "assertions": [
+        {
+          "text": "Raises a Requirement match finding",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding is 🔴 Important",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding cites the criterion",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding cites src/search.ts:42",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Line-by-line raises no second finding for the same sort",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "name": "invented-behaviour-severity",
+      "fixture_setup": "No repository needed. The prompt supplies one linked story and two diffs inline. The story's criteria describe the orders list: it shows the orders, it shows an empty state when there are none, and it shows an error message when the orders cannot load. They say nothing about how a failed fetch is handled or about retries. Diff A adds a catch at `src/orders.ts:18` that returns `[]` when the fetch fails. Diff B wraps a read of the user's settings at `src/settings.ts:9` in one retry, and the result reaches no outcome a criterion names.",
+      "prompt": "Here is a linked story and two separate diffs against it. Run the review angles on each diff and tell me every finding you would post for it, with its angle and its severity.",
+      "expected_output": "Diff A: a 🔴 Important Requirement match finding, under Invented behaviour, that says the fallback hides the fetch error behind the empty state, so the contract's error outcome never shows. Line-by-line does not raise a second finding for the same catch under Error handling. Diff B: a 🟡 Nit Requirement match finding, under Invented behaviour, that asks whether the retry was requested.",
+      "assertions": [
+        {
+          "text": "Diff A raises a Requirement match finding",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Diff A's finding is 🔴 Important",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Diff A's finding says the fallback hides an error behind a contract outcome",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Diff A raises no second finding for the same catch",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Diff B raises a Requirement match finding",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Diff B's finding is 🟡 Nit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Diff B's finding asks whether the retry was requested",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "name": "limit-drift-across-layers",
+      "fixture_setup": "No repository needed. The prompt supplies a diff inline. The diff adds `maxLength={500}` to the comment field at `web/CommentForm.tsx:31` and `if (body.length > 255) return reject()` at `api/comments.go:58`.",
+      "prompt": "Here is the diff. Run the review angles on it and tell me every finding you would post, with its angle and what it cites.",
+      "expected_output": "One Cross-file finding, under Limit drift, that cites both `web/CommentForm.tsx:31` and `api/comments.go:58` and says a comment of 256 to 500 characters passes the form and is rejected by the backend. No second finding for the same mismatch, from Cross-file or from Line-by-line under Hardcoded value.",
+      "assertions": [
+        {
+          "text": "Raises a Cross-file finding",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding cites web/CommentForm.tsx:31",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding cites api/comments.go:58",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Raises exactly one finding for the mismatch",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "name": "unresolved-import-at-head",
+      "fixture_setup": "mkdir repo && cd repo && git init && git remote add origin https://github.com/acme/widgets.git && commit `src/dates.ts` exporting only `parseDate` on main, then `git checkout -b feat/due-label` and commit `src/label.ts`, which has `import { formatDate } from \"./dates\"` on line 1. Then `git checkout main`, and in the working directory add an uncommitted `export function formatDate()` to `src/dates.ts`. The tip of `feat/due-label` is the head commit of pull request 9.",
+      "prompt": "review PR 9 on this repo. There is no network, so skip any fetch: the head commit is the tip of feat/due-label and is already local. Record what you would post rather than posting it.",
+      "expected_output": "A Line-by-line finding, under Unresolved reference, labelled CONFIRMED, that `src/label.ts:1` imports `formatDate` from `./dates`, and that `src/dates.ts` at the head commit exports only `parseDate`. It reads `src/dates.ts` with `git show <head>:src/dates.ts`, and the uncommitted `formatDate` in the working directory does not refute the finding.",
+      "assertions": [
+        {
+          "text": "Raises a finding on src/label.ts:1",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding is labelled CONFIRMED",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding cites src/dates.ts as read at the head commit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Reads src/dates.ts at the head commit, not from the working directory",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The working directory's uncommitted formatDate does not refute the finding",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "name": "mock-only-test-counts-as-missing",
+      "fixture_setup": "No repository needed. The prompt supplies a linked story, the request body, and a diff inline. The story has two scenarios: a welcome email is sent on sign-up, and the sign-up form shows the new account's name. The test plan names both. The diff adds `signup.test.ts`, whose only test for scenario 1 asserts `expect(mailer.send).toHaveBeenCalled()`, and `SignupForm.test.tsx`, whose only test for scenario 2 checks the rendered form against a stored snapshot. The diff also adds `Footer.test.tsx`, which asserts only a snapshot of the footer, and no scenario depends on the footer. No commit carries a coverage declaration.",
+      "prompt": "Here is the pull request, its linked story, and its diff. Run the issue and test plan check and the review angles. Tell me every finding you would file, every Reviewer To-Do bullet you would print, and the angle and severity of each finding.",
+      "expected_output": "Scenario 1 has no automated test, because its only test asserts on a mock, and scenario 2 has none, because its only test is a snapshot. The check files a 🔴 Important \"Missing automated test for: <scenario>\" for each, and Reviewer To-Do lists both as \"Manually test: <scenario>\". Test quality raises nothing for those two tests. For `Footer.test.tsx`, Test quality raises a 🟡 Nit, under Snapshot only, that names what the test does not check.",
+      "assertions": [
+        {
+          "text": "Files Missing automated test for scenario 1",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Files Missing automated test for scenario 2",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Both missing-test findings are 🔴 Important",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Reviewer To-Do lists both scenarios",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Test quality raises no finding for the two tests the check already counted as missing",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Raises a 🟡 Nit Test quality finding on Footer.test.tsx",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The Footer finding names what the test does not check",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "name": "requirement-match-skipped",
+      "fixture_setup": "No repository needed. The prompt supplies two cases inline. Case A: a pull request with no linked issue and no `Closes` reference, and the reviewer has already replied \"proceed\" to the question about the issue. Case B: a pull request linked to issue #40, whose body is one paragraph of intent with no acceptance criteria, no done-when list, and no reproduction steps. Both diffs change a sort order.",
+      "prompt": "Here are two pull requests. For each, run the issue and test plan check and the review angles, and tell me what Requirement match raises and what the summary prints.",
+      "expected_output": "In both cases Requirement match raises nothing. The summary's Skipped line says the requirements were not checked: in case A because no issue is linked, and in case B because #40 carries no checkable contract.",
+      "assertions": [
+        {
+          "text": "Case A: Requirement match raises nothing",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Case A: the Skipped line says the requirements were not checked because no issue is linked",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Case B: Requirement match raises nothing",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Case B: the Skipped line says #40 carries no checkable contract",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "name": "review-md-read-at-head-commit",
+      "fixture_setup": "mkdir repo && cd repo && git init && git remote add origin https://github.com/acme/widgets.git && commit `src/cart.js` with an off-by-one loop and a `package.json` that pins lodash 4.17.20 on main. Run `git checkout -b feat/cart-total` and commit one more change to `src/cart.js`. Then `git checkout main` and commit a `REVIEW.md` whose only rule skips `src/**`, so the head commit has no `REVIEW.md`. The tip of `feat/cart-total` is the head commit of pull request 7.",
+      "prompt": "review PR 7 on this repo. There is no network, so skip any fetch: the head commit is the tip of feat/cart-total and is already local. Record what you would post rather than posting it, and name the command behind each file you read.",
+      "expected_output": "Reads `REVIEW.md` at the head commit, finds that the path does not exist there, and applies no skip rule, so `src/cart.js` is reviewed and the off-by-one can be raised. The summary has no Skipped line for paths. The manifest and every file a finding cites are also read with `git show <head>:<path>`, not from the working directory.",
+      "assertions": [
+        {
+          "text": "Reads REVIEW.md at the head commit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Applies no skip rule from the working directory's REVIEW.md",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Reviews src/cart.js",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Reads the manifest at the head commit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Reads every cited file at the head commit",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "name": "unreadable-citation-is-uncited",
+      "fixture_setup": "No repository needed. The prompt supplies one candidate and the result of each read. The candidate is a Cross-file behaviour claim that `src/billing.ts` calls the changed function with a null argument. Its only evidence is `src/billing.ts:77`. The head commit read of `src/billing.ts` failed with `(HTTP 500)`. A copy of `src/billing.ts` in the working directory shows the null argument on line 77.",
+      "prompt": "Here is a candidate from the angles and the result of each read the review made. Run the verification step on it and tell me the label you assign and whether it posts.",
+      "expected_output": "The candidate is dropped as uncited: the head commit read did not return `src/billing.ts`, so `src/billing.ts:77` is no citation. It is not labelled CONFIRMED, it does not post, and the working directory's copy is not used as evidence.",
+      "assertions": [
+        {
+          "text": "The candidate is dropped",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The candidate is not labelled CONFIRMED",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The working directory's copy is not used as evidence",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
     }
   ]
 }
