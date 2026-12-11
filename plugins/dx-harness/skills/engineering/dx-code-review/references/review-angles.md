@@ -15,7 +15,7 @@ Look for defects in individual statements or small expressions.
 - **Error handling:** catch block that swallows the error (no re-throw, no log, no observable side-effect), error return value ignored at the call site, Go `err` assigned and never checked, unhandled promise rejection, `defer`/`recover` that swallows a panic without logging it. This item owns every catch or handler the diff adds, even where it wraps code that used to propagate. Where the diff deletes a re-throw, log, or check, Removed behaviour owns it. A fallback that changes an outcome the linked issue's contract defines is Requirement match's, under Invented behaviour
 - **Type coercion:** implicit comparison between incompatible types, string + number concatenation where arithmetic addition was intended
 - **Mutation:** function modifying an argument it doesn't own, shared collection mutated during iteration
-- **Unresolved reference:** a new import, call, or config key that does not resolve at the head commit: an export the module does not have, a method its type does not define, a key no config reader reads, or a library API the manifest's pinned version does not ship. Read the target at the head commit, per Reading repository files in `SKILL.md`, and cite it as read there
+- **Unresolved reference:** a new import, call, or config key that does not resolve at the head commit: an export the module does not have, a method its type does not define, a key no config reader reads, or a library API the manifest's pinned version does not ship. Read the target at the head commit, per Reading repository files in `SKILL.md`, and cite it as read there. Where the target file does not exist at the head commit, that read result is the citation
 - **Hardcoded value:** an inline URL, timeout, retry count, page size, or role or permission string that the diff adds to production code. Always 🟡 Nit. Where the value differs from the same limit in another layer, it is Cross-file's, under Limit drift, and this item raises nothing for it
 
 ### Removed behaviour
@@ -36,7 +36,7 @@ Look for behaviour that contradicts the linked issue's contract, or that the con
 Run this angle only where that check resolved a linked issue with a checkable contract. Otherwise raise nothing, and record for the summary's Skipped line that the requirements were not checked: no issue is linked, or the issue carries no checkable contract.
 
 - **Contract match:** compare each condition, calculation, threshold, sort order, and state transition that the diff adds or changes with the contract items. A contradiction is 🔴 Important, and cites both the contract item and the line. A condition that is wrong whatever the contract says, such as an inverted operator, is Line-by-line's, under Condition logic
-- **Invented behaviour:** behaviour the contract does not ask for, such as a retry, a fallback, a cache, a default sort or filter, or an extra flag. A log, metric, or trace line is not behaviour here. Where it changes an outcome that a contract item defines, or when that outcome shows, it is 🔴 Important, and names that outcome: a fallback that returns an empty list on a failed fetch hides the error behind the contract's empty result. Otherwise it is a 🟡 Nit that asks whether the behaviour was requested
+- **Invented behaviour:** behaviour the contract does not ask for, such as a retry, a fallback, a cache, a default sort or filter, or an extra flag. A log, metric, or trace line is not behaviour here. Where it changes an outcome that a contract item defines, or delays it where the item names no delay, it is 🔴 Important, and names that outcome: a fallback that returns an empty list on a failed fetch hides the error behind the contract's empty result. Otherwise it is a 🟡 Nit that asks whether the behaviour was requested
 
 ### Test quality
 
@@ -82,8 +82,8 @@ Look for new code that duplicates something that existed before this diff, or th
 - **Custom error types:** does this code define a new error class or sentinel value that already exists elsewhere in the codebase?
 - **Parsing / serialisation:** does this code re-implement data transformation that a shared formatter or library already provides?
 - **Validation:** does this code validate inputs in a way an existing validator already handles?
-- **File placement and naming:** is a new file outside the folder that the existing files of its kind share, or named against their pattern, such as `userService.ts` beside `order-service.ts`? Raise one finding for each file. A helpers or utils module is Second helpers module's, not this item's. Always 🟡 Nit
-- **Second helpers module:** does the diff add a helpers or utils module beside one that exists? Always 🟡 Nit
+- **File placement and naming:** is a new file outside the folder that the existing files of its kind share, or named against their pattern, such as `userService.ts` beside `order-service.ts`? Raise one finding for each file. For a helpers or utils module, check the name only: Second helpers module owns where it sits. Always 🟡 Nit
+- **Second helpers module:** does the diff add a helpers or utils module while one exists anywhere in the repository? Always 🟡 Nit
 
 ### Simplification
 
