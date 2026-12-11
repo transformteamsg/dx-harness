@@ -80,3 +80,25 @@ describe("the review files name the angles rather than count them", () => {
     }
   });
 });
+
+/* The Angle column of a pattern table, one value per `AP-NNN` row. */
+function patternAngles(file: string) {
+  const values = read(file)
+    .split("\n")
+    .filter((line) => line.startsWith("| AP-"))
+    .map((line) => line.split("|")[2].trim());
+  expect(values.length, `${file} has no pattern rows`).toBeGreaterThan(0);
+  return values;
+}
+
+describe("every agent pattern names an angle that exists", () => {
+  it.each([`${REVIEW}/references/agent-pattern-standard.md`, "review/agent-patterns.md"])(
+    "%s",
+    (file) => {
+      const known = angles();
+      for (const angle of patternAngles(file)) {
+        expect(known, `${file} names the angle "${angle}"`).toContain(angle);
+      }
+    },
+  );
+});
