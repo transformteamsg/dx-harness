@@ -5,7 +5,7 @@ description: 'Use when asked to review a pull request or merge request, posting 
 
 # Code review
 
-Reviews a pull request with 8 angles across its diff and posts findings as inline comments on the request. Works on GitHub pull requests and GitLab merge requests.
+Reviews a pull request's diff from each of the review angles below and posts findings as inline comments on the request. Works on GitHub pull requests and GitLab merge requests.
 
 Reads and reports only. Never edits a file, never commits, never issues a merge verdict.
 
@@ -60,7 +60,7 @@ A finding produced by a rule from `REVIEW.md` names that rule.
 ### The steps
 
 1. Run the issue and test plan check (below). It must complete before the angles.
-2. Run all 8 review angles (below) on the diff. Collect candidates with `file`, `line`, `summary`, `failure_scenario`, and a severity from the table above.
+2. Run every review angle (below) on the diff. Collect candidates with `file`, `line`, `summary`, `failure_scenario`, and a severity from the table above.
    - **Raise every candidate the angle finds, then trim.** Do not stop looking at a count. Rank what the angle raised, carry the top 6 forward, and record the angle name and the number trimmed for the summary. The ceiling bounds what is posted, not what is examined: an angle that stops analysing at its sixth candidate loses the seventh defect outright instead of deferring it.
 3. Deduplicate:
    - **Within the candidate list** — same defect at the same location, keep one.
@@ -82,7 +82,7 @@ A finding produced by a rule from `REVIEW.md` names that rule.
    - **REFUTED only when provably wrong** — cite the line or invariant that rules it out.
    - **Drop a REFUTED candidate here**, and run neither part below on it.
 
-   Citations are required for behaviour claims only. For Simplification, Reuse, and Altitude, the diff is the evidence.
+   Citations are required for behaviour claims only. For Simplification, Reuse, Test quality, and Altitude, the diff is the evidence.
 
    **Part 2. Validate the suggestion against the repo's manifest**, only where the suggestion names a library, a library API, or a shell command. Skip it for any other suggestion. Where it applies, read the manifest (`package.json`, `go.mod`, `requirements.txt`, `Gemfile`):
    - **Found** → check any library named in the suggestion exists at the installed version; revise it, or note the upgrade it needs.
@@ -106,11 +106,11 @@ Steps, the shape-to-contract table, and the exact prompts: [references/issue-and
 
 ## Review angles
 
-Eight, run by analysis step 2: Line-by-line, Removed behaviour, Security, Cross-file, Reuse, Simplification, Efficiency, Altitude.
+Run by analysis step 2: Line-by-line, Removed behaviour, Requirement match, Test quality, Security, Cross-file, Reuse, Simplification, Efficiency, Altitude.
 
 Design is not among them. Send a design question to the design skills.
 
-Checklists, and the severity floor Security sets: [references/review-angles.md](references/review-angles.md). Run all eight.
+Checklists, and the severity floor Security sets: [references/review-angles.md](references/review-angles.md). Run every angle.
 
 **Correctness first.** On the lower-altitude angles (Simplification, Reuse, Efficiency, Altitude), raise only genuine problems, not cosmetic preferences.
 
