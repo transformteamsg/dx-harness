@@ -3,7 +3,7 @@
 Used by the last step of the review sequence in `SKILL.md`, after everything that survives has been posted. Three outcomes, and each prints something different. Pick the one that matches and follow it exactly.
 
 - **Every changed path was skipped by `REVIEW.md`**: post no review and no LGTM. Print `Review skipped — every changed path matched a skip rule in REVIEW.md.` and name the rules. A review that looked at nothing is not a review that found nothing, and LGTM would say it was.
-- **No new findings and no open skill threads remaining** (all were resolved in step 6): post the following as a PR comment, then print `Review complete — LGTM posted to PR #{number}.`
+- **No new findings and no open skill threads remaining** (all were resolved in step 6): post the following as a PR comment, then print `Review complete — LGTM posted to PR #{number}.` Where the Skipped line below would be non-empty, put it under `LGTM 👍`.
   ```
   LGTM 👍
 
@@ -16,7 +16,7 @@ Used by the last step of the review sequence in `SKILL.md`, after everything tha
 
   The severity table counts what was **posted**, not what was found. Findings held back, truncated, dropped for a missing citation, or suppressed do not appear in it; each has its own line below. A review that found nine nits and posted none shows `🟡 Nit | 0` and reports the nine on the Held back line.
 
-  Include the **Held back**, **Truncated**, **Skipped**, **Declared manual**, **Registry**, **Suppressed**, and **Feedback** lines only when they are non-empty. Never print an empty one. The Feedback line is empty on a first review. The Skipped line carries either of its sentences, or both. The Registry and Suppressed lines are empty when the overlay fetch returned 404. The Registry line counts posted findings only, and a suppressed drop counts on the Suppressed line alone.
+  Include the **Held back**, **Truncated**, **Skipped**, **Declared manual**, **Registry**, **Suppressed**, and **Feedback** lines only when they are non-empty. Never print an empty one. The Feedback line is empty on a first review. The Skipped line carries only those of its sentences that apply. The Registry and Suppressed lines are empty when the overlay fetch returned 404. The Registry line counts posted findings only, and a suppressed drop counts on the Suppressed line alone.
   ```
   ## Code Review Summary
 
@@ -32,7 +32,7 @@ Used by the last step of the review sequence in `SKILL.md`, after everything tha
 
   **Truncated:** the <angle> angle reached its 6-candidate ceiling with N more outstanding.
 
-  **Skipped:** N path(s) matched a skip rule in `REVIEW.md` and were not reviewed. The requirements were not checked, because <no issue is linked | #NNN carries no checkable contract>.
+  **Skipped:** N path(s) matched a skip rule in `REVIEW.md` and were not reviewed. The requirements were not checked, because <no issue is linked | #NNN carries no checkable contract>. The searches did not run, because the repository could not be cloned.
 
   **Declared manual:** N scenario(s) had no automated test and were not reported, because the branch's coverage declaration records them as manual and the request body names them.
 
