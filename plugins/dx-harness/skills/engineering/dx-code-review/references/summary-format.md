@@ -32,7 +32,7 @@ Used by the last step of the review sequence in `SKILL.md`, after everything tha
 
   **Truncated:** the <angle> angle reached its 6-candidate ceiling with N more outstanding.
 
-  **Skipped:** N path(s) matched a skip rule in `REVIEW.md` and were not reviewed. The requirements were not checked, because <no issue is linked | #NNN carries no checkable contract>. The searches did not run, because the repository could not be cloned.
+  **Skipped:** N path(s) matched a skip rule in `REVIEW.md` and were not reviewed. The requirements were not checked, because <no issue is linked | #NNN carries no checkable contract>. The searches did not run, because the repository could not be cloned or fetched.
 
   **Declared manual:** N scenario(s) had no automated test and were not reported, because the branch's coverage declaration records them as manual and the request body names them.
 

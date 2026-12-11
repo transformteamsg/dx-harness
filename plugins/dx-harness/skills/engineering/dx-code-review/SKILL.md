@@ -49,7 +49,7 @@ Check these in order and take the first that fits:
 
 - **`git remote get-url origin` names the reviewed repository** → run `git fetch origin {head_sha}` once. Read a file with `git show {head_sha}:<path>`, and search with `git grep <pattern> {head_sha}`.
 - **Otherwise** → before the first read, run `git clone --no-checkout <repository URL> <new temporary directory>` outside the working directory, then `git -C <that directory> fetch origin {head_sha}`. Read and search in that clone with the `git` commands above, each run as `git -C <that directory> ...`.
-- **The clone or the fetch fails** → read each file with the "Read a file at a commit" command in `pr-mechanics.md` § Reviewing a request. Search nothing, and say on the summary's Skipped line that the searches did not run.
+- **The clone or the fetch fails** → read each file with the "Read a file at a commit" command in `pr-mechanics.md` § Reviewing a request. Run no search, but keep reading files at known paths. Say on the summary's Skipped line that the searches did not run.
 
 Each read has one of three results:
 
