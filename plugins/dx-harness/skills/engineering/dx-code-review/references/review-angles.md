@@ -9,14 +9,14 @@ Each candidate carries `file`, `line`, `summary`, and `failure_scenario`, plus a
 Look for defects in individual statements or small expressions.
 
 - **Condition logic:** inverted `==`/`!=`, wrong boolean operator (`&&` vs `||`), missing negation, condition that is always-true or always-false. A condition that is valid on its own terms but contradicts the linked issue's contract is Requirement match's, under Contract match
-- **Off-by-one:** boundary comparisons (`<` vs `<=`), slice/index ranges, loop start/end values, fence-post in pagination or chunking. A defensive check whose predicate the diff weakens is Removed behaviour's, under Guards
+- **Off-by-one:** boundary comparisons (`<` vs `<=`), slice/index ranges, loop start/end values, fence-post in pagination or chunking. A defensive check whose predicate the diff weakens is Removed behaviour's, under Guards. A boundary that is valid on its own terms but contradicts the linked issue's contract is Requirement match's, under Contract match
 - **Null/nil safety:** value used before a null check, null returned by a function and immediately dereferenced by its caller, optional field accessed unconditionally
 - **Concurrency:** a concurrent call whose result is never waited for on a path that needs it, or a value read before the work producing it finished. In JS or TypeScript that is a missing `await` or a fire-and-forget promise on a critical path; in Go, a goroutine nobody waits on, a `WaitGroup` never awaited, or shared state written from two goroutines without a lock or channel. Correct work that runs in series when it could run concurrently is Efficiency's, under Sequential I/O
 - **Error handling:** catch block that swallows the error (no re-throw, no log, no observable side-effect), error return value ignored at the call site, Go `err` assigned and never checked, unhandled promise rejection, `defer`/`recover` that swallows a panic without logging it. This item owns every catch or handler the diff adds, even where it wraps code that used to propagate. Where the diff deletes a re-throw, log, or check, Removed behaviour owns it. A fallback that changes an outcome the linked issue's contract defines is Requirement match's, under Invented behaviour
 - **Type coercion:** implicit comparison between incompatible types, string + number concatenation where arithmetic addition was intended
 - **Mutation:** function modifying an argument it doesn't own, shared collection mutated during iteration
 - **Unresolved reference:** a new import, call, or config key that does not resolve at the head commit: an export the module does not have, a method its type does not define, a key no config reader reads, or a library API the manifest's pinned version does not ship. Read the target at the head commit, per Reading repository files in `SKILL.md`, and cite it as read there
-- **Hardcoded value:** an inline URL, timeout, retry count, page size, or role or permission string that the diff adds to production code. Always 🟡 Nit. Where the value differs from the same limit in another layer, it is Cross-file's, under Limit drift
+- **Hardcoded value:** an inline URL, timeout, retry count, page size, or role or permission string that the diff adds to production code. Always 🟡 Nit. Where the value differs from the same limit in another layer, it is Cross-file's, under Limit drift, and this item raises nothing for it
 
 ### Removed behaviour
 
@@ -36,17 +36,17 @@ Look for behaviour that contradicts the linked issue's contract, or that the con
 Run this angle only where that check resolved a linked issue with a checkable contract. Otherwise raise nothing, and record for the summary's Skipped line that the requirements were not checked: no issue is linked, or the issue carries no checkable contract.
 
 - **Contract match:** compare each condition, calculation, threshold, sort order, and state transition that the diff adds or changes with the contract items. A contradiction is 🔴 Important, and cites both the contract item and the line. A condition that is wrong whatever the contract says, such as an inverted operator, is Line-by-line's, under Condition logic
-- **Invented behaviour:** behaviour the contract does not ask for, such as a retry, a fallback, a default sort or filter, or an extra flag. Where it changes an outcome that a contract item defines, it is 🔴 Important, and names that outcome: a fallback that returns an empty list on a failed fetch hides the error behind the contract's empty result. Otherwise it is a 🟡 Nit that asks whether the behaviour was requested
+- **Invented behaviour:** behaviour the contract does not ask for, such as a retry, a fallback, a cache, a default sort or filter, or an extra flag. A log, metric, or trace line is not behaviour here. Where it changes an outcome that a contract item defines, or when that outcome shows, it is 🔴 Important, and names that outcome: a fallback that returns an empty list on a failed fetch hides the error behind the contract's empty result. Otherwise it is a 🟡 Nit that asks whether the behaviour was requested
 
 ### Test quality
 
 Look for a test that the diff adds or changes and that still passes when the behaviour it names is broken.
 
-- **Mock-only assertion:** every assertion checks that a mock or spy was called, or called with given arguments, and none checks what the code under test returns or writes
+- **Mock-only assertion:** every assertion checks that a mock, a spy, or a logger was called, or called with given arguments, and none checks what the code under test returns or writes
 - **No behaviour assertion:** the test calls code that returns or writes a result, and asserts nothing, or asserts only that no error was thrown or that a value is defined
 - **Snapshot only:** the only assertion compares the output with a stored snapshot
 
-Each is a 🟡 Nit that names what the test does not check. Where the test is the only one for a contract scenario, the issue and test plan check counts the scenario as untested and files it, so raise nothing here. A test the diff deletes is Removed behaviour's, under Test deletions.
+Each is a 🟡 Nit that names what the test does not check. Where the test is the only one for a scenario that the issue and test plan check judges, raise nothing here: that check owns it, in its step 6. A test the diff deletes is Removed behaviour's, under Test deletions.
 
 ### Security
 
@@ -82,7 +82,7 @@ Look for new code that duplicates something that existed before this diff, or th
 - **Custom error types:** does this code define a new error class or sentinel value that already exists elsewhere in the codebase?
 - **Parsing / serialisation:** does this code re-implement data transformation that a shared formatter or library already provides?
 - **Validation:** does this code validate inputs in a way an existing validator already handles?
-- **File placement and naming:** is a new file outside the folder its siblings share, or named against their pattern, such as `userService.ts` beside `order-service.ts`? Always 🟡 Nit
+- **File placement and naming:** is a new file outside the folder that the existing files of its kind share, or named against their pattern, such as `userService.ts` beside `order-service.ts`? Raise one finding for each file. A helpers or utils module is Second helpers module's, not this item's. Always 🟡 Nit
 - **Second helpers module:** does the diff add a helpers or utils module beside one that exists? Always 🟡 Nit
 
 ### Simplification

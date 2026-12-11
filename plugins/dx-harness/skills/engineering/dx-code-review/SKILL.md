@@ -48,9 +48,14 @@ Read every file of the reviewed repository at `{head_sha}`, from sequence step 2
 Check these in order and take the first that fits:
 
 - **`git remote get-url origin` names the reviewed repository** → run `git fetch origin {head_sha}` once. Read a file with `git show {head_sha}:<path>`, and search with `git grep <pattern> {head_sha}`.
-- **Otherwise** → read one file with the "Read a file at a commit" command in `pr-mechanics.md` § Reviewing a request. To search, clone the repository into a new temporary directory outside the working directory, fetch `{head_sha}` there, and use the `git` commands above.
+- **The run needs a search** → clone the repository into a new temporary directory outside the working directory, and fetch `{head_sha}` there. From then on, read and search in that clone with the `git` commands above.
+- **Otherwise** → read each file with the "Read a file at a commit" command in `pr-mechanics.md` § Reviewing a request.
 
-Each read has one of three results: it returns the file, it reports that the path does not exist at `{head_sha}`, or it fails. A path that is a directory at `{head_sha}` returns no file, so it counts as a failed read.
+Each read has one of three results:
+
+- **Returns the file.**
+- **The path does not exist at `{head_sha}`**: `git show` says the path does not exist in the commit, or `gh api` fails with `(HTTP 404)`.
+- **Fails**: any other error. A path that is a directory at `{head_sha}` returns no file, so it counts as a failed read.
 
 ---
 
@@ -96,11 +101,12 @@ A finding produced by a rule from `REVIEW.md` names that rule.
    - **REFUTED only when provably wrong** — cite the line or invariant that rules it out.
    - **Drop a REFUTED candidate here**, and run neither part below on it.
 
-   Citations are required for behaviour claims only. For Simplification, Reuse, Test quality, and Altitude, the diff is the evidence.
+   Citations are required for behaviour claims only. For Simplification, Reuse, Test quality, and Altitude, the diff is the evidence. For Requirement match, the contract item and the diff line are the evidence.
 
    **Part 2. Validate the suggestion against the repo's manifest**, only where the suggestion names a library, a library API, or a shell command. Skip it for any other suggestion. Where it applies, read the manifest (`package.json`, `go.mod`, `requirements.txt`, `Gemfile`) per Reading repository files:
    - **Found** → check any library named in the suggestion exists at the installed version; revise it, or note the upgrade it needs.
    - **None** → note that no manifest was found, and trace any shell command in the suggestion against the failure modes described.
+   - **The read fails** → note that the manifest could not be read, and name no installed version. The review continues.
 
    **Part 3. Classify the agent pattern, only where sequence step 4 fetched an overlay.** With no overlay, skip this part, and the finding carries no Recurring pattern line. Where it applies, match the finding's `Pattern name` / `Trigger` against two sources read together:
    - the reviewed repository's `review/agent-patterns.md`, fetched in sequence step 4 — **never read from disk**
