@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+
+- **Requirement match and Test quality**: `dx-code-review` flags logic that contradicts the linked issue's contract, behaviour the issue did not ask for, and tests that assert only on a mock, a snapshot, or nothing, and it counts such a test as missing when it is the only one for a contract scenario ([#621](https://github.com/transformteamsg/dx-harness/issues/621)).
+- **More AI-generated code checks**: `dx-code-review` flags a limit that differs across layers, an unhandled enum value, an unpassed field, an error code mapped two ways, an import or call that does not resolve at the head commit, a hardcoded value, and a new file that breaks its siblings' folder or naming pattern ([#621](https://github.com/transformteamsg/dx-harness/issues/621)).
+
+### Fixed
+
+- **Reads at the head commit**: `dx-code-review` reads `REVIEW.md`, the manifest, and every file a finding cites at the pull request's head commit, never from the working directory, and a file it cannot read there confirms no finding ([#403](https://github.com/transformteamsg/dx-harness/issues/403)).
+
 ## 0.9.0 (2026-11-05)
 
 ### Added
