@@ -116,3 +116,16 @@ describe("the issue and test plan check takes what counts as a test from Test qu
     expect(read(`${REVIEW}/references/issue-and-test-plan-check.md`)).toContain("Test quality");
   });
 });
+
+describe("the eval suite covers the failure modes of AI-generated code", () => {
+  const suite = JSON.parse(read(`${REVIEW}/evals/evals.json`));
+  const names: string[] = suite.evals.map((evalCase: { name: string }) => evalCase.name);
+
+  it.each([
+    ["a contract mismatch", "contract-mismatch-is-important"],
+    ["invented behaviour", "invented-behaviour-severity"],
+    ["a mock-only test", "mock-only-test-counts-as-missing"],
+  ])("has a case for %s", (_, name) => {
+    expect(names).toContain(name);
+  });
+});
