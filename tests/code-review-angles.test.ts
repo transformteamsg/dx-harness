@@ -41,7 +41,7 @@ const COUNT = "(?:\\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelv
    "Eight, run by ..." are the forms a stale count has taken in these files. */
 const ANGLE_COUNTS = [
   new RegExp(`\\b${COUNT}(?:\\s+review)?\\s+angles\\b`, "i"),
-  new RegExp(`\\ball ${COUNT}\\b`, "i"),
+  new RegExp(`\\bRun all ${COUNT}\\.`, "i"),
   new RegExp(`^${COUNT}, run by`, "im"),
 ];
 
