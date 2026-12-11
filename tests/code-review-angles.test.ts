@@ -102,3 +102,17 @@ describe("every agent pattern names an angle that exists", () => {
     },
   );
 });
+
+/* A test that asserts only on a mock, a snapshot, or nothing does not exercise
+   a contract scenario. Test quality defines that, and the issue and test plan
+   check runs before any angle, so it must link to the definition rather than
+   carry a second copy that can disagree. */
+describe("the issue and test plan check takes what counts as a test from Test quality", () => {
+  it("review-angles.md defines the angle the check links to", () => {
+    expect(angles()).toContain("Test quality");
+  });
+
+  it("the check names Test quality", () => {
+    expect(read(`${REVIEW}/references/issue-and-test-plan-check.md`)).toContain("Test quality");
+  });
+});
