@@ -24,7 +24,7 @@ Run as analysis step 1, before the review angles.
    | Chore | `## What is changing` | Each item under `## Done when` |
    | Bug | `## Steps to reproduce` | The reproduction path, plus the gap between `## Expected behaviour` and `## Actual behaviour` |
 
-   For each contract item across all linked issues, check whether the test plan describes exercising it (semantic match, not exact wording).
+   For each contract item across all linked issues, check whether the test plan describes exercising it (semantic match, not exact wording). Carry the contract items to the Requirement match angle, which checks the diff against them.
    - All covered → continue to step 5.
    - **No contract at all** (the issue matches no shape, or its contract section is empty): print "#NNN carries no checkable contract, so the coverage check has nothing to run against" and continue to step 5.
    - Any uncovered → ask the reviewer:
@@ -34,7 +34,7 @@ Run as analysis step 1, before the review angles.
 5. **Read the coverage declaration.** Read it from the request, because this review checks out no branch. The command, the shape, and the rule for which commit wins are in [../../../../procedures/commit-discipline.md](../../../../procedures/commit-discipline.md) § Reading the declaration back.
    - **No commit carries one** → record that this branch has no declaration and continue to step 6. A branch that no harness skill produced carries none, so the absence is normal and never a finding.
    - **A commit carries one** → record every item it lists as manual, with the reason it gives.
-6. **Check automated tests correspond to the test plan.** Look at the diff for test files added or modified. For each scenario from the test plan (plus any uncovered contract items carried from step 4), check whether an automated test exercises it.
+6. **Check automated tests correspond to the test plan.** Look at the diff for test files added or modified. For each scenario from the test plan (plus any uncovered contract items carried from step 4), check whether an automated test exercises it. A test that matches an item of the Test quality angle in [review-angles.md](review-angles.md) does not exercise it.
    - All covered → done, continue to the review angles.
    - Any scenario with no automated test: the declaration from step 5 decides what happens next.
      - **Answered**: the declaration records the scenario as manual, and the request body names that scenario where a reviewer reads it, such as its test plan or its Manual verification section. File no finding, add no Reviewer To-Do bullet, and count the scenario for the summary's Declared manual line.
