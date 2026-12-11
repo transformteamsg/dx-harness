@@ -1,0 +1,82 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+/* Structural checks for the angle vocabulary of `dx-code-review`. A review run
+   applies the angles, so nothing here can exercise one against a pull request;
+   the eval suite grades that. These guard what drifts silently instead: a count
+   of angles that goes stale when an angle is added, and an angle name in one
+   file that no other file defines. See issue #621. */
+
+const HARNESS = "plugins/dx-harness";
+const REVIEW = `${HARNESS}/skills/engineering/dx-code-review`;
+
+function read(file: string) {
+  return fs.readFileSync(path.join(process.cwd(), file), "utf8");
+}
+
+/* One section of a markdown file, from its heading to the next heading at the
+   same level. */
+function section(body: string, heading: string) {
+  const start = body.indexOf(heading);
+  if (start === -1) return "";
+  const rest = body.slice(start + heading.length);
+  const level = heading.slice(0, heading.indexOf(" ")).length;
+  const end = rest.indexOf(`\n${"#".repeat(level)} `);
+  return end === -1 ? rest : rest.slice(0, end);
+}
+
+/* review-angles.md is the one file that defines an angle, one `###` heading each. */
+function angles() {
+  const names = [...read(`${REVIEW}/references/review-angles.md`).matchAll(/^### (.+)$/gm)].map(
+    (match) => match[1].trim(),
+  );
+  expect(names.length).toBeGreaterThan(0);
+  return names;
+}
+
+const COUNT = "(?:\\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
+
+/* "8 angles", "8 review angles", "Run all eight", and a list introduced as
+   "Eight, run by ..." are the forms a stale count has taken in these files. */
+const ANGLE_COUNTS = [
+  new RegExp(`\\b${COUNT}(?:\\s+review)?\\s+angles\\b`, "i"),
+  new RegExp(`\\ball ${COUNT}\\b`, "i"),
+  new RegExp(`^${COUNT}, run by`, "im"),
+];
+
+describe("the review files name the angles rather than count them", () => {
+  const files = fs
+    .readdirSync(path.join(process.cwd(), `${REVIEW}/references`))
+    .map((name) => `${REVIEW}/references/${name}`)
+    .concat(`${REVIEW}/SKILL.md`);
+
+  it("no file states a count of angles", () => {
+    expect(files.length).toBeGreaterThan(1);
+    for (const file of files) {
+      const body = read(file);
+      for (const pattern of ANGLE_COUNTS) {
+        expect(body, `${file} counts the angles`).not.toMatch(pattern);
+      }
+    }
+  });
+
+  it("SKILL.md names every angle that review-angles.md defines", () => {
+    const list = section(read(`${REVIEW}/SKILL.md`), "## Review angles");
+    expect(list).not.toBe("");
+    for (const angle of angles()) {
+      expect(list, `SKILL.md does not name ${angle}`).toContain(angle);
+    }
+  });
+
+  it("the registry's Angle rule names every angle that review-angles.md defines", () => {
+    const rule =
+      read(`${REVIEW}/references/agent-pattern-registry.md`)
+        .split("\n")
+        .find((line) => line.startsWith("- **Angle**")) ?? "";
+    expect(rule).not.toBe("");
+    for (const angle of angles()) {
+      expect(rule, `the Angle rule does not name ${angle}`).toContain(angle);
+    }
+  });
+});
