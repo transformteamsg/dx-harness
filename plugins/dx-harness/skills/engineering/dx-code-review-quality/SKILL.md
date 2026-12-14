@@ -1,6 +1,6 @@
 ---
 name: dx-code-review-quality
-description: 'Use when asked to review only the code quality of a pull request or merge request: duplicated code, needless complexity, slow paths, and fixes made at the wrong layer. Triggers on "quality review of PR 12", "could this merge request be simpler", "is anything here already in our helpers". Runs the Quality facet of dx-code-review, which posts once.'
+description: 'Use when asked to review only the code quality of a pull request or merge request: duplicated code, needless complexity, slow paths, and fixes made at the wrong layer. Triggers on "quality review of PR 12", "could this merge request be simpler", "is anything here already in our helpers". Runs the Quality facet of dx-code-review, which posts once. Not for the issue and tests (dx-code-review-contract), bugs (dx-code-review-correctness), security (dx-code-review-security), or a general or full review (dx-code-review).'
 ---
 
 # Code review: Quality facet

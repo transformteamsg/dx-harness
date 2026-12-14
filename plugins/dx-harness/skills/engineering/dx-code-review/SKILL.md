@@ -1,6 +1,6 @@
 ---
 name: dx-code-review
-description: 'Use when asked to review a pull request or merge request, posting findings as inline comments on the request itself. Triggers on "review this PR", "review this merge request", "full review of PR 12", "give me feedback on this PR", "post findings to PR", "add review comments to the pull request", or any request to review a pull request. Picks the review facets the diff needs, runs them in parallel, and posts one review. Reviews a pull request only: it does not review an uncommitted local working branch.'
+description: 'Use when asked to review a pull request or merge request, posting findings as inline comments on the request itself. Triggers on "review this PR", "review this merge request", "full review of PR 12", "give me feedback on this PR", "post findings to PR", "add review comments to the pull request", or any request to review a pull request. Picks the review facets the diff needs, runs them in parallel, and posts one review. Reviews a pull request only: it does not review an uncommitted local working branch. Not for a review of one facet only: the issue and tests (dx-code-review-contract), bugs (dx-code-review-correctness), security (dx-code-review-security), or duplication, simplicity, and speed (dx-code-review-quality).'
 ---
 
 # Code review

@@ -1,6 +1,6 @@
 ---
 name: dx-code-review-security
-description: 'Use when asked to review only the security of a pull request or merge request: secrets, injection, authorisation, real personal data, and untrusted input that reaches a dangerous sink. Triggers on "security review of PR 12", "check this merge request for vulnerabilities", "is there an SSRF or path traversal here". Runs the Security facet of dx-code-review, which posts once.'
+description: 'Use when asked to review only the security of a pull request or merge request: secrets, injection, authorisation, real personal data, and untrusted input that reaches a dangerous sink. Triggers on "security review of PR 12", "check this merge request for vulnerabilities", "is there an SSRF or path traversal here". Runs the Security facet of dx-code-review, which posts once. Not for the issue and tests (dx-code-review-contract), bugs (dx-code-review-correctness), duplication, simplicity, or speed (dx-code-review-quality), or a general or full review (dx-code-review).'
 ---
 
 # Code review: Security facet

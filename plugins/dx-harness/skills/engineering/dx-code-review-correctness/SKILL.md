@@ -1,6 +1,6 @@
 ---
 name: dx-code-review-correctness
-description: 'Use when asked to review only the correctness of a pull request or merge request: defects in single statements, behaviour the diff removed, and callers or other files it breaks. Triggers on "find the bugs in PR 12", "check this merge request for regressions", "did this signature change break anything". Runs the Correctness facet of dx-code-review, which posts once.'
+description: 'Use when asked to review only the correctness of a pull request or merge request: defects in single statements, behaviour the diff removed, and callers or other files it breaks. Triggers on "find the bugs in PR 12", "check this merge request for regressions", "did this signature change break anything". Runs the Correctness facet of dx-code-review, which posts once. Not for the issue and tests (dx-code-review-contract), security (dx-code-review-security), duplication, simplicity, or speed (dx-code-review-quality), or a general or full review (dx-code-review).'
 ---
 
 # Code review: Correctness facet
