@@ -60,6 +60,7 @@ Check these in order and take the first that fits:
 
 - The request asks for a full review ("full review", "every facet", "all angles") → every facet.
 - The request asks for named facets only ("security review of PR 12", "only check the tests", "just look for bugs") → those facets, and no triage.
+- The request asks for a review and adds a facet ("review PR 12 with security", "review it, including quality") → triage below, plus each facet it names.
 - Anything else → triage below.
 
 A facet's name, an angle's name, or a word the Facets table ties to one facet names
