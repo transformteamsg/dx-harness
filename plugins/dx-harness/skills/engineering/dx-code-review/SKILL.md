@@ -139,6 +139,7 @@ The second line goes on an inline finding only, and the summary comment omits it
      **Report the verdicts and nothing more.** One 👎 silences no pattern and drops no finding. Suppression is the registry's, and it has a threshold.
 4. Apply `REVIEW.md` to the paths from step 2, per `review-facet.md` § Applying `REVIEW.md`. Check these in order and take the first that fits:
    - **The read fails** → stop the review, name the file and the error, post nothing.
+   - **Every path matches a skip rule** → print the every-path-skipped outcome in [references/summary-format.md](references/summary-format.md), and stop.
    - **Otherwise** → step 5.
 5. Choose the facets per Choosing the facets.
 6. **Dispatch the facets in parallel.** Start one subagent for each chosen facet, all in one message, so that they run at the same time. Give each one this prompt and nothing else:
