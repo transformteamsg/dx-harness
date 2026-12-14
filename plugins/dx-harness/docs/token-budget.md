@@ -11,12 +11,12 @@ method both teams measure by. The per-skill figures live in two documents, one p
 | | Design | Engineering |
 | --- | --: | --: |
 | Skills | 13 | 24 |
-| `SKILL.md` bodies | 26,405 | 55,895 |
+| `SKILL.md` bodies | 26,405 | 55,845 |
 | Reference files | 34 | 36 |
 | Tokens in those files | 85,524 | 43,388 |
 | Cheapest run | 3,667 | 978 |
-| Dearest run | 83,037 | 18,021 |
-| Mean run | 40,983 | 7,900 |
+| Dearest run | 83,037 | 17,971 |
+| Mean run | 40,983 | 7,898 |
 
 A design run costs about five times an engineering run. The gap is not the skill bodies.
 The engineering cluster carries twice the `SKILL.md` text and reads half the reference
@@ -48,7 +48,7 @@ Each skill gets three figures:
 
 Two figures sit outside the per-skill tables:
 
-- **Always on**: the 37 skill descriptions in frontmatter total 4,946 tokens. Every
+- **Always on**: the 37 skill descriptions in frontmatter total 4,897 tokens. Every
   session carries them so the router can pick a skill. This cost is small.
 - **Worst case**: `standards/catalog.yaml` tells the agent to read a control's `detail`
   file before applying it. All 57 detail files hold 53,701 tokens. A run that touches

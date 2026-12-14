@@ -4,8 +4,8 @@ This document maps 24 engineering skills to the files they read and counts the t
 in each. For the method, the shared files, and the design figures, see
 [Skill token budget](token-budget.md).
 
-An engineering run reads 978 to 18,021 tokens. The mean is 7,900. The cluster owns 36
-reference files holding 43,388 tokens, and its `SKILL.md` bodies total 55,895.
+An engineering run reads 978 to 17,971 tokens. The mean is 7,898. The cluster owns 36
+reference files holding 43,388 tokens, and its `SKILL.md` bodies total 55,845.
 
 The weight sits in the skill bodies, not the references. Six skills carry no references at
 all. That shape keeps a run cheap, and it also means a trigger that needs one section
@@ -15,7 +15,7 @@ still loads the whole file.
 
 | Skill | `SKILL.md` | Depth 1 | Depth 2 | Per run | Files read | Worst case |
 | --- | --: | --: | --: | --: | --: | --: |
-| `dx-code-review` | 4,422 | 8,074 | 5,525 | **18,021** | 9 | as per run |
+| `dx-code-review` | 4,372 | 8,074 | 5,525 | **17,971** | 9 | as per run |
 | `dx-create-adr` | 3,693 | 7,630 | 4,617 | **15,940** | 6 | as per run |
 | `dx-create-skill` | 1,719 | 5,892 | 7,014 | **14,625** | 7 | as per run |
 | `dx-create-pr` | 2,731 | 5,214 | 5,775 | **13,720** | 7 | as per run |
@@ -155,7 +155,7 @@ large ones branch by tool inside one file, so a Husky run loads the Lefthook tex
 similar bodies. Each then reads `house-style.md` and one small template.
 
 **This cluster is not the source of the complaint**. The dearest engineering run,
-`dx-code-review` at 18,021 tokens, costs less than a quarter of the dearest design run.
+`dx-code-review` at 17,971 tokens, costs less than a quarter of the dearest design run.
 A full review also runs each facet skill in its own subagent, so no one context holds
 more than that. Sixteen of the 24 skills run under 10,000 tokens.
 

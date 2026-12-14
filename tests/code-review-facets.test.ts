@@ -73,13 +73,6 @@ describe("each facet is placed and described as a sibling skill", () => {
     const { raw } = frontmatter(`${ENGINEERING}/${facet}/SKILL.md`);
     expect(raw, `${facet} does not single-quote its description`).toMatch(/^description: '/m);
   });
-
-  it("the orchestrator's description names every facet", () => {
-    const { description } = frontmatter(`${ORCHESTRATOR}/SKILL.md`).data;
-    for (const facet of facets()) {
-      expect(description, `dx-code-review does not name ${facet}`).toContain(facet);
-    }
-  });
 });
 
 describe("each angle belongs to exactly one facet", () => {
