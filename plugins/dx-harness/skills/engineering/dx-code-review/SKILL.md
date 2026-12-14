@@ -1,11 +1,11 @@
 ---
 name: dx-code-review
-description: 'Use when asked to review a pull request or merge request, posting findings as inline comments on the request itself. Triggers on "review this PR", "review this merge request", "give me feedback on this PR", "post findings to PR", "add review comments to the pull request", or any request to review a pull request. Runs every review facet in parallel, and posts one review. Reviews a pull request only: it does not review an uncommitted local working branch.'
+description: 'Use when asked to review a pull request or merge request, posting findings as inline comments on the request itself. Triggers on "review this PR", "review this merge request", "give me feedback on this PR", "post findings to PR", "add review comments to the pull request", or any request to review a pull request. Picks the review facets the diff needs, runs them in parallel, and posts one review. Reviews a pull request only: it does not review an uncommitted local working branch.'
 ---
 
 # Code review
 
-Reviews a pull request by running every facet in parallel subagents, then
+Reviews a pull request by running the facets it needs in parallel subagents, then
 posts their findings as one review of inline comments. Works on GitHub pull requests
 and GitLab merge requests.
 
@@ -53,6 +53,18 @@ returns candidates. It never posts.
 | Quality | `dx-code-review-quality` | Reuse, Simplification, Efficiency, Altitude |
 
 Design is not among them. Send a design question to the design skills.
+
+### Choosing the facets
+
+Triage reads the paths that remain after `REVIEW.md`, and picks each facet whose
+condition holds:
+
+- **Contract** → the request links an issue, its body has a "Test plan", "Testing", or "How to test" section, or a path is a test file. A test file sits under a `test`, `tests`, `__tests__`, or `spec` directory, or is named `*.test.*`, `*.spec.*`, `*_test.*`, or `test_*`.
+- **Correctness** → any path remains.
+- **Security** → a path is not Markdown (`.md` or `.mdx`).
+- **Quality** → a path is not Markdown (`.md` or `.mdx`).
+
+A facet that triage leaves out does not run. The summary does not mention it.
 
 ---
 
@@ -118,7 +130,7 @@ The second line goes on an inline finding only, and the summary comment omits it
 4. Apply `REVIEW.md` to the paths from step 2, per `review-facet.md` § Applying `REVIEW.md`. Check these in order and take the first that fits:
    - **The read fails** → stop the review, name the file and the error, post nothing.
    - **Otherwise** → step 5.
-5. Choose every facet in the Facets table.
+5. Choose the facets per Choosing the facets.
 6. **Dispatch the facets in parallel.** Start one subagent for each chosen facet, all in one message, so that they run at the same time. Give each one this prompt and nothing else:
 
    > "Facet run dispatched by dx-code-review. Run `<path to the facet's SKILL.md>` on {forge} {owner}/{repo} request {number} at head commit {head_sha}."
