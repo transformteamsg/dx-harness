@@ -4,19 +4,19 @@ This document records what the `dx-harness` skills cost in context, and it holds
 method both teams measure by. The per-skill figures live in two documents, one per team:
 
 - [Design skill token budget](token-budget-design.md): the 13 `dx-design-*` skills.
-- [Engineering skill token budget](token-budget-engineering.md): the other 20 skills.
+- [Engineering skill token budget](token-budget-engineering.md): 24 of the other skills.
 
 ## The two clusters
 
 | | Design | Engineering |
 | --- | --: | --: |
-| Skills | 13 | 20 |
-| `SKILL.md` bodies | 26,405 | 52,850 |
-| Reference files | 34 | 33 |
-| Tokens in those files | 85,524 | 41,552 |
+| Skills | 13 | 24 |
+| `SKILL.md` bodies | 26,405 | 56,068 |
+| Reference files | 34 | 36 |
+| Tokens in those files | 85,524 | 43,388 |
 | Cheapest run | 3,667 | 978 |
-| Dearest run | 83,037 | 21,547 |
-| Mean run | 40,983 | 8,570 |
+| Dearest run | 83,037 | 18,021 |
+| Mean run | 40,983 | 7,908 |
 
 A design run costs about five times an engineering run. The gap is not the skill bodies.
 The engineering cluster carries twice the `SKILL.md` text and reads half the reference
@@ -48,7 +48,7 @@ Each skill gets three figures:
 
 Two figures sit outside the per-skill tables:
 
-- **Always on**: the 33 skill descriptions in frontmatter total 4,549 tokens. Every
+- **Always on**: the 37 skill descriptions in frontmatter total 5,115 tokens. Every
   session carries them so the router can pick a skill. This cost is small.
 - **Worst case**: `standards/catalog.yaml` tells the agent to read a control's `detail`
   file before applying it. All 57 detail files hold 53,701 tokens. A run that touches
