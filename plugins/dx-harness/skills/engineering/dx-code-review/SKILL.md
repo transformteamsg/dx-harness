@@ -45,12 +45,12 @@ The severity levels, and how every file of the reviewed repository is read at
 Each facet is its own skill. It fetches its own evidence, runs its angles, and
 returns candidates. It never posts.
 
-| Facet | Skill | Angles |
-| --- | --- | --- |
-| Contract | `dx-code-review-contract` | The issue and test plan check, Requirement match, Test quality |
-| Correctness | `dx-code-review-correctness` | Line-by-line, Removed behaviour, Cross-file |
-| Security | `dx-code-review-security` | Security |
-| Quality | `dx-code-review-quality` | Reuse, Simplification, Efficiency, Altitude |
+| Facet | Skill | Angles | A request names it with |
+| --- | --- | --- | --- |
+| Contract | `dx-code-review-contract` | The issue and test plan check, Requirement match, Test quality | the issue, ticket, or story it closes; the test plan; whether the tests test anything; mocks |
+| Correctness | `dx-code-review-correctness` | Line-by-line, Removed behaviour, Cross-file | correctness; bugs; logic; regressions; deleted guards, checks, or error handling; callers or other files it breaks |
+| Security | `dx-code-review-security` | Security | security; vulnerabilities; secrets, keys, or tokens; injection; auth; personal or customer data; path traversal or SSRF |
+| Quality | `dx-code-review-quality` | Reuse, Simplification, Efficiency, Altitude | quality; duplication; helpers or utils; simpler or hard to read; performance, speed, or queries in loops; the wrong layer |
 
 Design is not among them. Send a design question to the design skills.
 
@@ -59,12 +59,23 @@ Design is not among them. Send a design question to the design skills.
 Check these in order and take the first that fits:
 
 - The request asks for a full review ("full review", "every facet", "all angles") → every facet.
-- The request asks for named facets only ("security review of PR 12", "only check the tests", "just look for bugs") → those facets, and no triage.
+- The request asks only about named facets ("security review of PR 12", "only check the tests", "just look for bugs", "did this leak a token") → those facets, and no triage.
 - The request asks for a review and adds a facet ("review PR 12 with security", "review it, including quality") → triage below, plus each facet it names.
 - Anything else → triage below.
 
-A facet's name, an angle's name, or a word the Facets table ties to one facet names
+A request names a facet when it uses the facet's name, one of its angles, or any
+wording from the facet's row in the last column of the Facets table. A request with no
+review verb ("audit", "check", "did someone...") still names a facet this way.
+
+A request asks only about named facets when it asks about nothing else. A request
+that calls a facet its main concern ("mainly", "mostly", "especially") also asks for
+a general look, so it adds a facet ("review PR 12, mainly for bugs", "review it,
+especially security"). A word from a row that the request mentions but
+does not ask about (a helper in "did the new helper break its callers") does not name
 that facet.
+
+A request that excludes a facet ("skip security", "nothing about bugs") leaves that
+facet out, whichever bullet above fired.
 
 Triage reads the paths that remain after `REVIEW.md`, and picks each facet whose
 condition holds:

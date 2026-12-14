@@ -1,6 +1,6 @@
 ---
 name: dx-code-review-contract
-description: 'Use when asked to review only whether a pull request or merge request delivers its linked issue: the issue and test plan check, contract match, invented behaviour, and tests that assert nothing real. Triggers on "does PR 12 do what the issue asks", "review the test plan on this merge request", "are these tests hollow". Runs the Contract facet of dx-code-review, which posts once. Not for bugs (dx-code-review-correctness), security (dx-code-review-security), duplication, simplicity, or speed (dx-code-review-quality), or a general or full review (dx-code-review).'
+description: 'Use when a request about a pull request or merge request asks only whether it delivers its linked issue: the issue and test plan check, contract match, invented behaviour, and tests that assert nothing real. Triggers on "does PR 12 do what the issue asks", "review the test plan on this merge request", "are these tests hollow". Runs the Contract facet of dx-code-review, which posts once. Not for bugs (dx-code-review-correctness), security (dx-code-review-security), duplication, simplicity, or speed (dx-code-review-quality), or a general or full review (dx-code-review).'
 ---
 
 # Code review: Contract facet
