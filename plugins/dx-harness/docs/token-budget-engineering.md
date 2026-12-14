@@ -4,8 +4,8 @@ This document maps 24 engineering skills to the files they read and counts the t
 in each. For the method, the shared files, and the design figures, see
 [Skill token budget](token-budget.md).
 
-An engineering run reads 978 to 18,021 tokens. The mean is 7,908. The cluster owns 36
-reference files holding 43,388 tokens, and its `SKILL.md` bodies total 56,068.
+An engineering run reads 978 to 18,021 tokens. The mean is 7,900. The cluster owns 36
+reference files holding 43,388 tokens, and its `SKILL.md` bodies total 55,895.
 
 The weight sits in the skill bodies, not the references. Six skills carry no references at
 all. That shape keeps a run cheap, and it also means a trigger that needs one section
@@ -26,15 +26,15 @@ still loads the whole file.
 | `dx-create-sprint-logs` | 1,702 | 3,117 | 4,617 | **9,436** | 4 | as per run |
 | `dx-write-tests` | 1,666 | 3,222 | 2,837 | **7,725** | 4 | as per run |
 | `dx-write-implementation` | 1,342 | 3,222 | 2,837 | **7,401** | 4 | as per run |
-| `dx-code-review-contract` | 537 | 3,548 | 3,159 | **7,244** | 5 | as per run |
+| `dx-code-review-contract` | 495 | 3,548 | 3,159 | **7,202** | 5 | as per run |
 | `dx-implement-issue` | 1,844 | 2,788 | 2,055 | **6,687** | 4 | as per run |
 | `dx-git-hooks-setup` | 5,652 | 0 | 0 | **5,652** | 0 | as per run |
-| `dx-code-review-correctness` | 488 | 2,880 | 2,001 | **5,369** | 3 | as per run |
+| `dx-code-review-correctness` | 444 | 2,880 | 2,001 | **5,325** | 3 | as per run |
 | `dx-update-npm-dependencies` | 5,221 | 0 | 0 | **5,221** | 0 | as per run |
 | `dx-trim-doc` | 1,281 | 1,799 | 1,989 | **5,069** | 4 | as per run |
-| `dx-code-review-quality` | 460 | 2,373 | 2,001 | **4,834** | 3 | as per run |
+| `dx-code-review-quality` | 419 | 2,373 | 2,001 | **4,793** | 3 | as per run |
 | `dx-lint-setup` | 4,755 | 0 | 0 | **4,755** | 0 | as per run |
-| `dx-code-review-security` | 446 | 2,004 | 2,001 | **4,451** | 3 | as per run |
+| `dx-code-review-security` | 400 | 2,004 | 2,001 | **4,405** | 3 | as per run |
 | `dx-trim-leakage` | 1,198 | 1,276 | 0 | **2,474** | 1 | as per run |
 | `dx-split-issue` | 1,572 | 0 | 0 | **1,572** | 0 | as per run |
 | `dx-create-issue` | 1,452 | 0 | 0 | **1,452** | 0 | as per run |

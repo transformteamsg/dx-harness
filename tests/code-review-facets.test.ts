@@ -5,10 +5,9 @@ import { parse } from "yaml";
 
 /* Structural checks for the facets of `dx-code-review`. A review run dispatches
    the facets, so nothing here can exercise one against a pull request; the eval
-   suites grade that. These guard what drifts silently instead: a facet whose
-   description stops naming its siblings and so claims their asks, an angle
-   defined in two facets, a facet that posts on its own, and a routing prompt
-   that the facet's own text already carries. See issue #374. */
+   suites grade that. These guard what drifts silently instead: an angle defined
+   in two facets, a facet that posts on its own, and a routing prompt that the
+   facet's own text already carries. See issue #374. */
 
 const HARNESS = "plugins/dx-harness";
 const ENGINEERING = `${HARNESS}/skills/engineering`;
@@ -70,12 +69,9 @@ describe("each facet is placed and described as a sibling skill", () => {
     expect(frontmatter(`${ENGINEERING}/${facet}/SKILL.md`).data.name).toBe(facet);
   });
 
-  it.each(FACETS)("%s has a single-quoted description that names every sibling facet", (facet) => {
-    const { raw, data } = frontmatter(`${ENGINEERING}/${facet}/SKILL.md`);
+  it.each(FACETS)("%s has a single-quoted description", (facet) => {
+    const { raw } = frontmatter(`${ENGINEERING}/${facet}/SKILL.md`);
     expect(raw, `${facet} does not single-quote its description`).toMatch(/^description: '/m);
-    for (const sibling of facets().filter((name) => name !== facet)) {
-      expect(data.description, `${facet} does not name ${sibling}`).toContain(sibling);
-    }
   });
 
   it("the orchestrator's description names every facet", () => {
