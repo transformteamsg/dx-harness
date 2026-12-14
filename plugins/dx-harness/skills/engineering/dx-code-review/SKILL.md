@@ -1,6 +1,6 @@
 ---
 name: dx-code-review
-description: 'Use when asked to review a pull request or merge request, posting findings as inline comments on the request itself. Triggers on "review this PR", "review this merge request", "give me feedback on this PR", "post findings to PR", "add review comments to the pull request", or any request to review a pull request. Picks the review facets the diff needs, runs them in parallel, and posts one review. Reviews a pull request only: it does not review an uncommitted local working branch.'
+description: 'Use when asked to review a pull request or merge request, posting findings as inline comments on the request itself. Triggers on "review this PR", "review this merge request", "full review of PR 12", "give me feedback on this PR", "post findings to PR", "add review comments to the pull request", or any request to review a pull request. Picks the review facets the diff needs, runs them in parallel, and posts one review. Reviews a pull request only: it does not review an uncommitted local working branch.'
 ---
 
 # Code review
@@ -55,6 +55,11 @@ returns candidates. It never posts.
 Design is not among them. Send a design question to the design skills.
 
 ### Choosing the facets
+
+Check these in order and take the first that fits:
+
+- The request asks for a full review ("full review", "every facet", "all angles") → every facet.
+- Anything else → triage below.
 
 Triage reads the paths that remain after `REVIEW.md`, and picks each facet whose
 condition holds:
