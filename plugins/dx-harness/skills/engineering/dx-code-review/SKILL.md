@@ -59,7 +59,11 @@ Design is not among them. Send a design question to the design skills.
 Check these in order and take the first that fits:
 
 - The request asks for a full review ("full review", "every facet", "all angles") → every facet.
+- The request asks for named facets only ("security review of PR 12", "only check the tests", "just look for bugs") → those facets, and no triage.
 - Anything else → triage below.
+
+A facet's name, an angle's name, or a word the Facets table ties to one facet names
+that facet.
 
 Triage reads the paths that remain after `REVIEW.md`, and picks each facet whose
 condition holds:
