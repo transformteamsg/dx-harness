@@ -10,7 +10,9 @@ import { describe, expect, it } from "vitest";
    review names it as a source. See issue #319. */
 
 const HARNESS = "plugins/dx-harness";
-const REVIEW = `${HARNESS}/skills/engineering/dx-code-review`;
+const ENGINEERING = `${HARNESS}/skills/engineering`;
+const REVIEW = `${ENGINEERING}/dx-code-review`;
+const CONTRACT = `${ENGINEERING}/dx-code-review-contract`;
 
 function read(file: string) {
   return fs.readFileSync(path.join(process.cwd(), file), "utf8");
@@ -32,15 +34,17 @@ describe("the declaration's shape has one home", () => {
   });
 
   it("the review's check refers to commit-discipline.md", () => {
-    const check = read(`${REVIEW}/references/issue-and-test-plan-check.md`);
+    const check = read(`${CONTRACT}/references/issue-and-test-plan-check.md`);
     expect(check).toContain("commit-discipline.md");
   });
 
   it("no review file restates the shape", () => {
-    const files = fs
-      .readdirSync(path.join(process.cwd(), `${REVIEW}/references`))
-      .map((name) => `${REVIEW}/references/${name}`)
-      .concat(`${REVIEW}/SKILL.md`);
+    const files = [REVIEW, CONTRACT].flatMap((dir) =>
+      fs
+        .readdirSync(path.join(process.cwd(), `${dir}/references`))
+        .map((name) => `${dir}/references/${name}`)
+        .concat(`${dir}/SKILL.md`),
+    );
     for (const file of files) {
       const body = read(file);
       for (const heading of SHAPE_HEADINGS) {
@@ -51,7 +55,7 @@ describe("the declaration's shape has one home", () => {
 });
 
 describe("the Reviewer To-Do list names both of its sources", () => {
-  const check = read(`${REVIEW}/references/issue-and-test-plan-check.md`);
+  const check = read(`${CONTRACT}/references/issue-and-test-plan-check.md`);
   const skill = read(`${REVIEW}/SKILL.md`);
 
   /* The rule bullet in SKILL.md's Rules section, read on its own so the
