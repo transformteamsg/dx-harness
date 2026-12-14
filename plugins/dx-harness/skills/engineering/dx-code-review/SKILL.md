@@ -149,7 +149,7 @@ The second line goes on an inline finding only, and the summary comment omits it
 7. **Collect the results.** Check these in order and take the first that fits:
    - **A subagent fails, returns no result, or returns `Status: failed`** → stop the review. Post nothing and resolve no thread. Name each facet that failed and its error.
    - **The Contract result has the no-issue question** → ask it. A number in reply → dispatch the Contract facet again with that number, and repeat this step. "Proceed" → keep the result.
-   - **The Contract result has the uncovered-items question** → ask it. "No" → stop the review, post nothing, and resolve no thread. "Yes" → step 8.
+   - **The Contract result has the uncovered-items question** → ask it. "No" → stop the review, post nothing, and resolve no thread, including where other facets already returned candidates. "Yes" → step 8.
    - **Otherwise** → step 8.
 8. Fetch the repository's pattern overlay:
    ```bash
