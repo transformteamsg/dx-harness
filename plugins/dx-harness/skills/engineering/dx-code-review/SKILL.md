@@ -172,8 +172,8 @@ The second line goes on an inline finding only, and the summary comment omits it
       }
     }' -f threadId="{thread_id}"
     ```
-10. **Post once.** Post every finding that no analysis step dropped, including a missing-test candidate from the Contract facet. Post them as a **single review**: [references/inline-comment-format.md](references/inline-comment-format.md) for the `gh api` invocation and its fallback.
-11. Print the outcome and summary per [references/summary-format.md](references/summary-format.md). Merge each facet's `Truncated`, `Skipped`, `Declared manual`, and `Reviewer To-Do` lines into the one summary.
+10. **Post once.** Post every finding that no analysis step dropped, including a missing-test candidate from the Contract facet. Post them as a **single review**, not one comment per finding and not one review per facet: [references/inline-comment-format.md](references/inline-comment-format.md) for the `gh api` invocation and its fallback.
+11. Print the outcome and summary per [references/summary-format.md](references/summary-format.md), chosen once for the whole review. Merge each facet's `Truncated`, `Skipped`, `Declared manual`, and `Reviewer To-Do` lines into the one summary.
 
 ---
 
