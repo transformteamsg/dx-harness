@@ -10,11 +10,11 @@ Closes #NNN
 
 ## Test plan
 
-<!-- One line per acceptance criterion from the issue: name the criterion, then name the automated test that covers it. For a branch no issue tracks, say what you verified and how. -->
+<!-- One line per acceptance criterion from the issue: name the criterion, then name the automated test that covers it. For a branch no issue tracks, say what you verified and how. Add a line for each check you ran by hand, with the result. -->
 
 ## Manual verification
 
-<!-- What a reviewer runs by hand before approving, and what they should see. Name the repository's own dev command, taken from its scripts; do not assume a command exists. -->
+<!-- Only what a person must settle before approving, and what they should see. Run any check you can run yourself and record it in the Test plan instead. Name the repository's own dev command, taken from its scripts; do not assume a command exists. Write `None` when nothing is left. -->
 
 ---
 

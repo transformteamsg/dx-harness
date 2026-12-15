@@ -81,8 +81,8 @@ Fill the sections from the canonical template:
 
 - **Summary**: what this branch changes, for a reviewer who has not read the issue.
 - **Changes**: each file or area, and why it changed. Group related files rather than listing every path.
-- **Test plan**: one line per acceptance criterion from the issue, naming the criterion and the automated test that covers it. Name a criterion you did not cover rather than omitting it. For an untracked branch, say what you verified and how.
-- **Manual verification**: what a reviewer runs by hand, and what they should see. Take the command from the repository's own scripts and check that it exists before naming it. Do not carry over a command from another repository or from this skill.
+- **Test plan**: one line per acceptance criterion from the issue, naming the criterion and the automated test that covers it. Name a criterion you did not cover rather than omitting it. For an untracked branch, say what you verified and how. Add one line for each check you ran by hand, with the result.
+- **Manual verification**: what only a person can settle, and what they should see, such as judging wording or a screen, a platform you cannot reach, or a decision. Before you write an item, try to run it: a command, or a comparison of output against a snapshot, is yours to run, not the reviewer's. Run anything that installs or writes outside the repository in a throwaway home directory, and put what you ran and what it printed in the Test plan. Take any command from the repository's own scripts and check that it exists before naming it. Do not carry over a command from another repository or from this skill. When nothing is left for a person, write `None` and say why.
 
 Those two sections are where this skill meets [Definition of done](../../../procedures/definition-of-done.md): between them they answer its DoD-1 and DoD-2. Read its items rather than inventing a second standard for what counts as covered. Where the branch came from `dx-implement-issue`, that run has already reported against every item, so take its block as given and do not judge coverage again.
 
@@ -93,9 +93,9 @@ Then cut it down, following [House style](../../../procedures/house-style.md), a
 - Summary: at most three bullets, one line each.
 - Changes: one line per file or area, with related files grouped under one line rather than listed path by path.
 - Test plan: one line per criterion, with no preamble.
-- Manual verification: a few lines on what is still to do.
+- Manual verification: a few lines on what is still to do, or `None`.
 
-Cut anything that meets one of these tests: it restates another section, it restates the issue, it argues a decision rather than naming it, or it reports work you have already finished. A check you ran and passed is not a reviewer's task, so it does not belong here. Name a deviation from the issue in one line and let the issue carry the rest.
+Cut anything that meets one of these tests: it restates another section, it restates the issue, it argues a decision rather than naming it, or it reports work you have already finished. A check you ran and passed is not a reviewer's task: record it in one line of the Test plan, not under Manual verification. Name a deviation from the issue in one line and let the issue carry the rest.
 
 If the body runs past roughly one screen, it is too long. Cut it rather than reaching for subheadings, which make a long body look organised without making it shorter.
 

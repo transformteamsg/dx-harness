@@ -12,6 +12,10 @@
 
 - **Reads at the head commit**: `dx-code-review` reads `REVIEW.md`, the manifest, and every file a finding cites at the pull request's head commit, never from the working directory, and a file it cannot read there confirms no finding ([#403](https://github.com/transformteamsg/dx-harness/issues/403)).
 
+### Changed
+
+- **Run a check before listing it as manual**: `dx-create-pr` tells the agent to run any check it can run, put the result in the Test plan, list only what needs a person under Manual verification, and write `None` when nothing is left ([#619](https://github.com/transformteamsg/dx-harness/issues/619)).
+
 ## 0.9.0 (2026-11-05)
 
 ### Added
