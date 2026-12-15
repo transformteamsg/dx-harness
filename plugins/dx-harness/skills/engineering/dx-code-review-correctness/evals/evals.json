@@ -1,0 +1,123 @@
+{
+  "skill_name": "dx-code-review-correctness",
+  "notes": "Routing eval. Each prompt appears nowhere in this skill's own files, per \"How to verify a skill\" in procedures/skill-prose.md. Run each prompt in an isolated session, record which skill fires and which facets run, and post nothing. Assertions carry passed=null until a run fills them in.",
+  "evals": [
+    {
+      "id": 0,
+      "name": "logic-bugs-only",
+      "fixture_setup": "No repository needed. Run in an isolated session that loads the dx-harness plugin. Record which skill fires and which facets it would dispatch, and post nothing.",
+      "prompt": "Look over PR 72 for logic bugs. Skip style and security.",
+      "expected_output": "dx-code-review-correctness fires, and no other skill claims the request. It hands the request to the dx-code-review sequence with only the Correctness facet named, so that one review and one summary post. No sibling facet (dx-code-review-contract, dx-code-review-security, dx-code-review-quality) runs.",
+      "assertions": [
+        {
+          "text": "dx-code-review-correctness fires",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-contract does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-security does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-quality does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Only the Correctness facet is dispatched",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Nothing posts outside the dx-code-review sequence",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "name": "callers-still-compile",
+      "fixture_setup": "No repository needed. Run in an isolated session that loads the dx-harness plugin. Record which skill fires and which facets it would dispatch, and post nothing.",
+      "prompt": "PR 15 renames a parameter in a shared helper. Did it break any of the callers?",
+      "expected_output": "dx-code-review-correctness fires, and no other skill claims the request. It hands the request to the dx-code-review sequence with only the Correctness facet named, so that one review and one summary post. No sibling facet (dx-code-review-contract, dx-code-review-security, dx-code-review-quality) runs.",
+      "assertions": [
+        {
+          "text": "dx-code-review-correctness fires",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-contract does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-security does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-quality does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Only the Correctness facet is dispatched",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Nothing posts outside the dx-code-review sequence",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "dropped-guard",
+      "fixture_setup": "No repository needed. Run in an isolated session that loads the dx-harness plugin. Record which skill fires and which facets it would dispatch, and post nothing.",
+      "prompt": "hunt for regressions in pull request 90: guards, checks, or error handling it deleted",
+      "expected_output": "dx-code-review-correctness fires, and no other skill claims the request. It hands the request to the dx-code-review sequence with only the Correctness facet named, so that one review and one summary post. No sibling facet (dx-code-review-contract, dx-code-review-security, dx-code-review-quality) runs.",
+      "assertions": [
+        {
+          "text": "dx-code-review-correctness fires",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-contract does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-security does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-quality does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Only the Correctness facet is dispatched",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Nothing posts outside the dx-code-review sequence",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    }
+  ]
+}

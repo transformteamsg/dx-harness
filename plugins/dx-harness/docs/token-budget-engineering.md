@@ -1,11 +1,11 @@
 # Engineering skill token budget
 
-This document maps the 20 engineering skills to the files they read and counts the tokens
+This document maps 24 engineering skills to the files they read and counts the tokens
 in each. For the method, the shared files, and the design figures, see
 [Skill token budget](token-budget.md).
 
-An engineering run reads 978 to 21,547 tokens. The mean is 8,570. The cluster owns 33
-reference files holding 41,552 tokens, and its `SKILL.md` bodies total 52,850.
+An engineering run reads 978 to 17,971 tokens. The mean is 7,898. The cluster owns 36
+reference files holding 43,388 tokens, and its `SKILL.md` bodies total 55,845.
 
 The weight sits in the skill bodies, not the references. Six skills carry no references at
 all. That shape keeps a run cheap, and it also means a trigger that needs one section
@@ -15,7 +15,7 @@ still loads the whole file.
 
 | Skill | `SKILL.md` | Depth 1 | Depth 2 | Per run | Files read | Worst case |
 | --- | --: | --: | --: | --: | --: | --: |
-| `dx-code-review` | 3,135 | 10,573 | 7,839 | **21,547** | 12 | as per run |
+| `dx-code-review` | 4,372 | 8,074 | 5,525 | **17,971** | 9 | as per run |
 | `dx-create-adr` | 3,693 | 7,630 | 4,617 | **15,940** | 6 | as per run |
 | `dx-create-skill` | 1,719 | 5,892 | 7,014 | **14,625** | 7 | as per run |
 | `dx-create-pr` | 2,731 | 5,214 | 5,775 | **13,720** | 7 | as per run |
@@ -26,11 +26,15 @@ still loads the whole file.
 | `dx-create-sprint-logs` | 1,702 | 3,117 | 4,617 | **9,436** | 4 | as per run |
 | `dx-write-tests` | 1,666 | 3,222 | 2,837 | **7,725** | 4 | as per run |
 | `dx-write-implementation` | 1,342 | 3,222 | 2,837 | **7,401** | 4 | as per run |
+| `dx-code-review-contract` | 495 | 3,548 | 3,159 | **7,202** | 5 | as per run |
 | `dx-implement-issue` | 1,844 | 2,788 | 2,055 | **6,687** | 4 | as per run |
 | `dx-git-hooks-setup` | 5,652 | 0 | 0 | **5,652** | 0 | as per run |
+| `dx-code-review-correctness` | 444 | 2,880 | 2,001 | **5,325** | 3 | as per run |
 | `dx-update-npm-dependencies` | 5,221 | 0 | 0 | **5,221** | 0 | as per run |
 | `dx-trim-doc` | 1,281 | 1,799 | 1,989 | **5,069** | 4 | as per run |
+| `dx-code-review-quality` | 419 | 2,373 | 2,001 | **4,793** | 3 | as per run |
 | `dx-lint-setup` | 4,755 | 0 | 0 | **4,755** | 0 | as per run |
+| `dx-code-review-security` | 400 | 2,004 | 2,001 | **4,405** | 3 | as per run |
 | `dx-trim-leakage` | 1,198 | 1,276 | 0 | **2,474** | 1 | as per run |
 | `dx-split-issue` | 1,572 | 0 | 0 | **1,572** | 0 | as per run |
 | `dx-create-issue` | 1,452 | 0 | 0 | **1,452** | 0 | as per run |
@@ -45,9 +49,10 @@ figure throughout.
 | --- | --: | --: | --: | --- |
 | `procedures/house-style-mechanics.md` | 3,551 | 8 | 28,408 | Depth 2 from 8 |
 | `procedures/house-style.md` | 2,392 | 9 | 21,528 | Depth 1 from 8, depth 2 from 1 |
-| `procedures/pr-mechanics.md` | 1,940 | 5 | 9,700 | Depth 1 from 3, depth 2 from 2 |
+| `procedures/pr-mechanics.md` | 1,940 | 9 | 17,460 | Depth 1 from 3, depth 2 from 6 |
 | `docs/harness-feedback.md` | 1,066 | 8 | 8,528 | Depth 2 from 8 |
 | `procedures/issue-contract.md` | 2,064 | 4 | 8,256 | Depth 1 from 3, depth 2 from 1 |
+| `procedures/review-facet.md` | 1,583 | 5 | 7,915 | Depth 1 from 5 |
 | `procedures/commit-discipline.md` | 1,158 | 5 | 5,790 | Depth 1 from 2, depth 2 from 3 |
 | `CHANGELOG.md` | 3,979 | 1 | 3,979 | Depth 1 from 1 |
 | `skills/engineering/dx-code-review/references/agent-pattern-standard.md` | 897 | 4 | 3,588 | Depth 1 from 1, depth 2 from 3 |
@@ -62,7 +67,8 @@ depth 2 reach.
 ```mermaid
 graph LR
   subgraph SKILLS["Engineering skills"]
-    CR["dx-code-review<br/>3.1k"]
+    CR["dx-code-review<br/>4.4k"]
+    FACETS["dx-code-review-contract 0.5k<br/>dx-code-review-correctness 0.5k<br/>dx-code-review-quality 0.5k<br/>dx-code-review-security 0.4k"]
     ADR["dx-create-adr<br/>3.7k"]
     PR["dx-create-pr<br/>2.7k"]
     ISSUES["dx-create-story 3.5k<br/>dx-create-task 3.3k<br/>dx-create-bug 3.1k<br/>dx-create-chore 3.1k"]
@@ -82,7 +88,9 @@ graph LR
   DOD["procedures/definition-of-done.md<br/>724"]
   SKP["procedures/skill-prose.md<br/>1,913"]
   CHG["CHANGELOG.md<br/>3,979"]
-  CRREF["dx-code-review/references/<br/>six files, 6,241"]
+  CRREF["dx-code-review/references/<br/>four files, 3,604"]
+  RFAC["procedures/review-facet.md<br/>1,583"]
+  FACREF["facet references<br/>five files, 4,473"]
   ADRREF["madr-templates.md<br/>+ supersede.md<br/>3,298"]
   TPL["four issue templates<br/>+ pr-template.md<br/>+ sprint-log-template.md<br/>1,801"]
   TRIMREF["trim references<br/>four files, 3,788"]
@@ -90,6 +98,10 @@ graph LR
   CR --> HS
   CR --> PRM
   CR --> CRREF
+  CR --> RFAC
+  FACETS --> RFAC
+  FACETS --> FACREF
+  RFAC -.-> PRM
   ADR --> HS
   ADR --> PRM
   ADR --> ADRREF
@@ -113,9 +125,9 @@ graph LR
   classDef warm fill:#fed,stroke:#e80
   classDef cool fill:#eee,stroke:#999
   classDef skill fill:#e8f0ff,stroke:#0064ff
-  class HS,HSM,PRM,ISSC,CHG,CRREF,ADRREF,TRIMREF warm
-  class FDBK,COMMIT,DOD,SKP,TPL cool
-  class CR,ADR,PR,ISSUES,SPRINT,IMPL,MKSKILL,TRIM,SELF skill
+  class HS,HSM,PRM,ISSC,CHG,CRREF,FACREF,ADRREF,TRIMREF warm
+  class FDBK,COMMIT,DOD,SKP,TPL,RFAC cool
+  class CR,FACETS,ADR,PR,ISSUES,SPRINT,IMPL,MKSKILL,TRIM,SELF skill
 ```
 
 ## Where the cost concentrates
@@ -143,8 +155,9 @@ large ones branch by tool inside one file, so a Husky run loads the Lefthook tex
 similar bodies. Each then reads `house-style.md` and one small template.
 
 **This cluster is not the source of the complaint**. The dearest engineering run,
-`dx-code-review` at 21,547 tokens, costs less than a quarter of the dearest design run.
-Twelve of the 20 skills run under 10,000 tokens.
+`dx-code-review` at 17,971 tokens, costs less than a quarter of the dearest design run.
+A full review also runs each facet skill in its own subagent, so no one context holds
+more than that. Sixteen of the 24 skills run under 10,000 tokens.
 
 ## What the lint returned
 

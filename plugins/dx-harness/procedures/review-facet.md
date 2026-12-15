@@ -1,0 +1,131 @@
+# Review facet (shared procedure)
+
+`dx-code-review` and its four facet skills read this file: `dx-code-review-contract`,
+`dx-code-review-correctness`, `dx-code-review-security`, and
+`dx-code-review-quality`. A facet run follows every section in order. The
+orchestrator reads Severity levels, Reading repository files, and Applying
+`REVIEW.md` for its own steps.
+
+The commands below are GitHub's. For GitLab, use the equivalents in the command map
+and the reviewing section of [pr-mechanics.md](pr-mechanics.md).
+
+## What a facet run receives
+
+`dx-code-review` dispatches a facet with these values and nothing else:
+
+- The forge, `{owner}`, `{repo}`, and `{number}`, already resolved per [pr-mechanics.md](pr-mechanics.md) § Resolving the request and its repository
+- `{head_sha}`, the head commit the orchestrator read
+- For the Contract facet only, an issue number the reviewer gave, where an earlier run of that facet returned the no-issue question
+
+Do not resolve the repository again, and pass `--repo {owner}/{repo}` to every call.
+
+## Fetching the evidence
+
+Fetch what the facet's own steps name. Every facet fetches the diff:
+
+```bash
+gh pr view {number} --repo {owner}/{repo} --json headRefOid
+gh pr diff {number} --repo {owner}/{repo}
+```
+
+- **`headRefOid` equals `{head_sha}`** → continue.
+- **It differs** → return the failed result in Returning the result, with the error `the head moved from {head_sha} to <headRefOid>`. A diff of a newer commit does not match what the other facets review.
+- **A command fails** → return the failed result, with the command and its error.
+
+## Severity levels
+
+| Level | Blocking | What it means |
+|-------|----------|--------------|
+| 🔴 **Important** | Yes | A bug that should be fixed before merging. |
+| 🟡 **Nit** | No | A minor issue, worth fixing but not blocking. |
+| 🟣 **Pre-existing** | No | A bug that exists in the codebase but was not introduced by this PR. |
+
+## Reading repository files
+
+Read every file of the reviewed repository at `{head_sha}`: `REVIEW.md`, the
+manifest, each file a finding cites, and the callers, helpers, and sibling files an
+angle searches. Never read them from the working directory.
+
+Check these in order and take the first that fits:
+
+- **`git remote get-url origin` names the reviewed repository** → run `git fetch origin {head_sha}` once. Read a file with `git show {head_sha}:<path>`, and search with `git grep <pattern> {head_sha}`.
+- **Otherwise** → before the first read, run `git clone --no-checkout <repository URL> <new temporary directory>` outside the working directory, then `git -C <that directory> fetch origin {head_sha}`. Read and search in that clone with the `git` commands above, each run as `git -C <that directory> ...`.
+- **The clone or the fetch fails** → read each file with the "Read a file at a commit" command in `pr-mechanics.md` § Reviewing a request. Run no search, but keep reading files at known paths. Record for the summary's Skipped line that the searches did not run.
+
+Each read has one of three results:
+
+- **Returns the file.**
+- **The path does not exist at `{head_sha}`**: `git show` says the path does not exist in the commit, or `gh api` fails with `(HTTP 404)`.
+- **Fails**: any other error. A path that is a directory at `{head_sha}` returns no file, so it counts as a failed read.
+
+## Applying `REVIEW.md`
+
+Read `REVIEW.md` at the repository root, per Reading repository files. Only the root
+file; ignore any nested one.
+
+- **The read returns the file** → apply it for the rest of the run. It can add rules to check and paths to skip.
+- **The read fails** → stop, and name the file and the error. A facet run returns the failed result in Returning the result.
+- **The path does not exist at `{head_sha}`** → run without it, and say nothing about it. A `REVIEW.md` in the working directory does not change this.
+
+Skip rules act on the diff: remove every matching path before any angle runs, so no
+angle sees it and it consumes no candidate ceiling or nit budget. Record the skipped
+paths for the summary.
+
+A facet checks each added rule that belongs to one of its angles. The Correctness
+facet also checks each added rule that belongs to no angle. A finding produced by a
+rule from `REVIEW.md` names that rule.
+
+## Running the angles
+
+Run every angle the facet's reference file defines, on the diff that remains after
+`REVIEW.md`. Work through each checklist item explicitly, rather than scanning for
+anything that stands out.
+
+**Raise every candidate the angle finds, then trim.** Do not stop looking at a count.
+Rank what the angle raised, keep the top 6, and record the angle name and the number
+trimmed. The ceiling bounds what is posted, not what is examined: an angle that
+stops analysing at its sixth candidate loses the seventh defect outright instead of
+deferring it.
+
+Each candidate carries:
+
+- `angle`: the angle that raised it
+- `file` and `line`
+- `severity`: a level from Severity levels, or the floor the angle sets
+- `summary` and `failure_scenario`
+- `suggestion`: the corrected code
+- `evidence`: the `file:line` read at `{head_sha}` that establishes a behaviour claim, or the removed lines of the diff for a Removed behaviour candidate. Leave it empty where the read failed or the angle needs none
+
+Do not verify, deduplicate, or cap the candidates. `dx-code-review` does that across
+every facet at once.
+
+## Returning the result
+
+End the run by returning this block, and nothing after it. Omit a line that has no
+content, except `Facet` and `Status`.
+
+```
+Facet: <facet name>
+Status: complete | failed: <the command or file, and its error>
+Head: {head_sha}
+Candidates:
+  - <one entry per candidate, with every field from Running the angles>
+Truncated: <angle>: <number trimmed>
+Skipped: <each Skipped line sentence that applies, and each path REVIEW.md skipped>
+Questions: <each question for the reviewer, word for word, and what each answer does>
+Declared manual: <number of scenarios>
+Reviewer To-Do: <each "Manually test: <scenario>" bullet>
+```
+
+A failed result carries `Facet` and `Status` only. Return it as soon as a step
+names it, and run no later step.
+
+Never post a comment or a review, never resolve a thread, and never ask the
+reviewer a question. Put the question on the `Questions` line, and the orchestrator
+asks it.
+
+## Path resolution
+
+This procedure ships with the harness plugin. From a skill directory,
+`skills/engineering/<dir>/SKILL.md`, it sits three levels up at
+`../../../procedures/review-facet.md`.

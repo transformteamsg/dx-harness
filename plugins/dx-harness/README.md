@@ -17,6 +17,10 @@ code ships, and `dx-create-pr` answers to it in the sections it writes.
 | Skill | What it does |
 |---|---|
 | `/dx-harness:dx-code-review` | Reviews code changes — inline PR comments or local branch review. |
+| `/dx-harness:dx-code-review-contract` | Reviews a pull request against its linked issue and test plan only, and posts through `dx-code-review`. |
+| `/dx-harness:dx-code-review-correctness` | Reviews a pull request for bugs, removed behaviour, and broken callers only, and posts through `dx-code-review`. |
+| `/dx-harness:dx-code-review-security` | Reviews a pull request for security defects only, and posts through `dx-code-review`. |
+| `/dx-harness:dx-code-review-quality` | Reviews a pull request for duplication, complexity, slow paths, and wrong-layer fixes only, and posts through `dx-code-review`. |
 | `/dx-harness:dx-create-issue` | Front door for issue creation: works out the shape, then hands off to one of the six below. |
 | `/dx-harness:dx-create-story` | Creates a user-facing story issue ("As a [persona], I want..."). |
 | `/dx-harness:dx-create-task` | Creates a single-discipline slice of a story or chore, engineering or design, linked as a sub-issue. |

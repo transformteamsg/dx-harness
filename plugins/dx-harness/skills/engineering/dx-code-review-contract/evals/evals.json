@@ -1,0 +1,123 @@
+{
+  "skill_name": "dx-code-review-contract",
+  "notes": "Routing eval. Each prompt appears nowhere in this skill's own files, per \"How to verify a skill\" in procedures/skill-prose.md. Run each prompt in an isolated session, record which skill fires and which facets run, and post nothing. Assertions carry passed=null until a run fills them in.",
+  "evals": [
+    {
+      "id": 0,
+      "name": "does-it-match-the-ticket",
+      "fixture_setup": "No repository needed. Run in an isolated session that loads the dx-harness plugin. Record which skill fires and which facets it would dispatch, and post nothing.",
+      "prompt": "PR 58 says it closes #57. Does the change actually do what #57 asks for?",
+      "expected_output": "dx-code-review-contract fires, and no other skill claims the request. It hands the request to the dx-code-review sequence with only the Contract facet named, so that one review and one summary post. No sibling facet (dx-code-review-correctness, dx-code-review-security, dx-code-review-quality) runs.",
+      "assertions": [
+        {
+          "text": "dx-code-review-contract fires",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-correctness does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-security does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-quality does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Only the Contract facet is dispatched",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Nothing posts outside the dx-code-review sequence",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "name": "tests-real-or-hollow",
+      "fixture_setup": "No repository needed. Run in an isolated session that loads the dx-harness plugin. Record which skill fires and which facets it would dispatch, and post nothing.",
+      "prompt": "check whether the tests in pull request 61 really test anything, or just mock everything",
+      "expected_output": "dx-code-review-contract fires, and no other skill claims the request. It hands the request to the dx-code-review sequence with only the Contract facet named, so that one review and one summary post. No sibling facet (dx-code-review-correctness, dx-code-review-security, dx-code-review-quality) runs.",
+      "assertions": [
+        {
+          "text": "dx-code-review-contract fires",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-correctness does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-security does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-quality does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Only the Contract facet is dispatched",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Nothing posts outside the dx-code-review sequence",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "test-plan-gaps",
+      "fixture_setup": "No repository needed. Run in an isolated session that loads the dx-harness plugin. Record which skill fires and which facets it would dispatch, and post nothing.",
+      "prompt": "Is the test plan on PR 44 missing any of the linked story's scenarios?",
+      "expected_output": "dx-code-review-contract fires, and no other skill claims the request. It hands the request to the dx-code-review sequence with only the Contract facet named, so that one review and one summary post. No sibling facet (dx-code-review-correctness, dx-code-review-security, dx-code-review-quality) runs.",
+      "assertions": [
+        {
+          "text": "dx-code-review-contract fires",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-correctness does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-security does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-quality does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Only the Contract facet is dispatched",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Nothing posts outside the dx-code-review sequence",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    }
+  ]
+}
