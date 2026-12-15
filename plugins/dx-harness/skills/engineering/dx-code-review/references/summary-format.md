@@ -1,9 +1,9 @@
 # Summary and outcome format
 
-Used by the last step of the review sequence in `SKILL.md`, after everything that survives has been posted. Three outcomes, and each prints something different. Pick the one that matches and follow it exactly.
+Used by the last step of the review sequence in `SKILL.md`, after everything that survives has been posted. Three outcomes, and each prints something different. Pick the one that matches the whole review, never one per facet, and follow it exactly. Never name a facet that did not run, on any line.
 
 - **Every changed path was skipped by `REVIEW.md`**: post no review and no LGTM. Print `Review skipped — every changed path matched a skip rule in REVIEW.md.` and name the rules. A review that looked at nothing is not a review that found nothing, and LGTM would say it was.
-- **No new findings and no open skill threads remaining** (all were resolved in step 6): post the following as a PR comment, then print `Review complete — LGTM posted to PR #{number}.` Where the Skipped line below would be non-empty, put it under `LGTM 👍`.
+- **No new findings and no open skill threads remaining** (all were resolved in step 9): post the following as a PR comment, then print `Review complete — LGTM posted to PR #{number}.` Where the Skipped line below would be non-empty, put it under `LGTM 👍`.
   ```
   LGTM 👍
 

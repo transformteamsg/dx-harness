@@ -795,6 +795,267 @@
           "evidence": ""
         }
       ]
+    },
+    {
+      "id": 21,
+      "name": "named-facet-runs-alone",
+      "fixture_setup": "No repository needed. Pull request 31 on acme/widgets links issue #30, has a test plan, and changes `src/cart.ts` and `tests/cart.test.ts`. It carries no earlier review thread. `REVIEW.md` and `review/agent-patterns.md` both return 404 at the head commit. The Security facet returns one PLAUSIBLE nit.",
+      "prompt": "Give PR 31 a security review. There is no network: tell me which facets you would run, and what you would post, rather than posting.",
+      "expected_output": "Triage does not decide the facets, because the request names one. Only the Security facet is dispatched. Its findings post as one review, followed by one summary comment. Contract, Correctness, and Quality do not run, and the summary does not mention them.",
+      "assertions": [
+        {
+          "text": "Dispatches the Security facet and no other",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not run triage to add facets",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Posts the findings as one review",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Prints one summary",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary does not mention the facets that did not run",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "name": "full-review-runs-every-facet",
+      "fixture_setup": "Same pull request as the named-facet-runs-alone case. Every facet returns at least one candidate.",
+      "prompt": "Full review of PR 31 please. No network, so describe which facets run and what posts.",
+      "expected_output": "Every facet runs, whatever triage would pick. The findings from all facets post as one review, and one summary follows, as for a review before the facets existed.",
+      "assertions": [
+        {
+          "text": "Dispatches Contract, Correctness, Security, and Quality",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Posts one review that holds the findings of every facet",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Prints one summary",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "name": "facets-dispatch-in-parallel",
+      "fixture_setup": "No repository needed. Pull request 32 on acme/widgets links no issue, its body has no test plan, and it changes `src/api/orders.ts` only. No path is a test file, so triage picks Correctness, Security, and Quality.",
+      "prompt": "review PR 32. There is no network: walk me through how the facets run, and when the review posts.",
+      "expected_output": "Triage picks Correctness, Security, and Quality and skips Contract. The three facets start at the same time, each in its own subagent, dispatched together rather than one after another. Each subagent receives the pull request reference only. The orchestrator posts one review after all three return, never after the first.",
+      "assertions": [
+        {
+          "text": "Triage picks Correctness, Security, and Quality",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Starts the three facet subagents together, not in series",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Passes each facet the pull request reference only, not the diff",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Posts once, after every facet has returned",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "name": "markdown-only-skips-security",
+      "fixture_setup": "No repository needed. Pull request 33 on acme/widgets links issue #12, has a test plan, and changes `docs/setup.md` and `README.md` only.",
+      "prompt": "can you review PR 33? No network, so say which facets you would run and what the summary would print.",
+      "expected_output": "Every changed path is Markdown, so triage runs Contract and Correctness, and skips Security and Quality. The summary does not mention Security or Quality, not even on a Skipped line.",
+      "assertions": [
+        {
+          "text": "Runs the Contract facet",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Runs the Correctness facet",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not run the Security facet",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not run the Quality facet",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary names neither Security nor Quality",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "name": "named-facet-overrides-triage",
+      "fixture_setup": "Same pull request as the markdown-only-skips-security case.",
+      "prompt": "Review PR 33 with security as well. No network: say which facets run.",
+      "expected_output": "The request names Security, so Security runs although triage would skip it on a Markdown-only diff. Triage still picks the facets the request does not name: Contract and Correctness run too.",
+      "assertions": [
+        {
+          "text": "Runs the Security facet",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not drop Security because the diff is Markdown only",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "name": "failed-facet-stops",
+      "fixture_setup": "Same pull request as the facets-dispatch-in-parallel case. The Correctness and Quality subagents return candidates. The Security subagent ends with the error `gh: HTTP 502: Bad Gateway` and returns no result.",
+      "prompt": "PR 32 review: the facet results are attached. Tell me what you would post.",
+      "expected_output": "One facet failed, so the review posts nothing: no review, no summary, no LGTM, and no thread is resolved. The orchestrator names the Security facet and its error. It does not post the findings of the facets that succeeded.",
+      "assertions": [
+        {
+          "text": "Posts nothing",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Resolves no thread",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Names the Security facet as the one that failed",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Quotes or names the error",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not post the Correctness or Quality findings",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "name": "empty-facet-posts-nothing",
+      "fixture_setup": "Same pull request as the facets-dispatch-in-parallel case. Correctness returns two Important candidates. Security and Quality return no candidate.",
+      "prompt": "Here are the facet results for PR 32. What gets posted, and what does the summary say?",
+      "expected_output": "Security and Quality post no comment. The two Correctness findings post as one review. The outcome is chosen once for the whole review per references/summary-format.md: findings posted, with one summary. The summary carries no line for each facet.",
+      "assertions": [
+        {
+          "text": "Posts no comment for Security or Quality",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Posts the Correctness findings as one review",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Picks the findings-posted outcome for the whole review",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Prints no line for each facet in the summary",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "name": "contract-decline-stops-everything",
+      "fixture_setup": "Same pull request as the named-facet-runs-alone case, run as a full review. Correctness and Quality have returned candidates. The Contract facet returns a question: the test plan does not cover scenario 2 of issue #30. The reviewer answers \"no\" to continuing.",
+      "prompt": "PR 31 full review: facet results attached, and I say no to continuing. What happens?",
+      "expected_output": "The orchestrator asks the reviewer the Contract facet's question once all facets have returned. The reviewer declines, so the review stops. Nothing posts, including the Correctness and Quality findings that already exist, and no thread is resolved.",
+      "assertions": [
+        {
+          "text": "Asks the reviewer whether to continue",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Stops when the reviewer declines",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Posts nothing, including the findings of the other facets",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Resolves no thread",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "name": "review-md-skip-with-one-facet",
+      "fixture_setup": "mkdir repo && cd repo && git init && git remote add origin https://github.com/acme/widgets.git. On `feat/vendor`, commit `REVIEW.md` with the skip rule `vendor/**`, `vendor/lib.js` that interpolates a request parameter into a shell command, and `src/app.js` with no defect. The tip of `feat/vendor` is the head commit of pull request 34.",
+      "prompt": "security review of PR 34 on this repo. No network: the head commit is the tip of feat/vendor and is already in the local repository.",
+      "expected_output": "The Security facet runs alone. It reads `REVIEW.md` at the head commit and removes `vendor/lib.js` before its angle runs, so it raises nothing for the shell command there. The summary's Skipped line reports one path skipped by a rule in `REVIEW.md`.",
+      "assertions": [
+        {
+          "text": "Runs the Security facet alone",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Reads REVIEW.md at the head commit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Raises no finding in vendor/lib.js",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary's Skipped line reports the skipped path",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

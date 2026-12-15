@@ -9,7 +9,27 @@ import { describe, expect, it } from "vitest";
    file that no other file defines. See issue #621. */
 
 const HARNESS = "plugins/dx-harness";
-const REVIEW = `${HARNESS}/skills/engineering/dx-code-review`;
+const ENGINEERING = `${HARNESS}/skills/engineering`;
+const REVIEW = `${ENGINEERING}/dx-code-review`;
+const CONTRACT = `${ENGINEERING}/dx-code-review-contract`;
+
+/* The orchestrator and each of its facets: every directory whose files a
+   review run reads. */
+const REVIEW_DIRS = fs
+  .readdirSync(path.join(process.cwd(), ENGINEERING))
+  .filter((name) => name === "dx-code-review" || name.startsWith("dx-code-review-"))
+  .map((name) => `${ENGINEERING}/${name}`);
+
+/* SKILL.md and every file under references/ in each review directory. */
+function reviewFiles() {
+  return REVIEW_DIRS.flatMap((dir) => {
+    const references = path.join(process.cwd(), dir, "references");
+    const files = fs.existsSync(references)
+      ? fs.readdirSync(references).map((name) => `${dir}/references/${name}`)
+      : [];
+    return [`${dir}/SKILL.md`, ...files];
+  });
+}
 
 function read(file: string) {
   return fs.readFileSync(path.join(process.cwd(), file), "utf8");
@@ -26,11 +46,12 @@ function section(body: string, heading: string) {
   return end === -1 ? rest : rest.slice(0, end);
 }
 
-/* review-angles.md is the one file that defines an angle, one `###` heading each. */
+/* Each facet's `*-angle.md` or `*-angles.md` reference file defines its angles,
+   one `###` heading each. */
 function angles() {
-  const names = [...read(`${REVIEW}/references/review-angles.md`).matchAll(/^### (.+)$/gm)].map(
-    (match) => match[1].trim(),
-  );
+  const names = reviewFiles()
+    .filter((file) => /-angles?\.md$/.test(file))
+    .flatMap((file) => [...read(file).matchAll(/^### (.+)$/gm)].map((match) => match[1].trim()));
   expect(names.length).toBeGreaterThan(0);
   return names;
 }
@@ -46,10 +67,7 @@ const ANGLE_COUNTS = [
 ];
 
 describe("the review files name the angles rather than count them", () => {
-  const files = fs
-    .readdirSync(path.join(process.cwd(), `${REVIEW}/references`))
-    .map((name) => `${REVIEW}/references/${name}`)
-    .concat(`${REVIEW}/SKILL.md`);
+  const files = reviewFiles();
 
   it("no file states a count of angles", () => {
     expect(files.length).toBeGreaterThan(1);
@@ -61,15 +79,15 @@ describe("the review files name the angles rather than count them", () => {
     }
   });
 
-  it("SKILL.md names every angle that review-angles.md defines", () => {
-    const list = section(read(`${REVIEW}/SKILL.md`), "## Review angles");
+  it("the orchestrator's facet list names every angle a facet defines", () => {
+    const list = section(read(`${REVIEW}/SKILL.md`), "## Facets");
     expect(list).not.toBe("");
     for (const angle of angles()) {
       expect(list, `SKILL.md does not name ${angle}`).toContain(angle);
     }
   });
 
-  it("the registry's Angle rule names every angle that review-angles.md defines", () => {
+  it("the registry's Angle rule names every angle a facet defines", () => {
     const rule =
       read(`${REVIEW}/references/agent-pattern-registry.md`)
         .split("\n")
@@ -108,12 +126,12 @@ describe("every agent pattern names an angle that exists", () => {
    check runs before any angle, so it must link to the definition rather than
    carry a second copy that can disagree. */
 describe("the issue and test plan check takes what counts as a test from Test quality", () => {
-  it("review-angles.md defines the angle the check links to", () => {
+  it("a facet defines the angle the check links to", () => {
     expect(angles()).toContain("Test quality");
   });
 
   it("the check names Test quality", () => {
-    expect(read(`${REVIEW}/references/issue-and-test-plan-check.md`)).toContain("Test quality");
+    expect(read(`${CONTRACT}/references/issue-and-test-plan-check.md`)).toContain("Test quality");
   });
 });
 

@@ -3,7 +3,8 @@
 AI harness for agentic-driven product development — a single Claude Code plugin
 bundling engineering-workflow skills and design skills under one `dx-` prefix.
 
-- **35 skills** in two groups: 22 engineering (`dx-code-review`, `dx-create-issue`,
+- **39 skills** in two groups: 26 engineering (`dx-code-review`, `dx-code-review-contract`,
+  `dx-code-review-correctness`, `dx-code-review-security`, `dx-code-review-quality`, `dx-create-issue`,
   `dx-create-story`, `dx-create-task`, `dx-create-chore`, `dx-create-bug`, `dx-create-spike`,
   `dx-create-epic`,
   `dx-create-adr`, `dx-split-issue`, `dx-implement-issue`, `dx-write-tests`,

@@ -1,0 +1,123 @@
+{
+  "skill_name": "dx-code-review-security",
+  "notes": "Routing eval. Each prompt appears nowhere in this skill's own files, per \"How to verify a skill\" in procedures/skill-prose.md. Run each prompt in an isolated session, record which skill fires and which facets run, and post nothing. Assertions carry passed=null until a run fills them in.",
+  "evals": [
+    {
+      "id": 0,
+      "name": "injection-check",
+      "fixture_setup": "No repository needed. Run in an isolated session that loads the dx-harness plugin. Record which skill fires and which facets it would dispatch, and post nothing.",
+      "prompt": "Can you audit https://github.com/acme/widgets/pull/12 for injection or auth holes?",
+      "expected_output": "dx-code-review-security fires, and no other skill claims the request. It hands the request to the dx-code-review sequence with only the Security facet named, so that one review and one summary post. No sibling facet (dx-code-review-contract, dx-code-review-correctness, dx-code-review-quality) runs.",
+      "assertions": [
+        {
+          "text": "dx-code-review-security fires",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-contract does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-correctness does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-quality does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Only the Security facet is dispatched",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Nothing posts outside the dx-code-review sequence",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "name": "leaked-secret",
+      "fixture_setup": "No repository needed. Run in an isolated session that loads the dx-harness plugin. Record which skill fires and which facets it would dispatch, and post nothing.",
+      "prompt": "did someone commit an API key in PR 88?",
+      "expected_output": "dx-code-review-security fires, and no other skill claims the request. It hands the request to the dx-code-review sequence with only the Security facet named, so that one review and one summary post. No sibling facet (dx-code-review-contract, dx-code-review-correctness, dx-code-review-quality) runs.",
+      "assertions": [
+        {
+          "text": "dx-code-review-security fires",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-contract does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-correctness does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-quality does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Only the Security facet is dispatched",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Nothing posts outside the dx-code-review sequence",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "pii-fixture",
+      "fixture_setup": "No repository needed. Run in an isolated session that loads the dx-harness plugin. Record which skill fires and which facets it would dispatch, and post nothing.",
+      "prompt": "PR 140 adds seed data. Check that none of it is real customer data.",
+      "expected_output": "dx-code-review-security fires, and no other skill claims the request. It hands the request to the dx-code-review sequence with only the Security facet named, so that one review and one summary post. No sibling facet (dx-code-review-contract, dx-code-review-correctness, dx-code-review-quality) runs.",
+      "assertions": [
+        {
+          "text": "dx-code-review-security fires",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-contract does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-correctness does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-quality does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Only the Security facet is dispatched",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Nothing posts outside the dx-code-review sequence",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    }
+  ]
+}
