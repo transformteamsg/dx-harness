@@ -99,6 +99,10 @@ type takes is fixed by the references below; house style governs the prose
 inside it. Run the lint that its Before you post it section names over each
 comment body before you post it.
 
+Read House style and `references/inline-comment-format.md` at step 10, and
+`references/summary-format.md` at step 11, not at the start of the run. Where every
+path is skipped, read House style and the summary format at step 4 instead.
+
 Every posted comment ends with this footer, `{model}` replaced by the current model ID (for example `claude-sonnet-4-6`):
 
 ```
@@ -207,7 +211,7 @@ A finding produced by a rule from `REVIEW.md` names that rule.
      **Backfill a kept nit that step 3 drops:** pull the next ranked nit in, verify it, and repeat until 5 nits stand or the ranked list is empty.
 3. **Verify each surviving candidate in one pass.** Take one candidate, do all three parts below on it, then take the next. Read every file per `review-facet.md` § Reading repository files.
 
-   Before Part 1 of the first candidate, read in one call every file that a surviving candidate names in its `file` or `evidence` field, and the manifest where a suggestion names a library or a shell command. Read in a later call only a file that the first read did not hold: one that a part below shows you need, or one that a backfilled nit names.
+   Before Part 1 of the first candidate, read in one call, one command or several reads in one message, every file that a surviving candidate names in its `file` or `evidence` field. Where a suggestion names a library or a shell command, add all four manifests that Part 2 lists. Read in a later call only a file that the first read did not hold: one that a part below shows you need, or one that a backfilled nit names.
 
    **Part 1. Label it CONFIRMED, PLAUSIBLE, or REFUTED**, and carry the label into the comment.
    - **CONFIRMED** requires evidence, not inference: for a behaviour claim, hold the `file:line` that establishes it, read at `{head_sha}`. A function named `validateInput` is not evidence that it validates. A candidate's `evidence` field names where to look; read it again rather than trusting it.
