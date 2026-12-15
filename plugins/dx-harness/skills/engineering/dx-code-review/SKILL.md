@@ -207,6 +207,8 @@ A finding produced by a rule from `REVIEW.md` names that rule.
      **Backfill a kept nit that step 3 drops:** pull the next ranked nit in, verify it, and repeat until 5 nits stand or the ranked list is empty.
 3. **Verify each surviving candidate in one pass.** Take one candidate, do all three parts below on it, then take the next. Read every file per `review-facet.md` § Reading repository files.
 
+   Before Part 1 of the first candidate, read in one call every file that a surviving candidate names in its `file` or `evidence` field, and the manifest where a suggestion names a library or a shell command. Read in a later call only a file that the first read did not hold: one that a part below shows you need, or one that a backfilled nit names.
+
    **Part 1. Label it CONFIRMED, PLAUSIBLE, or REFUTED**, and carry the label into the comment.
    - **CONFIRMED** requires evidence, not inference: for a behaviour claim, hold the `file:line` that establishes it, read at `{head_sha}`. A function named `validateInput` is not evidence that it validates. A candidate's `evidence` field names where to look; read it again rather than trusting it.
    - **A read that fails is no citation.** A claim whose evidence is only in that file is uncited.
