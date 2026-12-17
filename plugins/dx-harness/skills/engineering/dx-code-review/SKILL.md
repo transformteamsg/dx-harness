@@ -80,7 +80,7 @@ facet out, whichever bullet above fired.
 Triage reads the paths that remain after `REVIEW.md`, and picks each facet whose
 condition holds. The prepass applies these conditions and records the result in
 `triage`. The test-file, Markdown, and test-plan patterns are in
-[../../../procedures/review-defaults.md](../../../procedures/review-defaults.md).
+[`review-defaults.md`](../../../procedures/review-defaults.md).
 
 - **Contract** → the pull request's body or closing references link an issue, its body has a test plan section, or a path is a test file.
 - **Correctness** → any path remains.

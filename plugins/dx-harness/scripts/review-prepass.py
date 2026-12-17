@@ -2,17 +2,11 @@
 """
 review-prepass.py - the fixed-rule steps of a dx-code-review run on GitHub.
 
-`prepare` fetches the request metadata and the review threads, applies the
-skip rules of `REVIEW.md` at the head commit, runs the path triage of the
-facets, and writes the result as one JSON file. It also prints that JSON.
-
-`cap-nits` reads the candidates the facets returned, as a JSON array on
-stdin, and applies the nit cap and the re-review hold. It prints which nits
-are kept and which are held back, in rank order, so that a backfill takes the
-next held-back nit.
-
-Both commands read the test-file, Markdown, test-plan, and nit-cap rules from
-`procedures/review-defaults.md`, or from the file that --defaults names.
+`prepare` writes the request metadata, the thread sets, the paths left after
+`REVIEW.md`, and the path triage to one JSON file, and prints it. `cap-nits`
+reads the candidates as a JSON array on stdin and prints the kept and
+held-back nits in rank order. The rules come from
+`procedures/review-defaults.md`.
 
 Usage:
   python3 scripts/review-prepass.py prepare --repo <owner>/<repo> --number <n> [--out <file>]
@@ -38,8 +32,7 @@ import tempfile
 
 DEFAULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "procedures", "review-defaults.md")
 SKILL_MARKER = "code-review"
-# "Closes #12" fills closingIssuesReferences. "Part of #12" or an issue URL
-# links an issue too, and the Contract facet then has a contract to read.
+# "Part of #12" links an issue that closingIssuesReferences omits.
 ISSUE_REF = re.compile(r"(?:^|[\s(])#\d+\b|/issues/\d+\b")
 CITATION = re.compile(r"\S+:\d+")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -68,12 +61,10 @@ query($owner: String!, $repo: String!, $number: Int!) {
 
 
 class Stop(Exception):
-    """A failure that stops the review, with the message to print."""
+    pass
 
 
 def gh(args):
-    """Run `gh` and return its stdout. A non-zero exit raises Stop with the
-    command and its output, so the review never runs on partial data."""
     command = ["gh", *args]
     try:
         run = subprocess.run(command, capture_output=True, text=True)
@@ -94,8 +85,6 @@ def gh_json(args):
 
 
 def read_review_md(owner, repo, head_sha):
-    """The text of the root REVIEW.md at the head commit, or None where the
-    path does not exist there. A directory or any other error stops."""
     args = ["api", f"repos/{owner}/{repo}/contents/REVIEW.md?ref={head_sha}"]
     command = ["gh", *args]
     try:
@@ -114,9 +103,6 @@ def read_review_md(owner, repo, head_sha):
 
 
 def sections(text):
-    """The (heading, level, items) of each section, where items holds the
-    backticked values of each list item, one list per item. A heading or a
-    list item inside a code fence does not count."""
     found, fenced = [], False
     for line in text.splitlines():
         if line.lstrip().startswith("```"):
@@ -135,9 +121,7 @@ def sections(text):
 
 
 def skip_rules(text):
-    """The backticked globs on the list items under each heading whose text
-    contains "skip", at any level. A section runs to the next heading of the
-    same or a higher level, so its subsections belong to it."""
+    # A subsection of a skip section holds skip rules too.
     rules, depth = [], None
     for heading, level, items in sections(text):
         if depth is not None and level <= depth:
@@ -150,8 +134,7 @@ def skip_rules(text):
 
 
 def load_defaults(path):
-    """The rules of the defaults file. A missing section stops the review
-    rather than running triage with no rule."""
+    # A missing section stops the review rather than running triage with no rule.
     try:
         with open(path, encoding="utf-8") as f:
             text = f.read()
@@ -181,9 +164,6 @@ def load_defaults(path):
 
 
 def glob_regex(pattern):
-    """A glob as a regex over a repository path. `**` crosses directories and
-    `*` and `?` do not. A pattern with no `/` matches a name in any directory,
-    and a trailing `/` matches everything under that directory."""
     anchored = "/" in pattern.rstrip("/")
     body = pattern.lstrip("/")
     if body.endswith("/"):
@@ -240,8 +220,6 @@ def has_test_plan(body, defaults):
 
 
 def triage(remaining, body, closing, defaults):
-    """The facets that the path rules of Choosing the facets select, each with
-    the condition that held."""
     reasons = {}
     contract = []
     if closing or ISSUE_REF.search(body or ""):
@@ -334,9 +312,6 @@ def cites(candidate):
 
 
 def cap_nits(candidates, prepass, nit_cap):
-    """Rank the nits: one whose evidence cites a `file:line` first, then diff
-    order. Keep the first nit_cap, or none on a re-review. A missing-test
-    candidate is not capped."""
     order = {p: i for i, p in enumerate(prepass["paths"]["all"])}
     nits = [
         (i, c) for i, c in enumerate(candidates)
