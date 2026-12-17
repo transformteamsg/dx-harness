@@ -78,12 +78,14 @@ A request that excludes a facet ("skip security", "nothing about bugs") leaves t
 facet out, whichever bullet above fired.
 
 Triage reads the paths that remain after `REVIEW.md`, and picks each facet whose
-condition holds:
+condition holds. The prepass applies these conditions and records the result in
+`triage`. The test-file, Markdown, and test-plan patterns are in
+[../../../procedures/review-defaults.md](../../../procedures/review-defaults.md).
 
-- **Contract** → the request links an issue, its body has a "Test plan", "Testing", or "How to test" section, or a path is a test file. A test file sits under a `test`, `tests`, `__tests__`, or `spec` directory, or is named `*.test.*`, `*.spec.*`, `*_test.*`, or `test_*`.
+- **Contract** → the pull request's body or closing references link an issue, its body has a test plan section, or a path is a test file.
 - **Correctness** → any path remains.
-- **Security** → a path is not Markdown (`.md` or `.mdx`).
-- **Quality** → a path is not Markdown (`.md` or `.mdx`).
+- **Security** → a path is not Markdown.
+- **Quality** → a path is not Markdown.
 
 A facet that triage leaves out does not run. The summary does not mention it.
 
@@ -119,44 +121,26 @@ The second line goes on an inline finding only, and the summary comment omits it
 
    The commands below are GitHub's. For GitLab, use the equivalents in that procedure's command map and its reviewing section; everything else in this sequence is identical. Report in the platform's own vocabulary.
 
-2. Fetch request metadata. `headRefOid` is `{head_sha}`, which every facet receives:
+2. **Run the prepass.** On GitHub, one call fetches the request metadata and the review threads, applies `REVIEW.md` at the head commit, and runs the path triage:
    ```bash
-   gh pr view {number} --repo {owner}/{repo} --json number,headRefName,headRefOid,baseRefName,title,body,closingIssuesReferences,files
+   python3 <harness>/scripts/review-prepass.py prepare --repo {owner}/{repo} --number {number}
    ```
-3. Fetch every existing review thread, for deduplication (analysis step 1) and resolution (step 9):
-   ```bash
-   gh api graphql -f query='
-   query($owner: String!, $repo: String!, $number: Int!) {
-     repository(owner: $owner, name: $repo) {
-       pullRequest(number: $number) {
-         reviewThreads(first: 100) {
-           nodes {
-             id
-             isResolved
-             comments(first: 1) {
-               nodes {
-                 body path originalLine
-                 reactionGroups { content users { totalCount } }
-               }
-             }
-           }
-         }
-       }
-     }
-   }' -f owner="{owner}" -f repo="{repo}" -F number={number}
-   ```
-   Derive these sets:
-   - **All open threads** — `isResolved` is false. Used for deduplication in analysis step 1.
-   - **Open skill threads** — of those, `comments[0].body` contains `code-review`. Used for resolution in step 9.
-   - **Any skill thread** — every thread whose `comments[0].body` contains `code-review`, resolved or not. Non-empty means this is a re-review. Resolved threads count. Used for the re-review rule in analysis step 2.
-   - **Helpfulness verdicts** — for each skill thread, the `THUMBS_UP` and `THUMBS_DOWN` counts from its first comment's `reactionGroups`. This is the author's verdict on findings this skill posted before. Carry the totals to the summary.
+   `<harness>` is the plugin root, three levels up from this skill's directory. The script writes one JSON file and prints it, and the `file` field names it. Take `head_sha`, the thread sets, the paths, and the triage from it, and make no `gh` call of your own for them. `head_sha` is `{head_sha}`, which every facet receives.
+
+   **The script exits with an error**, from a failed `gh` call or a `REVIEW.md` that is not a file → stop the review, print the error, post nothing, and resolve no thread. Do not run the script again.
+
+   On GitLab, the script does not run. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, and pick the facets per Choosing the facets. A failed `glab` call stops the review the same way.
+3. Read the thread sets from `threads`, for deduplication (analysis step 1) and resolution (step 9):
+   - **`all_open`**: every thread whose `isResolved` is false. Used for deduplication in analysis step 1.
+   - **`open_skill`**: of those, each thread whose first comment contains `code-review`. Used for resolution in step 9.
+   - **`re_review`**: true where any thread's first comment contains `code-review`, resolved or not. Resolved threads count. Used for the re-review rule in analysis step 2.
+   - **`feedback`**: the `THUMBS_UP` and `THUMBS_DOWN` totals on the first comment of every skill thread. This is the author's verdict on findings this skill posted before. Carry the totals to the summary.
 
      **Report the verdicts and nothing more.** One 👎 silences no pattern and drops no finding. Suppression is the registry's, and it has a threshold.
-4. Apply `REVIEW.md` to the paths from step 2, per `review-facet.md` § Applying `REVIEW.md`. Check these in order and take the first that fits:
-   - **The read fails** → stop the review, name the file and the error, post nothing.
-   - **Every path matches a skip rule** → print the every-path-skipped outcome in [references/summary-format.md](references/summary-format.md), and stop.
-   - **Otherwise** → step 5.
-5. Choose the facets per Choosing the facets.
+4. Check the paths in order and take the first that fits:
+   - **`every_path_skipped` is true** → print the every-path-skipped outcome in [references/summary-format.md](references/summary-format.md), name the rules in `review_md.skip_rules`, and stop.
+   - **Otherwise** → step 5. Carry `paths.skipped` to the summary's Skipped line.
+5. Choose the facets per Choosing the facets. `triage.selected` holds the facets that triage picks.
 6. **Dispatch the facets in parallel.** Start one subagent for each chosen facet, all in one message, so that they run at the same time. Give each one this prompt and nothing else:
 
    > "Facet run dispatched by dx-code-review. Run `<path to the facet's SKILL.md>` on {forge} {owner}/{repo} request {number} at head commit {head_sha}."
@@ -179,7 +163,7 @@ The second line goes on an inline finding only, and the summary comment omits it
    **Never read `review/agent-patterns.md` from disk.**
 
    Then run the analysis (below) on every candidate the facets returned.
-9. Resolve addressed conversations. Where Open skill threads is non-empty, fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`. For each open skill thread the current diff has addressed:
+9. Resolve addressed conversations. Where `open_skill` is non-empty, fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`. For each open skill thread the current diff has addressed:
     ```bash
     gh api graphql -f query='
     mutation($threadId: ID!) {
@@ -201,14 +185,20 @@ A finding produced by a rule from `REVIEW.md` names that rule.
 
 1. Deduplicate:
    - **Within the candidate list** — same defect at the same location, keep one, whichever facet raised it. A missing-test candidate from the Contract facet skips this bullet.
-   - **Against the All open threads set** from sequence step 3 — where a thread already covers the same issue at the same `path` and `originalLine`, or the same concern in substance whoever posted it, drop the candidate.
+   - **Against the `all_open` set** from sequence step 3 — where a thread already covers the same issue at the same `path` and `originalLine`, or the same concern in substance whoever posted it, drop the candidate.
 2. **Decide how many findings can post, before verification.** No candidate reaches step 3 unless it can still post. A missing-test candidate from the Contract facet skips this step and step 3.
    - **Never cap Important or Pre-existing.**
    - **With an overlay, drop every candidate whose pattern it suppresses:** not tagged, not verified, not posted. Count the drops for the summary. Only an overlay row whose `Status` starts with `suppressed` suppresses a pattern. With no overlay, skip this bullet.
-   - **On a re-review (Any skill thread non-empty), hold back every nit, unverified.** Carry the count to the summary.
-   - **Otherwise cap nits at 5.** The cap covers the whole review, across every facet and every angle, so one angle may use all 5. Rank a candidate that already cites a `file:line` above one that does not, then diff order; keep the first 5 and carry the number held back to the summary.
+   - **On a re-review (`re_review` is true), hold back every nit, unverified.** Run no script. Carry the count to the summary.
+   - **Otherwise cap nits at 5.** The cap covers the whole review, across every facet and every angle, so one angle may use all 5. With 5 nits or fewer, keep them all: none is held back, and a nit that step 3 drops has no backfill. With more than 5, the script ranks them; do not rank them yourself. Give it every remaining candidate as a JSON array with its `severity`, `file`, `line`, and `evidence`:
+     ```bash
+     python3 <harness>/scripts/review-prepass.py cap-nits --prepass <file> <<'EOF'
+     [<candidates>]
+     EOF
+     ```
+     It ranks a nit whose `evidence` cites a `file:line` above one that does not, then by diff order. It prints `kept`, the first 5, and `held_back`, the rest, as positions in that array, counted from 0, in rank order.
 
-     **Backfill a kept nit that step 3 drops:** pull the next ranked nit in, verify it, and repeat until 5 nits stand or the ranked list is empty.
+     **Backfill a kept nit that step 3 drops:** pull in the first nit left in `held_back`, verify it, and repeat until 5 nits stand or `held_back` is empty. Carry the number still in `held_back`, not `held_back_count`, to the summary.
 3. **Verify each surviving candidate in one pass.** Take one candidate, do all three parts below on it, then take the next. Read every file per `review-facet.md` § Reading repository files.
 
    Before Part 1 of the first candidate, read in one call, one command or several reads in one message, every file that a surviving candidate names in its `file` or `evidence` field. Where a suggestion names a library or a shell command, add all four manifests that Part 2 lists. Read in a later call only a file that the first read did not hold: one that a part below shows you need, or one that a backfilled nit names.

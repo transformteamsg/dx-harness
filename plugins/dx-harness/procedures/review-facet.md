@@ -3,8 +3,8 @@
 `dx-code-review` and its four facet skills read this file: `dx-code-review-contract`,
 `dx-code-review-correctness`, `dx-code-review-security`, and
 `dx-code-review-quality`. A facet run follows every section in order. The
-orchestrator reads Severity levels, Reading repository files, and Applying
-`REVIEW.md` for its own steps.
+orchestrator reads Severity levels and Reading repository files for its own steps,
+and Applying `REVIEW.md` on GitLab, where its prepass script does not run.
 
 The commands below are GitHub's. For GitLab, use the equivalents in the command map
 and the reviewing section of [pr-mechanics.md](pr-mechanics.md).
@@ -74,6 +74,15 @@ file; ignore any nested one.
 - **The read returns the file** → apply it for the rest of the run. It can add rules to check and paths to skip.
 - **The read fails** → stop, and name the file and the error. A facet run returns the failed result in Returning the result.
 - **The path does not exist at `{head_sha}`** → run without it, and say nothing about it. A `REVIEW.md` in the working directory does not change this.
+
+A skip rule is a glob in backticks on a list item under a heading whose text contains
+"skip" in any case, at any level, such as `### Skipped paths` under `## Review`. Each
+glob in backticks on such a list item is a skip rule, also inside a sentence. A
+heading without "skip", such as `## Ignore`, holds no skip rule. The section ends at
+the next heading of the same or a higher level. In a glob, `**` matches across
+directories, and `*` and `?` match within one name. A glob with no `/`, or with only a
+trailing `/`, matches in any directory. A glob that ends in `/` matches every path
+under that directory. `scripts/review-prepass.py` applies the same rules for the orchestrator.
 
 Skip rules act on the diff: remove every matching path before any angle runs, so no
 angle sees it and it consumes no candidate ceiling or nit budget. Record the skipped
