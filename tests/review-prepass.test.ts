@@ -1,0 +1,341 @@
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+/* `scripts/review-prepass.py` runs the steps of a `dx-code-review` run that a
+   fixed rule decides. These run it against a stub `gh` on PATH that answers
+   from fixture files, so no case reaches the network. See issue #628. */
+
+const SCRIPT = path.join(process.cwd(), "plugins/dx-harness/scripts/review-prepass.py");
+
+const STUB = `#!/bin/sh
+echo "$1 $2 $3" >> "$FAKE_GH/calls.log"
+case "$1 $2" in
+  "pr view") key=pr ;;
+  "api graphql") key=threads ;;
+  api\\ *contents/REVIEW.md*) key=review ;;
+  *) echo "unexpected gh call: $*" >&2; exit 9 ;;
+esac
+if [ -f "$FAKE_GH/$key.fail" ]; then cat "$FAKE_GH/$key.fail" >&2; exit 1; fi
+cat "$FAKE_GH/$key.json"
+`;
+
+type Fixture = {
+  files?: string[];
+  body?: string;
+  closing?: number[];
+  threads?: { resolved: boolean; body: string; up?: number; down?: number }[];
+  reviewMd?: string | "directory";
+  fail?: Partial<Record<"pr" | "threads" | "review", string>>;
+};
+
+function fixture(f: Fixture) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "review-prepass-"));
+  const bin = path.join(dir, "bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, "gh"), STUB, { mode: 0o755 });
+  const write = (name: string, value: unknown) =>
+    fs.writeFileSync(path.join(dir, name), typeof value === "string" ? value : JSON.stringify(value));
+  write("pr.json", {
+    number: 12,
+    headRefName: "feat/x",
+    headRefOid: "abc123",
+    baseRefName: "main",
+    title: "A change",
+    body: f.body ?? "",
+    closingIssuesReferences: (f.closing ?? []).map((number) => ({ number })),
+    files: (f.files ?? ["src/a.ts"]).map((p) => ({ path: p, additions: 1, deletions: 0 })),
+  });
+  write("threads.json", {
+    data: {
+      repository: {
+        pullRequest: {
+          reviewThreads: {
+            nodes: (f.threads ?? []).map((t, i) => ({
+              id: `T${i}`,
+              isResolved: t.resolved,
+              comments: {
+                nodes: [
+                  {
+                    body: t.body,
+                    path: "src/a.ts",
+                    originalLine: 3,
+                    reactionGroups: [
+                      { content: "THUMBS_UP", users: { totalCount: t.up ?? 0 } },
+                      { content: "THUMBS_DOWN", users: { totalCount: t.down ?? 0 } },
+                    ],
+                  },
+                ],
+              },
+            })),
+          },
+        },
+      },
+    },
+  });
+  if (f.reviewMd === "directory") write("review.json", [{ type: "file", path: "REVIEW.md/notes.md" }]);
+  else if (f.reviewMd !== undefined)
+    write("review.json", { type: "file", content: Buffer.from(f.reviewMd).toString("base64") });
+  else write("review.fail", "gh: Not Found (HTTP 404)");
+  for (const [key, message] of Object.entries(f.fail ?? {})) write(`${key}.fail`, message);
+  return { dir, bin, out: path.join(dir, "prepass.json") };
+}
+
+function prepare(f: Fixture, extra: string[] = []) {
+  const fx = fixture(f);
+  const run = spawnSync(
+    "python3",
+    [SCRIPT, "prepare", "--repo", "acme/widgets", "--number", "12", "--out", fx.out, ...extra],
+    { encoding: "utf8", env: { ...process.env, PATH: `${fx.bin}:${process.env.PATH}`, FAKE_GH: fx.dir } },
+  );
+  const calls = fs.existsSync(path.join(fx.dir, "calls.log"))
+    ? fs.readFileSync(path.join(fx.dir, "calls.log"), "utf8").trim().split("\n")
+    : [];
+  const written = fs.existsSync(fx.out) ? JSON.parse(fs.readFileSync(fx.out, "utf8")) : null;
+  return { status: run.status, stdout: run.stdout, stderr: run.stderr, calls, written, out: fx.out };
+}
+
+function capNits(
+  candidates: unknown[],
+  reReview: boolean,
+  extra: string[] = [],
+  files = ["src/a.ts", "src/b.ts", "src/c.ts"],
+) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "review-prepass-"));
+  const file = path.join(dir, "prepass.json");
+  fs.writeFileSync(file, JSON.stringify({ paths: { all: files }, threads: { re_review: reReview } }));
+  const run = spawnSync("python3", [SCRIPT, "cap-nits", "--prepass", file, ...extra], {
+    encoding: "utf8",
+    input: JSON.stringify(candidates),
+  });
+  expect(run.status, run.stderr).toBe(0);
+  return JSON.parse(run.stdout);
+}
+
+describe("prepare writes the mechanics of a review to one file", () => {
+  it("holds the metadata, the head commit, the thread sets, the paths, and the triage", () => {
+    const run = prepare({
+      files: ["src/a.ts", "tests/a.test.ts", "README.md"],
+      closing: [9],
+      threads: [
+        { resolved: false, body: "a human comment" },
+        { resolved: true, body: "x\n*🤖 dx-code-review · m*", up: 2, down: 1 },
+        { resolved: false, body: "y\n*🤖 dx-code-review · m*", up: 1 },
+      ],
+    });
+    expect(run.status, run.stderr).toBe(0);
+    const out = run.written;
+    expect(JSON.parse(run.stdout)).toEqual(out);
+    expect(out.file).toBe(run.out);
+    expect(out.head_sha).toBe("abc123");
+    expect(out.closing_issues).toEqual([9]);
+    expect(out.threads.all_open.map((t: { id: string }) => t.id)).toEqual(["T0", "T2"]);
+    expect(out.threads.open_skill.map((t: { id: string }) => t.id)).toEqual(["T2"]);
+    expect(out.threads.re_review).toBe(true);
+    expect(out.threads.feedback).toEqual({ skill_threads: 2, thumbs_up: 3, thumbs_down: 1 });
+    expect(out.paths.remaining).toEqual(["src/a.ts", "tests/a.test.ts", "README.md"]);
+    expect(out.triage.selected).toEqual(["Contract", "Correctness", "Security", "Quality"]);
+  });
+
+  it("reads the head commit, the threads, and REVIEW.md in three gh calls", () => {
+    const run = prepare({});
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.calls).toHaveLength(3);
+    expect(run.calls.find((c) => c.includes("REVIEW.md"))).toContain("ref=abc123");
+  });
+
+  it("a first review has no skill thread and no re-review", () => {
+    const run = prepare({ threads: [{ resolved: false, body: "a human comment" }] });
+    expect(run.written.threads.re_review).toBe(false);
+    expect(run.written.threads.open_skill).toEqual([]);
+  });
+});
+
+describe("the path triage selects facets from the remaining paths", () => {
+  it("a Markdown-only diff with no issue or test plan selects Correctness alone", () => {
+    const run = prepare({ files: ["docs/a.md", "docs/b.mdx"] });
+    expect(run.written.triage.selected).toEqual(["Correctness"]);
+  });
+
+  it.each([
+    ["an issue reference in the body", { body: "Part of #12" }],
+    ["a test plan heading", { body: "## Test plan\n\n- it works" }],
+    ["a test file", { files: ["docs/a.md", "src/__tests__/a.ts"] }],
+  ])("%s selects Contract", (_name, f) => {
+    expect(prepare({ files: ["docs/a.md"], ...f }).written.triage.selected).toContain("Contract");
+  });
+
+  it("a path that a skip rule removes does not select a facet", () => {
+    const run = prepare({
+      files: ["vendor/lib.js", "docs/a.md"],
+      reviewMd: "## Review\n\n### Skipped paths\n\n- `vendor/**`\n",
+    });
+    expect(run.written.triage.selected).toEqual(["Correctness"]);
+  });
+});
+
+describe("REVIEW.md skip rules", () => {
+  it("a repository with no REVIEW.md records no skip rules", () => {
+    const run = prepare({ files: ["src/a.ts"] });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.review_md).toEqual({ present: false, skip_rules: [] });
+    expect(run.written.paths.skipped).toEqual([]);
+  });
+
+  it("reads globs under a skip heading at any level, and ends the section at the next heading", () => {
+    const run = prepare({
+      files: ["vendor/x/lib.js", "pkg/vendor/y.js", "gen/api.ts", "src/a.lock", "src/keep.ts", "notes/b.ts"],
+      reviewMd: [
+        "# Review",
+        "- `notes/**` is not under a skip heading",
+        "## Rules",
+        "### Skipped paths",
+        "- `vendor/`",
+        "- `gen/**` and `*.lock`",
+        "```",
+        "- `src/**`",
+        "```",
+        "### Checks",
+        "- `src/**` must log errors",
+      ].join("\n"),
+    });
+    expect(run.written.review_md.skip_rules).toEqual(["vendor/", "gen/**", "*.lock"]);
+    expect(run.written.paths.skipped).toEqual([
+      { path: "vendor/x/lib.js", rule: "vendor/" },
+      { path: "pkg/vendor/y.js", rule: "vendor/" },
+      { path: "gen/api.ts", rule: "gen/**" },
+      { path: "src/a.lock", rule: "*.lock" },
+    ]);
+    expect(run.written.paths.remaining).toEqual(["src/keep.ts", "notes/b.ts"]);
+  });
+
+  it("an anchored single star does not cross a directory", () => {
+    const run = prepare({ files: ["src/a.ts", "src/deep/b.ts"], reviewMd: "## Skip\n- `src/*.ts`\n" });
+    expect(run.written.paths.remaining).toEqual(["src/deep/b.ts"]);
+  });
+
+  it("marks every path skipped when every path matches a rule", () => {
+    const run = prepare({ files: ["vendor/a.js", "vendor/b.js"], reviewMd: "## Skip\n- `vendor/**`\n" });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.every_path_skipped).toBe(true);
+    expect(run.written.paths.remaining).toEqual([]);
+    expect(run.written.paths.skipped).toHaveLength(2);
+    expect(run.written.triage.selected).toEqual([]);
+  });
+
+  it("stops when REVIEW.md at the head commit is a directory", () => {
+    const run = prepare({ reviewMd: "directory" });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toMatch(/REVIEW\.md at abc123 is not a file/);
+    expect(run.written).toBeNull();
+  });
+});
+
+describe("a failed gh call stops the script", () => {
+  it.each(["pr", "threads", "review"] as const)("a failed %s call names the command and its output", (key) => {
+    const run = prepare({ fail: { [key]: "gh: Resource not accessible by integration (HTTP 403)" } });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toMatch(/command failed: gh /);
+    expect(run.stderr).toContain("(HTTP 403)");
+    expect(run.written).toBeNull();
+  });
+});
+
+describe("cap-nits keeps five nits, or none on a re-review", () => {
+  /* Eight nits: two cite a file:line in their evidence, and the rest rank by
+     diff order. An Important and a missing-test candidate are not capped. */
+  const candidates = [
+    { severity: "🟡 Nit", file: "src/c.ts", line: 1, evidence: "" },
+    { severity: "🟡 Nit", file: "src/b.ts", line: 9, evidence: "" },
+    { severity: "🔴 Important", file: "src/a.ts", line: 1, evidence: "src/a.ts:1" },
+    { severity: "🟡 Nit", file: "src/c.ts", line: 4, evidence: "src/c.ts:4" },
+    { severity: "🟡 Nit", file: "src/a.ts", line: 7, evidence: "" },
+    { severity: "🟡 Nit", file: "src/b.ts", line: 2, evidence: "" },
+    { severity: "🟡 Nit", file: "src/a.ts", line: 3, evidence: "" },
+    { severity: "🟡 Nit", file: "src/b.ts", line: 5, evidence: "src/b.ts:5" },
+    { severity: "🟡 Nit", file: "elsewhere.ts", line: 1, evidence: "" },
+    { severity: "nit", file: "src/a.ts", line: 1, evidence: "", missing_test: true },
+  ];
+
+  it("ranks cited nits first, then diff order, and keeps five on a first review", () => {
+    const result = capNits(candidates, false);
+    expect(result.nits).toBe(8);
+    expect(result.kept).toEqual([7, 3, 6, 4, 5]);
+    expect(result.held_back).toEqual([1, 0, 8]);
+    expect(result.held_back_count).toBe(3);
+  });
+
+  it("keeps no nit on a re-review", () => {
+    const result = capNits(candidates, true);
+    expect(result.kept).toEqual([]);
+    expect(result.held_back_count).toBe(8);
+  });
+
+  it("rejects input that is not an array", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "review-prepass-"));
+    const file = path.join(dir, "prepass.json");
+    fs.writeFileSync(file, JSON.stringify({ paths: { all: [] }, threads: { re_review: false } }));
+    const run = spawnSync("python3", [SCRIPT, "cap-nits", "--prepass", file], { encoding: "utf8", input: "{}" });
+    expect(run.status).toBe(3);
+  });
+});
+
+/* A defaults file in the shape of procedures/review-defaults.md, with values
+   that differ from the shipped ones. */
+function defaultsFile(overrides: { markdown?: string; cap?: string; omit?: string } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "review-defaults-"));
+  const file = path.join(dir, "review-defaults.md");
+  const parts = {
+    "Test files": "- Directories: `checks`\n- File names: `*.check.*`",
+    "Markdown files": `- ${overrides.markdown ?? "`*.txt`"}`,
+    "Test plan headings": "- `Verification`",
+    "Nit cap": `- \`${overrides.cap ?? "2"}\``,
+  };
+  const body = Object.entries(parts)
+    .filter(([name]) => name !== overrides.omit)
+    .map(([name, items]) => `## ${name}\n\n${items}\n`)
+    .join("\n");
+  fs.writeFileSync(file, `# Review defaults\n\n${body}`);
+  return file;
+}
+
+describe("the rules come from the review defaults file", () => {
+  it("the shipped defaults file has every section the script reads", () => {
+    const run = prepare({ files: ["docs/a.md"] });
+    expect(run.status, run.stderr).toBe(0);
+  });
+
+  it("a defaults file with other values changes the triage", () => {
+    const run = prepare({ files: ["notes.txt", "src/checks/a.ts"], body: "## Verification" }, [
+      "--defaults",
+      defaultsFile(),
+    ]);
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.triage.reasons.Contract).toBe("the body has a test plan section; a path is a test file");
+    expect(run.written.triage.selected).toEqual(["Contract", "Correctness", "Security", "Quality"]);
+    const prose = prepare({ files: ["notes.txt"] }, ["--defaults", defaultsFile()]);
+    expect(prose.written.triage.selected).toEqual(["Correctness"]);
+  });
+
+  it("a defaults file with another nit cap changes how many nits are kept", () => {
+    const nits = [1, 2, 3].map((line) => ({ severity: "🟡 Nit", file: "src/a.ts", line, evidence: "" }));
+    const result = capNits(nits, false, ["--defaults", defaultsFile({ cap: "2" })]);
+    expect(result.kept).toEqual([0, 1]);
+    expect(result.held_back_count).toBe(1);
+  });
+
+  it.each(["Nit cap", "Markdown files"])("a defaults file with no %s section stops the script", (omit) => {
+    const run = prepare({}, ["--defaults", defaultsFile({ omit })]);
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain(omit.toLowerCase());
+    expect(run.written).toBeNull();
+  });
+
+  it("a missing defaults file stops the script", () => {
+    const run = prepare({}, ["--defaults", path.join(os.tmpdir(), "no-such-review-defaults.md")]);
+    expect(run.status).toBe(2);
+    expect(run.stderr).toMatch(/cannot read the review defaults/);
+  });
+});
