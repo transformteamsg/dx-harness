@@ -425,3 +425,21 @@ describe("the rules come from the review defaults file", () => {
     expect(run.stderr).toMatch(/cannot read the review defaults/);
   });
 });
+
+/* Issue #638: a `Review defaults` heading in REVIEW.md replaces a default
+   list for that repository. */
+describe("REVIEW.md overrides the review defaults", () => {
+  const overrides = (sections: Record<string, string>) =>
+    [
+      "## Review defaults",
+      ...Object.entries(sections).map(([name, items]) => `\n### ${name}\n\n${items}`),
+    ].join("\n") + "\n";
+  const e2eOnly = overrides({ "Test files": "- Directories: `e2e`" });
+
+  it("a test directory from REVIEW.md makes its files test files", () => {
+    const run = prepare({ files: ["e2e/login.ts"], reviewMd: e2eOnly });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.triage.reasons.Contract).toBe("a path is a test file");
+    expect(run.written.triage.selected).toContain("Contract");
+  });
+});
