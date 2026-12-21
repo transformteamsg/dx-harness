@@ -46,13 +46,13 @@ function description(file: string) {
 /* The phrases that carry the install-consent rule. */
 const CONSENT = [/ask before (you )?install/i, /install nothing/i, /missing, not installed/i, /once you have a yes/i];
 
-describe("item 3: an unattended run installs nothing and reports the tool as missing", () => {
+describe("SKILL.md leaves the setup steps to setup.md", () => {
   it("SKILL.md sends the run to the setup.md checklist", () => {
     expect(read(SKILL)).toMatch(/`setup\.md`/);
   });
 });
 
-describe("item 4: the install-consent rule appears only in setup.md", () => {
+describe("the install-consent rule appears only in setup.md", () => {
   it("no run file other than setup.md carries the rule", () => {
     for (const phrase of CONSENT) {
       const holders = runFiles().filter((file) => file !== SETUP && phrase.test(flat(file)));
@@ -61,7 +61,7 @@ describe("item 4: the install-consent rule appears only in setup.md", () => {
   });
 });
 
-describe("item 5: the description offers only what the body does", () => {
+describe("the description offers only what the body does", () => {
   it("does not offer to teach or orient someone in the harness", () => {
     const offer = description(SKILL);
     expect(offer).not.toBe("");

@@ -55,17 +55,17 @@ function evaluator(rule: string) {
 
 const CODE = /\b[A-Z][A-Z0-9]*-\d+[a-z]?\b/g;
 
-/* Contract item 1: the agent carries no grading text for a rule. CMP-8 left the
-   catalogue in #540, and its judged rule CMP-8b is graded from its MAPPING.md row. */
-describe("1. the reviewer carries no CMP-8 grading text", () => {
+/* The agent carries no grading text for a rule. CMP-8 left the catalogue in
+   #540, and its judged rule CMP-8b is graded from its MAPPING.md row. */
+describe("the reviewer carries no CMP-8 grading text", () => {
   it("the agent carries no CMP-8 grading text", () => {
     const agent = flat(gradingText());
     expect(agent).not.toMatch(/interrupt it at a plausible point/i);
   });
 });
 
-/* Contract item 2: an out-of-scope rule costs nothing. */
-describe("2. an out-of-scope CMP-9 costs the reviewer nothing", () => {
+/* An out-of-scope rule costs nothing. */
+describe("an out-of-scope CMP-9 costs the reviewer nothing", () => {
   it("the agent carries no CMP-9 grading text", () => {
     const agent = flat(gradingText());
     expect(agent).not.toMatch(/sanitiser/i);
@@ -93,8 +93,8 @@ describe("no grading text is lost", () => {
   });
 });
 
-/* Also true when done: the agent grades no single rule. */
-describe("4. no section of the reviewer agent grades a single rule", () => {
+/* The agent grades no single rule. */
+describe("no section of the reviewer agent grades a single rule", () => {
   it("names no rule before the output format, outside the spot-check and the quality grades", () => {
     expect(gradingText().match(CODE) ?? []).toEqual([]);
   });
@@ -112,8 +112,8 @@ describe("the reviewer agent carries no sync fence", () => {
   });
 });
 
-/* Also true when done: the budget records the agent before and after. */
-describe("7. the token budget records the agent's size", () => {
+/* The budget records the agent before and after. */
+describe("the token budget records the agent's size", () => {
   it("a measured change names #452 with a before and an after figure", () => {
     const row = read(BUDGET).split("\n").find((line) => line.includes("#452")) ?? "";
     expect(row).toContain("agents/dx-design-review.md");

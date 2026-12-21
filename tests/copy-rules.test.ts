@@ -61,7 +61,7 @@ function linkLines(text: string, name: string) {
   return text.split("\n").filter((line) => line.includes(name));
 }
 
-describe("item 1: a build reads the writing rules only", () => {
+describe("a build reads the writing rules only", () => {
   it("holds the writing rules in procedures/copy-rules.md", () => {
     const rules = read(RULES);
     for (const term of WRITING_TERMS) expect(rules, term).toContain(term);
@@ -87,7 +87,7 @@ describe("item 1: a build reads the writing rules only", () => {
   });
 });
 
-describe("item 2: the copy review reads the writing rules and the review method", () => {
+describe("the copy review reads the writing rules and the review method", () => {
   it("keeps the review method in the copy skill", () => {
     const skill = read(COPY_SKILL);
     for (const term of REVIEW_TERMS) expect(skill, term).toContain(term);
@@ -100,7 +100,7 @@ describe("item 2: the copy review reads the writing rules and the review method"
   });
 });
 
-describe("item 3: a build with no copy reads no copy rules", () => {
+describe("a build with no copy reads no copy rules", () => {
   it("names the writing rules only on a line about user-facing text", () => {
     const named = BUILD_READS.flatMap((file) => linkLines(read(file), "copy-rules.md"));
     expect(named.length).toBeGreaterThan(0);
@@ -112,7 +112,7 @@ describe("item 3: a build with no copy reads no copy rules", () => {
   });
 });
 
-describe("also true when done", () => {
+describe("the writing rules split cleanly from the review method", () => {
   it("puts no rule in both parts", () => {
     const skill = read(COPY_SKILL);
     expect(skill).not.toBe("");

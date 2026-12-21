@@ -104,9 +104,9 @@ describe("the rule sets the tests compare against", () => {
   });
 });
 
-/* Contract item 1: each rule has its text in one file, and every other file
-   that needs it names that file. */
-describe("1. one copy of each rule", () => {
+/* Each rule has its text in one file, and every other file that needs it
+   names that file. */
+describe("one copy of each rule", () => {
   /* The L0 floor is the L0 set of the rule list, so no run file types it out. */
   it("no run file lists the whole L0 floor", () => {
     expect(namingAll(L0), "these files type out the L0 floor").toEqual([]);
@@ -160,10 +160,10 @@ describe("1. one copy of each rule", () => {
   });
 });
 
-/* Contract item 2: a skill gets the L0 floor from the catalogue by tier, and
-   the skill text names no L0 rule. A file that names one L0 rule for its own
+/* A skill gets the L0 floor from the catalogue by tier, and the skill text
+   names no L0 rule. A file that names one L0 rule for its own
    reason, such as the flow pass naming CMP-2, is not a copy of the floor. */
-describe("2. a skill reads the L0 floor from the catalogue", () => {
+describe("a skill reads the L0 floor from the catalogue", () => {
   const floor = bullet(MECHANICS, "L0", "L1");
 
   it("the catalogue mechanics put every L0 rule on every list", () => {
@@ -201,8 +201,8 @@ describe("2. a skill reads the L0 floor from the catalogue", () => {
   });
 });
 
-/* Contract item 3: a payload field a skill needs goes into the contract. */
-describe("3. a skill that needs a new payload field adds it to the contract", () => {
+/* A payload field a skill needs goes into the contract. */
+describe("a skill that needs a new payload field adds it to the contract", () => {
   const contract = flat(CONTRACT);
 
   it("the contract says a new field goes into it", () => {

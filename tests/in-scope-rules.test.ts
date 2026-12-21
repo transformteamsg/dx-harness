@@ -82,7 +82,6 @@ const PLACEHOLDERS = catalog.controls
   .filter((control) => !(control.id in redirects.codes) && !control.products && !control.audiences)
   .map((control) => control.id);
 
-/* Contract item 1: a run gets base rules. */
 describe("a run on a product with no DESIGN.md", () => {
   const run = list(product());
 
@@ -137,7 +136,6 @@ describe("a pass that names its dimension", () => {
   });
 });
 
-/* Contract item 2: an unknown rule code stops the run. */
 describe("a product config that names a rule code that does not exist", () => {
   const run = list(product({ config: { select: ["CNT-99"] } }));
 
@@ -148,7 +146,6 @@ describe("a product config that names a rule code that does not exist", () => {
   });
 });
 
-/* Contract item 3: a placeholder control stays reachable. */
 describe("a placeholder control that stays in catalog.yaml", () => {
   it("is on the list of a run with no dimension", () => {
     const run = list(product());
@@ -165,7 +162,6 @@ describe("a placeholder control that stays in catalog.yaml", () => {
   });
 });
 
-/* Contract item 4: an old code resolves. */
 describe("a product config that names an old catalogue code", () => {
   const run = list(product({ config: { select: ["CNT-12"] } }));
 

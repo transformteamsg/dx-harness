@@ -55,7 +55,7 @@ function linkLines(text: string, name: string) {
   return lines(text).filter((line) => line.includes(name));
 }
 
-describe("item 1: a modification with a fixed structure skips the diverge and flow text", () => {
+describe("a modification with a fixed structure skips the diverge and flow text", () => {
   it("holds the diverge and flow text in their own references", () => {
     for (const term of DIVERGE_TERMS) expect(read(DIVERGE), term).toContain(term);
     for (const term of FLOW_TERMS) expect(read(FLOW), term).toContain(term);
@@ -89,7 +89,7 @@ describe("item 1: a modification with a fixed structure skips the diverge and fl
   });
 });
 
-describe("item 2: a new page reads each phase file when it enters that phase, in order", () => {
+describe("a new page reads each phase file when it enters that phase, in order", () => {
   it("gives each phase its own file with its phase body", () => {
     for (const { file, term } of PHASES) expect(read(file), file).toContain(term);
   });
@@ -116,7 +116,7 @@ describe("item 2: a new page reads each phase file when it enters that phase, in
   });
 });
 
-describe("item 3: the plan gate holds without the implement file", () => {
+describe("the plan gate holds without the implement file", () => {
   const gates = (() => {
     const text = read(SKILL);
     const start = text.indexOf("## Gates");
@@ -144,7 +144,7 @@ describe("item 3: the plan gate holds without the implement file", () => {
   });
 });
 
-describe("also true when done", () => {
+describe("SKILL.md holds no phase body, and its readers point at the references", () => {
   it("SKILL.md holds no phase body", () => {
     const skill = read(SKILL);
     expect(skill).not.toBe("");

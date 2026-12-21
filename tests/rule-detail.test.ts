@@ -63,8 +63,8 @@ const REVIEW_FILES = [
   `${HARNESS}/skills/design/dx-design-execute/verify.md`,
 ];
 
-/* Contract item 1: the builder reads the rule only. */
-describe("1. a build reads the normative part of a rule", () => {
+/* The builder reads the rule only. */
+describe("a build reads the normative part of a rule", () => {
   const build = detail(path.join(CONTROLS, "col-2.md"), "build");
 
   it("prints the requirement and the pass and fail conditions", () => {
@@ -105,8 +105,8 @@ describe("1. a build reads the normative part of a rule", () => {
   });
 });
 
-/* Contract item 2: the reviewer reads the evaluator part. */
-describe("2. a review reads the evaluator part of a rule", () => {
+/* The reviewer reads the evaluator part. */
+describe("a review reads the evaluator part of a rule", () => {
   it("prints the rule, the evaluator guidance, and the Do not flag list", () => {
     const review = detail(path.join(CONTROLS, "col-2.md"), "review");
     expect(review.status, review.out).toBe(0);
@@ -127,8 +127,8 @@ describe("2. a review reads the evaluator part of a rule", () => {
   });
 });
 
-/* Contract item 3: a judgment or hybrid rule with no evaluator part. */
-describe("3. a missing evaluator part is a catalogue defect", () => {
+/* A judgment or hybrid rule with no evaluator part. */
+describe("a missing evaluator part is a catalogue defect", () => {
   const NO_EVALUATOR = ["Requirement", "Rationale", "Passes when", "Fails when"];
 
   it.each(["judgment", "hybrid"])("a %s rule with no evaluator part stops the review part", (check) => {
@@ -158,8 +158,8 @@ describe("3. a missing evaluator part is a catalogue defect", () => {
   });
 });
 
-/* Contract item 4: a rule a check covers fully, and the check ran clean. */
-describe("4. a rule a clean check covers fully needs no detail", () => {
+/* A rule a check covers fully, and the check ran clean. */
+describe("a rule a clean check covers fully needs no detail", () => {
   const run = spawnSync("python3", [LIST, fs.mkdtempSync(path.join(os.tmpdir(), "rule-detail-repo-")),
     "--product", "tw"], { cwd: ROOT, encoding: "utf8" });
   const rows = (run.stdout ?? "").split("\n").filter((line) => /^- \S+ /.test(line));

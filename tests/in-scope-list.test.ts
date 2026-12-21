@@ -59,7 +59,7 @@ const USERS = [
   `${HARNESS}/agents/dx-design-review.md`,
 ];
 
-describe("1. a run reads only the rules on its list", () => {
+describe("a run reads only the rules on its list", () => {
   it("the catalogue mechanics give the list command", () => {
     const list = section(MECHANICS, LIST);
     expect(list).toContain(`scripts/${COMMAND}`);
@@ -90,7 +90,7 @@ describe("1. a run reads only the rules on its list", () => {
   });
 });
 
-describe("2. a run reports the selection it applied", () => {
+describe("a run reports the selection it applied", () => {
   it("the mechanics report the Selection line to the person", () => {
     const list = section(MECHANICS, LIST);
     expect(list).toMatch(/report (its|the) `Selection:` line to the person/i);
@@ -105,7 +105,7 @@ describe("2. a run reports the selection it applied", () => {
   });
 });
 
-describe("3. a failed list command stops the run", () => {
+describe("a failed list command stops the run", () => {
   it("stops before it reviews or builds anything, and shows the error", () => {
     const list = section(MECHANICS, LIST);
     expect(list).toMatch(/exits with an error/i);
@@ -118,7 +118,7 @@ describe("3. a failed list command stops the run", () => {
   });
 });
 
-describe("4. no design skill or procedure reads the whole catalogue", () => {
+describe("no design skill or procedure reads the whole catalogue", () => {
   const files = [
     ...markdownUnder(`${HARNESS}/skills/design`),
     ...markdownUnder(`${HARNESS}/procedures`),

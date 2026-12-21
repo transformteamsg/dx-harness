@@ -54,7 +54,7 @@ function linkLines(text: string, file: string) {
   return text.split("\n").filter((line) => line.includes(`](references/${file})`));
 }
 
-describe("item 1: the plan has all 12 components", () => {
+describe("the plan has all 12 components", () => {
   it("gives each component a guidance section in components.md, in plan order", () => {
     const guidance = headingLines(read(COMPONENTS));
     const positions = PLAN.map(({ component }) => guidance.findIndex((line) => line.includes(component)));
@@ -79,7 +79,7 @@ describe("item 1: the plan has all 12 components", () => {
   });
 });
 
-describe("item 2: a request with no research goal gets a question first", () => {
+describe("a request with no research goal gets a question first", () => {
   it("stops for the research goal before the step that writes the plan", () => {
     const skill = read(SKILL);
     const gate = skill.search(/no research goal/i);
@@ -96,7 +96,7 @@ describe("item 2: a request with no research goal gets a question first", () => 
   });
 });
 
-describe("item 3: a run reads only the guidance its study type needs", () => {
+describe("a run reads only the guidance its study type needs", () => {
   it("holds the conditional guidance in its own references", () => {
     for (const term of EVALUATIVE_TERMS) expect(read(EVALUATIVE), term).toContain(term);
     for (const term of GENERATIVE_TERMS) expect(read(GENERATIVE), term).toContain(term);

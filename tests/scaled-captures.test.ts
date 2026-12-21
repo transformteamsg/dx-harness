@@ -62,9 +62,9 @@ function printed(stdout: string) {
   return stdout.split("\n").map((line) => line.trim()).filter((line) => line.endsWith(".png"));
 }
 
-/* Contract item 1: an agent reads a scaled copy, and crops come from the
+/* An agent reads a scaled copy, and crops come from the
    full-size file. */
-describe("1. an agent judges a 1280 capture from a scaled copy", () => {
+describe("an agent judges a 1280 capture from a scaled copy", () => {
   it("writes a copy no wider than the named width and keeps the full-size file", () => {
     const original = frame(2 * WIDTH, 1800);
     const before = fs.readFileSync(original);
@@ -131,8 +131,8 @@ describe("1. an agent judges a 1280 capture from a scaled copy", () => {
   });
 });
 
-/* Contract item 2: rough directions are wireframe pages. */
-describe("2. rough directions are wireframe pages", () => {
+/* Rough directions are wireframe pages. */
+describe("rough directions are wireframe pages", () => {
   const diverge = flat(DIVERGE);
 
   it("diverge writes a wireframe page for each direction when a person asks for rough directions", () => {
@@ -150,8 +150,8 @@ describe("2. rough directions are wireframe pages", () => {
   });
 });
 
-/* Contract item 3: no Pillow, no scaling, no judgment. */
-describe("3. scaling stops when Pillow is not installed", () => {
+/* No Pillow, no scaling, no judgment. */
+describe("scaling stops when Pillow is not installed", () => {
   /* A PIL package that fails to import, ahead of the real one on the path. */
   function withoutPillow() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "no-pillow-"));
