@@ -11,13 +11,16 @@ writes the evidence bundle: the diff of the remaining paths, the diff of the
 lockfiles, and `REVIEW.md`, the root manifests, and
 each remaining path at the head commit, which the facets and verification read
 instead of fetching them again. A failed bundle fetch records the error in
-`bundle.error` and does not stop the review. `cap-nits`
+`bundle.error` and does not stop the review. Where the newest summary comment
+records a head commit that is in the history of the current head, the bundle's
+`diff` holds only the commits after it, plus the files of the open skill
+threads, and `full_diff` holds the whole diff. `--full` turns that off. `cap-nits`
 reads the candidates as a JSON array on stdin and prints the kept and
 held-back nits in rank order, under the nit cap that `prepare` recorded. The
 rules come from `procedures/review-defaults.md`.
 
 Usage:
-  python3 scripts/review-prepass.py prepare --repo <owner>/<repo> --number <n> [--out <file>]
+  python3 scripts/review-prepass.py prepare --repo <owner>/<repo> --number <n> [--full] [--out <file>]
   python3 scripts/review-prepass.py cap-nits --prepass <file>
 
 Exit codes:
@@ -41,6 +44,9 @@ import tempfile
 
 DEFAULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "procedures", "review-defaults.md")
 SKILL_MARKER = "code-review"
+SUMMARY_MARKER = "dx-code-review ·"
+# The line anchor leaves out a marker that a reply quotes with "> ".
+HEAD_MARKER = re.compile(r"(?m)^<!-- dx-code-review head: ([0-9a-f]{6,40}) -->[ \t]*$")
 # "Part of #12" links an issue that closingIssuesReferences omits.
 ISSUE_REF = re.compile(r"(?:^|[\s(])#\d+\b|/issues/\d+\b")
 CITATION = re.compile(r"\S+:\d+")
@@ -70,6 +76,7 @@ THREADS_QUERY = """
 query($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
+      comments(last: 100) { nodes { body } }
       reviewThreads(first: 100) {
         nodes {
           id
@@ -381,7 +388,62 @@ def thread_sets(nodes):
     }
 
 
-def prepare(owner, repo, number, defaults):
+def recorded_head(bodies):
+    # A summary of this skill with no marker comes from a version of the skill
+    # that did not record the head commit.
+    summary = False
+    for body in reversed(bodies):
+        found = HEAD_MARKER.findall(body or "")
+        if found:
+            return found[-1], True
+        summary = summary or SUMMARY_MARKER in (body or "")
+    return None, summary
+
+
+def review_scope(owner, repo, head_sha, bodies, full):
+    base, summary = recorded_head(bodies)
+    scope = {"mode": "full", "reason": None, "base_sha": base, "head_sha": head_sha, "paths": None, "error": None}
+    if full:
+        return {**scope, "reason": "requested"}, None
+    if base is None:
+        return {**scope, "reason": "no_recorded_head" if summary else "first_review"}, None
+    if head_sha.startswith(base):
+        return {**scope, "mode": "unchanged", "reason": "no_new_commits"}, None
+    compare = f"repos/{owner}/{repo}/compare/{base}...{head_sha}"
+    try:
+        status = gh(["api", compare, "--jq", ".status"]).strip()
+    except Stop as stop:
+        # GitHub answers 404 for a commit that a force push left unreachable.
+        if "(HTTP 404)" in str(stop):
+            return {**scope, "reason": "not_in_history"}, None
+        return {**scope, "reason": "compare_failed", "error": str(stop)}, None
+    if status != "ahead":
+        return {**scope, "reason": "not_in_history"}, None
+    try:
+        new_diff = gh(["api", compare, "-H", "Accept: application/vnd.github.diff"])
+    except Stop as stop:
+        return {**scope, "reason": "compare_failed", "error": str(stop)}, None
+    return {**scope, "mode": "incremental", "reason": "new_commits"}, new_diff
+
+
+def scoped_triage(remaining, security_only, body, closing, defaults, scope):
+    # Contract judges the whole request against its issue, so it keeps the
+    # triage of every path; the other facets follow the new commits.
+    whole = triage(remaining, security_only, body, closing, defaults)
+    if scope["mode"] != "incremental":
+        return whole
+    paths = set(scope["paths"])
+    new = triage(
+        [p for p in remaining if p in paths],
+        [e for e in security_only if e["path"] in paths],
+        body, closing, defaults,
+    )
+    reasons = {k: v for k, v in whole["reasons"].items() if k == "Contract"}
+    reasons.update((k, v) for k, v in new["reasons"].items() if k != "Contract")
+    return {"selected": list(reasons), "reasons": reasons}
+
+
+def prepare(owner, repo, number, defaults, full=False):
     meta = gh_json([
         "pr", "view", str(number), "--repo", f"{owner}/{repo}", "--json",
         "number,headRefName,headRefOid,baseRefName,title,body,closingIssuesReferences,files",
@@ -391,7 +453,9 @@ def prepare(owner, repo, number, defaults):
         "api", "graphql", "-f", f"query={THREADS_QUERY}",
         "-f", f"owner={owner}", "-f", f"repo={repo}", "-F", f"number={number}",
     ])
-    nodes = threads["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
+    pull = threads["data"]["repository"]["pullRequest"]
+    nodes = pull["reviewThreads"]["nodes"]
+    bodies = [c.get("body") for c in (pull.get("comments") or {}).get("nodes") or []]
     review_md = read_root_file(owner, repo, head_sha, "REVIEW.md")
     rules = skip_rules(review_md) if review_md is not None else []
     defaults, unknown = apply_overrides(defaults, review_md)
@@ -399,6 +463,18 @@ def prepare(owner, repo, number, defaults):
     after_rules, skipped = apply_skips(paths, rules)
     remaining, security_only, default_skipped = apply_default_skips(after_rules, defaults)
     closing = [i["number"] for i in meta.get("closingIssuesReferences") or []]
+    sets = thread_sets(nodes)
+    scope, new_diff = review_scope(owner, repo, head_sha, bodies, full)
+    if scope["mode"] == "unchanged":
+        evidence = {"error": f"not written: nothing changed since {scope['base_sha']}"}
+    else:
+        thread_paths = [p for p in dict.fromkeys(t["path"] for t in sets["open_skill"]) if p in remaining]
+        evidence = bundle(owner, repo, number, head_sha, paths, remaining, security_only, review_md, scope, new_diff, thread_paths)
+        if scope["mode"] == "incremental":
+            if evidence.get("error"):
+                scope = {**scope, "mode": "full", "reason": "no_bundle", "error": evidence["error"]}
+            else:
+                scope = {**scope, "paths": evidence["paths"]}
     return {
         "forge": "github",
         "owner": owner,
@@ -409,7 +485,8 @@ def prepare(owner, repo, number, defaults):
         "base_ref": meta["baseRefName"],
         "title": meta["title"],
         "closing_issues": closing,
-        "threads": thread_sets(nodes),
+        "threads": sets,
+        "scope": scope,
         "review_md": {"present": review_md is not None, "skip_rules": rules, "unknown_overrides": unknown},
         "defaults": defaults,
         "paths": {
@@ -420,8 +497,8 @@ def prepare(owner, repo, number, defaults):
             "security_only": security_only,
         },
         "every_path_skipped": bool(paths) and not remaining and not security_only,
-        "triage": triage(remaining, security_only, meta.get("body"), closing, defaults),
-        "bundle": bundle(owner, repo, number, head_sha, paths, remaining, security_only, review_md),
+        "triage": scoped_triage(remaining, security_only, meta.get("body"), closing, defaults, scope),
+        "bundle": evidence,
     }
 
 
@@ -458,22 +535,41 @@ def diff_sections(diff, paths):
     return found
 
 
-def write_bundle(owner, repo, number, head_sha, paths, remaining, security_only, review_md, bundle_dir):
+def scoped_sections(full_sections, new_diff, paths, thread_paths):
+    # A section of the new commits whose header names no path of the request
+    # comes from a merge of the base branch, so it stays out.
+    order = {p: i for i, p in enumerate(paths)}
+    whole = {p: s for p, s in full_sections if p is not None}
+    found = [(p, s) for p, s in diff_sections(new_diff, paths) if p is not None and p not in thread_paths]
+    found += [(p, whole[p]) for p in thread_paths if p in whole]
+    return sorted(found, key=lambda item: order[item[0]])
+
+
+def write_bundle(owner, repo, number, head_sha, paths, remaining, security_only, review_md, bundle_dir, scope, new_diff, thread_paths):
+    incremental = scope["mode"] == "incremental"
     index = {
         "index": os.path.join(bundle_dir, "index.json"),
         "head_sha": head_sha,
+        "base_sha": scope["base_sha"] if incremental else None,
         "error": None,
         "diff": os.path.join(bundle_dir, "diff.patch"),
+        "full_diff": os.path.join(bundle_dir, "full-diff.patch" if incremental else "diff.patch"),
         "lockfile_diff": None,
+        "paths": None,
         "files": {},
         "absent": [],
         "not_held": [],
     }
-    sections = diff_sections(gh(["pr", "diff", str(number), "--repo", f"{owner}/{repo}"]), paths)
+    full_sections = diff_sections(gh(["pr", "diff", str(number), "--repo", f"{owner}/{repo}"]), paths)
+    sections = scoped_sections(full_sections, new_diff, paths, thread_paths) if incremental else full_sections
     reviewed = set(remaining)
     lockfiles = {entry["path"] for entry in security_only}
     with open(index["diff"], "w", encoding="utf-8") as f:
         f.write("".join(s for p, s in sections if p is None or p in reviewed))
+    if incremental:
+        index["paths"] = [p for p, _ in sections]
+        with open(index["full_diff"], "w", encoding="utf-8") as f:
+            f.write("".join(s for p, s in full_sections if p is None or p in reviewed))
     if lockfiles:
         index["lockfile_diff"] = os.path.join(bundle_dir, "lockfile-diff.patch")
         with open(index["lockfile_diff"], "w", encoding="utf-8") as f:
@@ -505,12 +601,15 @@ def write_bundle(owner, repo, number, head_sha, paths, remaining, security_only,
     return index
 
 
-def bundle(owner, repo, number, head_sha, paths, remaining, security_only, review_md):
+def bundle(owner, repo, number, head_sha, paths, remaining, security_only, review_md, scope, new_diff, thread_paths):
     # A facet fetches its own evidence when the bundle has an error, so a
     # failure here costs tokens, not the review.
     bundle_dir = tempfile.mkdtemp(prefix="review-bundle-")
     try:
-        return write_bundle(owner, repo, number, head_sha, paths, remaining, security_only, review_md, bundle_dir)
+        return write_bundle(
+            owner, repo, number, head_sha, paths, remaining, security_only, review_md,
+            bundle_dir, scope, new_diff, thread_paths,
+        )
     except (Stop, OSError) as error:
         return {"error": str(error)}
 
@@ -556,6 +655,7 @@ def main(argv=None):
     prep.add_argument("--repo", required=True, help="owner/repo")
     prep.add_argument("--number", required=True, type=int)
     prep.add_argument("--out", help="the JSON file to write; a new temporary file if omitted")
+    prep.add_argument("--full", action="store_true", help="examine the full diff, whatever an earlier summary records")
     cap = sub.add_parser("cap-nits")
     cap.add_argument("--prepass", required=True, help="the JSON file that prepare wrote")
     for command in (prep, cap):
@@ -573,7 +673,7 @@ def main(argv=None):
             print(f"error: --repo takes <owner>/<repo>, not {args.repo}", file=sys.stderr)
             return 3
         try:
-            result = prepare(owner, repo, args.number, defaults)
+            result = prepare(owner, repo, args.number, defaults, args.full)
         except Stop as stop:
             print(f"error: {stop}", file=sys.stderr)
             return 2
