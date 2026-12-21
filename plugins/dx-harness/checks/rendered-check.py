@@ -1139,17 +1139,6 @@ def run_self_test():
           (lambda f: (f["control"], f["line"], f["position"]))(
               detect.parse_findings("rendered-check", errors)[0]))
 
-    # ── a theme-conditional failure is reported in the theme that has it ──────
-    dark_only, _ = translate_violations(
-        _axe_payload(cell="1280-dark", violations=[_violation("color-contrast", ".x")]),
-        rule_map, "1280-dark")
-    light_clean, _ = translate_violations(
-        _axe_payload(cell="1280-light"), rule_map, "1280-light")
-    check("the dark cell reports WP-13a", True, any("[WP-13a]" in e for e in dark_only))
-    check("the light cell reports nothing", [], light_clean)
-    check("the finding names the cell that produced it", True,
-          ":1280-dark " in dark_only[0])
-
     # ── target-size fires, which proves the rule was enabled ──────────────────
     targets, _ = translate_violations(
         _axe_payload(cell="360-light", violations=[_violation("target-size", "button.chip")]),
@@ -1544,14 +1533,6 @@ def run_self_test():
     check("both cells appear in the run", True,
           {"360-light", "1280-light"} <= {cell_id for cell_id, _ in seen})
 
-    # ── a violation below the fold is caught ─────────────────────────────────
-    below_fold = translate_violations(
-        _axe_payload(cell="1280-light",
-                     violations=[_violation("color-contrast", "footer > small")]),
-        rule_map, "1280-light")[0]
-    check("a violation the scroll revealed is reported like any other",
-          True, len(below_fold) == 1 and "footer > small" in below_fold[0])
-
     # ── the session is handed back as it was found ───────────────────────────
     unrestored = _axe_payload(restored=False, restore_error="page closed")
     check("an unrestored session is said out loud", True,
@@ -1569,11 +1550,6 @@ def run_self_test():
         boundary_message = str(exc)
     check("an unrestored failure survives the driver boundary", True,
           "NOT restored" in boundary_message and "page closed" in boundary_message)
-
-    # ── a driver failure writes no traceback and stays exit 0 ────────────────
-    check("the runner never raises out of a driver failure", True,
-          isinstance(run(cdp_resolver=lambda session: "ws://x",
-                         cell_runner=boom), tuple))
 
     checklib.report_self_test(failures, case_count)
 

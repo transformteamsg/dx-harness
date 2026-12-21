@@ -1926,44 +1926,46 @@ def run_self_test():
     if extract_sync_block("<!-- dx-sync:X -->inner (no close)", "X") is not None:
         failures.append("FAIL extractor unclosed: expected None")
 
-    # Buzzword parity — drive tokenize_buzzwords + the subset/required-core rules.
-    BUZZ_SOURCE = tokenize_buzzwords(
-        "streamline(d), empower, supercharge, effortless(ly), seamless(ly), "
-        "world-class, revolutionise, leverage, unlock, elevate")
+    # Buzzword parity: slp9_parity_errors on a fixture tree that holds the
+    # CNT-15a rule file and the copy rules.
+    buzz_root = tempfile.mkdtemp(prefix="validate-selftest-buzz-")
+    try:
+        buzz_src = os.path.join(buzz_root, *SLP9_SOURCE.split("/"))
+        os.makedirs(os.path.dirname(buzz_src))
+        with open(buzz_src, "w") as fh:
+            fh.write('---\ncode: CNT-15a\nparameters:\n  buzzwords: ["streamline", '
+                     '"empower", "supercharge", "effortless", "seamless", '
+                     '"world-class"]\n---\n')
+        buzz_con = os.path.join(buzz_root, "procedures", "copy-rules.md")
+        os.makedirs(os.path.dirname(buzz_con))
 
-    def buzz_errs(consumer_span):
-        consumer = tokenize_buzzwords(consumer_span)
-        errs = []
-        extra = consumer - BUZZ_SOURCE
-        if extra:
-            errs.append(f"ERROR scratch.md [SLP9-SYNC]: skill buzzword(s) {{{', '.join(sorted(extra))}}} not in canonical slp-9.md list")
-        missing = REQUIRED_CORE - consumer
-        if missing:
-            errs.append(f"ERROR scratch.md [SLP9-SYNC]: required core buzzword(s) {{{', '.join(sorted(missing))}}} absent")
-        return errs
+        def buzz_errs(consumer_span):
+            with open(buzz_con, "w") as fh:
+                fh.write(f"<!-- dx-sync:slp9-buzzwords -->{consumer_span}"
+                         f"<!-- /dx-sync:slp9-buzzwords -->\n")
+            return slp9_parity_errors(buzz_root)
 
-    # Buzzword clean subset: {streamline,empower,supercharge} ⊆ source → no error.
-    assert_clean("buzzword clean subset",
-                 buzz_errs("streamline, empower, supercharge"))
-    # Buzzword full set: consumer == source → no error.
-    assert_clean("buzzword full set",
-                 buzz_errs("streamline, empower, supercharge, effortless, seamless, "
-                           "world-class, revolutionise, leverage, unlock, elevate"))
-    # Buzzword rogue token: consumer adds 'disrupt' (not in source) → error.
-    assert_error("buzzword rogue token",
-                 buzz_errs("streamline, empower, supercharge, disrupt"),
-                 "not in canonical slp-9.md list")
-    # Buzzword inflection (paren-strip): source streamline(d) → streamline;
-    # consumer streamline → match, no error. (Does NOT stem 'streamlined'.)
-    case_count += 1
-    if "streamline" not in BUZZ_SOURCE or "streamlined" in BUZZ_SOURCE:
-        failures.append("FAIL buzzword inflection: streamline(d) should normalize to 'streamline' only")
-    assert_clean("buzzword inflection match",
-                 buzz_errs("streamline, empower, supercharge"))
-    # Buzzword missing core: consumer lacks 'streamline' → required-core error.
-    assert_error("buzzword missing core",
-                 buzz_errs("empower, supercharge"),
-                 "required core buzzword(s)")
+        assert_clean("buzzword clean subset",
+                     buzz_errs("streamline, empower, supercharge"))
+        assert_clean("buzzword full set",
+                     buzz_errs("streamline, empower, supercharge, effortless, "
+                               "seamless, world-class"))
+        assert_error("buzzword rogue token",
+                     buzz_errs("streamline, empower, supercharge, disrupt"),
+                     "{disrupt} not in the canonical list")
+        # The consumer tokenizer strips a parenthetical inflection and does
+        # not stem, so streamline(d) reads as streamline, never as streamlined.
+        assert_clean("buzzword inflection match",
+                     buzz_errs("streamline(d), empower, supercharge"))
+        case_count += 1
+        if tokenize_buzzwords("streamline(d)") != {"streamline"}:
+            failures.append("FAIL buzzword inflection: streamline(d) should "
+                            "normalize to 'streamline' only")
+        assert_error("buzzword missing core",
+                     buzz_errs("empower, supercharge"),
+                     "required core buzzword(s) {streamline} absent")
+    finally:
+        shutil.rmtree(buzz_root, ignore_errors=True)
 
     # ── Scope field (products / audiences) cases ───────────────────────────
     # Scoped control with valid values → passes.

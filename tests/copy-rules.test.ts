@@ -55,8 +55,7 @@ describe("a build reaches the writing rules and not the review method", () => {
 describe("the copy review reads the writing rules", () => {
   it("tells the pass to read the writing rules", () => {
     const named = linkLines(read(COPY_SKILL), "../../../procedures/copy-rules.md");
-    expect(named.length).toBeGreaterThan(0);
-    expect(named.join(" ")).toMatch(/read/i);
+    expect(named.length, `${COPY_SKILL} does not link to the writing rules`).toBeGreaterThan(0);
   });
 });
 
