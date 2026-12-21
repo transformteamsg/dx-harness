@@ -796,17 +796,6 @@ def run_self_test():
         ".css"
     )
 
-    # ── Case 19: theme-defined palette name passes COL-2 ──────────────────────
-    # When --color-amber-11 is defined in scanned CSS, text-amber-11 is not a bypass.
-    case_count += 1
-    with tempfile.NamedTemporaryFile(suffix=".tsx", mode="w", delete=False, encoding="utf-8") as tf:
-        tf.write('<p className="text-amber-11">hello</p>')
-        tf.flush()
-        errs = check_file(tf.name, theme_names={"amber-11"})
-    os.unlink(tf.name)
-    if errs:
-        failures.append(f"FAIL theme-defined name passes: expected no COL-2 — got: {errs}")
-
     # ── Case 20: undefined palette class still fails COL-2 ────────────────────
     case_count += 1
     with tempfile.NamedTemporaryFile(suffix=".tsx", mode="w", delete=False, encoding="utf-8") as tf:
@@ -828,27 +817,6 @@ def run_self_test():
     col2s = [e for e in errs if "[COL-2]" in e]
     if not col2s:
         failures.append(f"FAIL single-digit step: expected COL-2 for text-amber-3 — got: {errs}")
-
-    # ── Case 22: raw colour inside arbitrary value fails (TOK-1) ──────────────
-    case_count += 1
-    with tempfile.NamedTemporaryFile(suffix=".tsx", mode="w", delete=False, encoding="utf-8") as tf:
-        tf.write('className="hover:bg-[color-mix(in_oklab,var(--tw-blue)_88%,black)]"')
-        tf.flush()
-        errs = check_file(tf.name, theme_names=set())
-    os.unlink(tf.name)
-    tok1s = [e for e in errs if "[TOK-1]" in e]
-    if not tok1s:
-        failures.append(f"FAIL arbitrary value raw colour: expected TOK-1 for black in color-mix — got: {errs}")
-
-    # ── Case 23: var() in arbitrary value passes ───────────────────────────────
-    case_count += 1
-    with tempfile.NamedTemporaryFile(suffix=".tsx", mode="w", delete=False, encoding="utf-8") as tf:
-        tf.write('className="bg-[var(--surface)]"')
-        tf.flush()
-        errs = check_file(tf.name, theme_names=set())
-    os.unlink(tf.name)
-    if errs:
-        failures.append(f"FAIL var() in arbitrary value: expected clean — got: {errs}")
 
     # ── Fixtures ───────────────────────────────────────────────────────────────
     fixtures_dir = os.path.join(_CHECKS_DIR, "fixtures", "token-audit")

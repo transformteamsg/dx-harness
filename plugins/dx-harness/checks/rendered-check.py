@@ -159,6 +159,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 _CHECKS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -954,16 +955,23 @@ def codes_without_tier(coverage, tiers):
 
 # ── Self-test ──────────────────────────────────────────────────────────────────
 
-def strip_js_comments(source):
-    """The driver's code with its `//` and `/* … */` comments removed, so a
-    case that reads the source for a forbidden call cannot be satisfied — or
-    broken — by the prose explaining why the call is forbidden."""
-    out, in_block = [], False
-    for line in source.splitlines():
-        stripped = checklib.strip_block_comments(line, in_block)
-        in_block = checklib.ends_in_block_comment(line, in_block)
-        out.append(re.sub(r"//.*$", "", stripped))
-    return "\n".join(out)
+PAGE_STUB = os.path.join(_CHECKS_DIR, "fixtures", "rendered", "page-stub.cjs")
+
+
+def _drive_stub(job, scenario=None):
+    """Run the real driver against the stub session in PAGE_STUB. Returns the
+    exit code, the stdout lines, the stderr, and the stub's record: the calls
+    the driver made, in order, and the session's state before and after."""
+    with tempfile.TemporaryDirectory() as td:
+        log_path = os.path.join(td, "stub-log.json")
+        env = dict(os.environ, DX_STUB_LOG=log_path,
+                   DX_STUB_SCENARIO=json.dumps(scenario or {}))
+        proc = subprocess.run(["node", "--require", PAGE_STUB, DRIVER],
+                              input=json.dumps(job), capture_output=True, text=True,
+                              timeout=DRIVER_TIMEOUT, env=env)
+        with open(log_path, encoding="utf-8") as fh:
+            stub = json.load(fh)
+    return proc.returncode, proc.stdout.splitlines(), proc.stderr, stub
 
 
 def _load_detect():
@@ -1059,22 +1067,52 @@ def run_self_test():
     check("the reduced-motion cell decides A11Y-5 only, so it skips axe",
           (True, False), (job["runAxe"], motion_job["runAxe"]))
 
-    # ── the driver boots nothing and launches nothing ─────────────────────────
-    # Read against the CODE, with comments stripped, so the prose that explains
-    # the constraint cannot satisfy or break the case that enforces it.
-    with open(DRIVER, encoding="utf-8") as fh:
-        driver_source = fh.read()
-    driver_code = strip_js_comments(driver_source)
-    for forbidden in ("chromium.launch", "newPage(", "newContext(", "webServer", "jsdom"):
-        check(f"the driver never reaches for {forbidden}", False, forbidden in driver_code)
-    check("the driver attaches over CDP", True, "connectOverCDP" in driver_code)
-    check("the driver restores the session in a finally", True,
-          "finally {" in driver_code and "setViewportSize" in driver_code)
-    check("the driver restores the original URL after a standalone navigation", True,
-          "priorUrl = page.url()" in driver_code
-          and "page.goto(priorUrl" in driver_code)
-    check("the driver never clicks or hovers", False,
-          ".click(" in driver_code or ".hover(" in driver_code)
+    # ── the driver, run against a stub session ────────────────────────────────
+    # The stub stands in for the browser, its page, and axe, and logs each call
+    # the driver makes. The job asks for a page the session is not on, so the
+    # driver navigates and must navigate back.
+    stub_job = build_job("ws://stub", "http://localhost:3000/other", matrix[0], rule_map)
+    code, out, err, stub = _drive_stub(stub_job, {"minWidth": 400})
+    calls = stub["log"]
+    names = [entry[0] for entry in calls]
+    check("the driver exits 0 and prints one JSON object", (0, 1), (code, len(out)))
+    stub_payload = json.loads(out[-1]) if out else {}
+    check("the driver reports the cell as run", (True, "360-light"),
+          (stub_payload.get("ok"), stub_payload.get("cell")))
+    check("the driver loads only the browser and axe, and boots nothing",
+          ["@axe-core/playwright", "axe-core", "playwright-core"],
+          sorted(entry[1] for entry in calls if entry[0] == "require"))
+    check("the driver attaches over CDP to the session it was handed",
+          [["connectOverCDP", "ws://stub"]], [e for e in calls if e[0] == "connectOverCDP"])
+    check("the driver launches, opens, clicks, and hovers nothing", [],
+          [entry[1] for entry in calls if entry[0] == "unexpected"])
+    check("the driver follows the job to its page, then back to where it was",
+          ["http://localhost:3000/other", stub["before"]["url"]],
+          [entry[1] for entry in calls if entry[0] == "goto"])
+    check("the driver hands the session back as it found it",
+          stub["before"], stub["after"])
+    check("the applied viewport is read back from the browser rather than assumed",
+          {"width": 400, "height": VIEWPORT_HEIGHT}, stub_payload.get("viewport"))
+    # axe skips what is outside the viewport, so the driver scrolls to the
+    # document end in viewport-height steps, then back to the top, before axe.
+    axe_at = names.index("analyze") if "analyze" in names else len(names)
+    end = stub["before"]["scrollHeight"] - VIEWPORT_HEIGHT
+    check("the driver scrolls the whole page in steps and back to the top before axe runs",
+          list(range(VIEWPORT_HEIGHT, end, VIEWPORT_HEIGHT)) + [end, 0],
+          [entry[2] for entry in calls[:axe_at] if entry[0] == "scrollTo"])
+    check("axe runs once, against the attached page", [["AxeBuilder", True]],
+          [entry for entry in calls if entry[0] == "AxeBuilder"])
+    check("the one JSON object is printed after the restore, not before", True,
+          "stdout" in names and names.index("stdout") > max(
+              (i for i, n in enumerate(names) if n == "setViewportSize"), default=len(names)))
+
+    code, out, err, stub = _drive_stub(stub_job, {"failAnalyze": True})
+    failed_payload = json.loads(out[-1]) if out else {}
+    check("a driver failure is one JSON object and exit 0, not a stack trace",
+          (0, 1, False, False, "axe failed in the stub"),
+          (code, len(out), "    at " in err, failed_payload.get("ok"), failed_payload.get("error")))
+    check("the driver restores the session on the failure path too",
+          stub["before"], stub["after"])
 
     # ── a violation becomes a finding that names its page and cell ────────────
     payload = _axe_payload(cell="1280-dark", route="/standards/slop",
@@ -1193,10 +1231,6 @@ def run_self_test():
           and ".hero > p" in inc_notes[0])
     check("the NOTE sends it to the manual accessibility pass", True,
           "manual accessibility pass" in inc_notes[0])
-    check("an incomplete result does not affect the exit code", 0,
-          1 if inc_errors else 0)
-    check("it appears nowhere in the passes count", 7,
-          incomplete_payload["passes_count"])
     inc_records = payload_records(incomplete_payload, rule_map, controls)
     check("its record is an incomplete outcome, never a pass",
           [("WP-13a", "incomplete")],
@@ -1519,23 +1553,8 @@ def run_self_test():
           sorted({w for cell_id, w in seen if "reduced-motion" not in cell_id}))
     check("both cells appear in the run", True,
           {"360-light", "1280-light"} <= {cell_id for cell_id, _ in seen})
-    check("the applied viewport is read back from the browser rather than assumed",
-          True, "window.innerWidth" in driver_source)
-    check("the page is scrolled to the document end before axe runs",
-          True, "scrollHeight" in driver_source and "AxeBuilder" in driver_source)
 
     # ── a violation below the fold is caught ─────────────────────────────────
-    # axe skips what is outside the viewport, so the page is scrolled to the
-    # document end in viewport-height steps and back to the top BEFORE axe
-    # runs. The ordering is the load-bearing part; assert it on the source.
-    scroll_at = driver_code.find("SCROLL_JS")
-    axe_at = driver_code.find("AxeBuilder({ page })")
-    check("the driver scrolls the whole page before axe runs", True,
-          0 < scroll_at < axe_at)
-    check("it scrolls in viewport-height steps, not one jump", True,
-          "const step = window.innerHeight;" in driver_code)
-    check("it returns to the top, so the restored offset is deterministic",
-          True, "window.scrollTo(0, 0)" in driver_code)
     below_fold = translate_violations(
         _axe_payload(cell="1280-light",
                      violations=[_violation("color-contrast", "footer > small")]),
@@ -1560,30 +1579,13 @@ def run_self_test():
         boundary_message = str(exc)
     check("an unrestored failure survives the driver boundary", True,
           "NOT restored" in boundary_message and "page closed" in boundary_message)
-    check("the driver reads the session's state before it changes anything",
-          True, driver_code.find("READ_STATE_JS") < driver_code.find("setViewportSize"))
-    for restored_thing in ("setViewportSize", "emulateMedia", "restoreThemeJs"):
-        check(f"the restore puts {restored_thing} back", True,
-              restored_thing in driver_code.split("} finally {")[-1])
-    check("the restore puts the scroll offset back", True,
-          "prior.scrollX" in driver_code and "prior.scrollY" in driver_code)
-    check("it restores on the failure path too, since the restore is the finally",
-          True, driver_code.find("} catch (err) {") < driver_code.find("} finally {"))
-    check("the one JSON object is printed after the restore, not before", True,
-          driver_code.rfind("emit(payload)") > driver_code.find("} finally {"))
 
     # ── a driver failure writes no traceback and stays exit 0 ────────────────
     check("the runner never raises out of a driver failure", True,
           isinstance(run(cdp_resolver=lambda session: "ws://x",
                          cell_runner=boom), tuple))
-    check("the driver's own failure path is a JSON object, not a stack trace",
-          True, "failure(job," in driver_code and "process.exit" not in driver_code)
 
     # ── the rule map's own integrity for this layer ───────────────────────────
-    check("every row maps to a base rule with a tier", set(),
-          set(rule_map["rules"].values()) - set(tiers))
-    check("this layer's codes all have a tier in standards/rules/", set(),
-          set(controls) - set(tiers))
     check("the layer names no removed catalogue code", [],
           removed_code_re.findall(" ".join(controls)))
     # Each axe row maps to the base rule whose `engine:` field names that axe

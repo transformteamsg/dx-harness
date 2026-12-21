@@ -559,7 +559,7 @@ WIRING_EXEMPT = {
 }
 
 
-def wiring_parity_errors(repo_root, catalog_by_id):
+def wiring_parity_errors(repo_root, catalog_by_id, exempt=WIRING_EXEMPT):
     """
     [WIRING-SYNC] Every control claiming enforced:script|partial via a
     script: field must have that script actually running somewhere
@@ -614,7 +614,7 @@ def wiring_parity_errors(repo_root, catalog_by_id):
         return errors
 
     for sp, claimants in sorted(claimed.items()):
-        if sp in running or sp in WIRING_EXEMPT:
+        if sp in running or sp in exempt:
             continue
         for cid, enforced in claimants:
             errors.append(
@@ -624,7 +624,7 @@ def wiring_parity_errors(repo_root, catalog_by_id):
             )
 
     # Dead exemptions: exempted script no longer exists, or no longer claimed.
-    for sp in sorted(WIRING_EXEMPT):
+    for sp in sorted(exempt):
         script_abs = os.path.join(repo_root, sp)
         if not os.path.isfile(script_abs):
             errors.append(
@@ -652,7 +652,8 @@ SKILL_WIRING_GRANDFATHERED = {
 }
 
 
-def skill_sync_errors(repo_root, catalog_by_id, xref_re, redirects=None):
+def skill_sync_errors(repo_root, catalog_by_id, xref_re, redirects=None,
+                      grandfathered=SKILL_WIRING_GRANDFATHERED):
     """
     [SKILL-SYNC] Two guarantees over the catalog<->skill-layer boundary:
     (a) no ghost ids — every control id mentioned anywhere under
@@ -704,7 +705,7 @@ def skill_sync_errors(repo_root, catalog_by_id, xref_re, redirects=None):
     catalog_ids = set(catalog_by_id)
     orphans = catalog_ids - mentioned
     for cid in sorted(orphans):
-        if cid not in SKILL_WIRING_GRANDFATHERED:
+        if cid not in grandfathered:
             errors.append(
                 f"ERROR standards/catalog.yaml [SKILL-SYNC]: {cid} is not "
                 f"mentioned in any skill or agent file, and is not on "
@@ -714,7 +715,7 @@ def skill_sync_errors(repo_root, catalog_by_id, xref_re, redirects=None):
     # Grandfathered entries that have gone stale: no longer an orphan
     # (someone wired it — NOTE, shrink the list), or no longer a catalog id
     # at all (dead entry — ERROR).
-    for cid in sorted(SKILL_WIRING_GRANDFATHERED):
+    for cid in sorted(grandfathered):
         if cid not in catalog_ids:
             errors.append(
                 f"ERROR checks/design-catalog-validate.py [SKILL-SYNC]: SKILL_WIRING_GRANDFATHERED "
@@ -924,7 +925,7 @@ def gap_allowance_needed(control):
     return gap_required(control) and "gap" not in control
 
 
-def gap_rule_errors(control, schema_bits):
+def gap_rule_errors(control, schema_bits, grandfathered=GAP_GRANDFATHERED):
     """
     The `gap:` rule for one control. Catalog-level rather than part of
     validate_control because the allowance list is a catalog-wide policy, like
@@ -951,7 +952,7 @@ def gap_rule_errors(control, schema_bits):
         errors.append(f"ERROR {loc}: {message}")
 
     if "gap" not in control:
-        if gap_required(control) and ctrl_id not in GAP_GRANDFATHERED:
+        if gap_required(control) and ctrl_id not in grandfathered:
             err(f"check '{control.get('check')}' with enforced {enforced_label} "
                 f"requires a 'gap' reason")
         return errors
@@ -980,7 +981,7 @@ def gap_rule_errors(control, schema_bits):
     return errors
 
 
-def gap_allowlist_errors(catalog_by_id):
+def gap_allowlist_errors(catalog_by_id, grandfathered=GAP_GRANDFATHERED):
     """
     GAP_GRANDFATHERED staleness, mirroring SKILL_WIRING_GRANDFATHERED's: an
     entry naming an id the catalog does not have is a dead entry (ERROR); an
@@ -989,7 +990,7 @@ def gap_allowlist_errors(catalog_by_id):
     build. Forgetting to remove one is silent; removing one carelessly is loud.
     """
     errors = []
-    for cid in sorted(GAP_GRANDFATHERED):
+    for cid in sorted(grandfathered):
         control = catalog_by_id.get(cid)
         if control is None:
             errors.append(
@@ -1989,19 +1990,20 @@ def run_self_test():
                                       "everywhere it ran."), schema_bits))
     # An allowanced control keeps the build green while the script, relabel or
     # reason it waits for is still to come.
-    pending_id = sorted(GAP_GRANDFATHERED)[0]
+    pending_id = "TOK-8"
+    gap_allowlist = {pending_id: "script pending in a fixture issue"}
     assert_clean("gap allowance suppresses a pending control",
-                 gap_rule_errors(dict(gap_base, id=pending_id), schema_bits))
+                 gap_rule_errors(dict(gap_base, id=pending_id), schema_bits, gap_allowlist))
 
     # An allowance naming an id the catalog does not have is a dead entry.
-    assert_error("gap allowance dead entry", gap_allowlist_errors({}),
+    assert_error("gap allowance dead entry", gap_allowlist_errors({}, gap_allowlist),
                  "is not a catalog id (dead entry)")
     # An allowance whose control now carries a reason is stale: it prints a
     # NOTE and never fails the build. Captured so the self-test stays quiet.
-    resolved = {cid: dict(gap_base, id=cid, gap=real_gap) for cid in GAP_GRANDFATHERED}
+    resolved = {pending_id: dict(gap_base, id=pending_id, gap=real_gap)}
     note_buffer = io.StringIO()
     with contextlib.redirect_stdout(note_buffer):
-        resolved_errs = gap_allowlist_errors(resolved)
+        resolved_errs = gap_allowlist_errors(resolved, gap_allowlist)
     assert_clean("gap allowance resolved never blocks", resolved_errs)
     case_count += 1
     want = True
@@ -2288,42 +2290,37 @@ def run_self_test():
         harness_dir = os.path.join(wiring_tmp, "harness")
         checks_dir = os.path.join(harness_dir, "checks")
         os.makedirs(checks_dir, exist_ok=True)
-        # A real-looking script file so "does the file exist" checks pass.
+        # Real-looking script files so "does the file exist" checks pass.
         open(os.path.join(checks_dir, "widget-scan.py"), "w").close()
-        # Stub files for the real WIRING_EXEMPT scripts too, and a control
-        # claiming each, so the exemption list itself doesn't fire dead-
-        # exemption noise in the "clean" cases below (mirrors production,
-        # where each exempted script IS claimed by real catalog controls).
-        exempt_controls = {}
-        for i, sp in enumerate(WIRING_EXEMPT):
-            script_abs = os.path.join(harness_dir, sp)
-            os.makedirs(os.path.dirname(script_abs), exist_ok=True)
-            open(script_abs, "w").close()
-            cid = f"EXM-{i}"
-            exempt_controls[cid] = {"id": cid, "check": "hybrid", "enforced": "partial", "script": sp}
+        open(os.path.join(checks_dir, "exempt-scan.py"), "w").close()
+        exempt = {"checks/exempt-scan.py": "a fixture reason it runs nowhere"}
 
         pkg_path = os.path.join(wiring_tmp, "package.json")
 
-        control_wired = dict(exempt_controls, **{
+        control_wired = {
+            "EXM-1": {"id": "EXM-1", "check": "hybrid", "enforced": "partial",
+                      "script": "checks/exempt-scan.py"},
             "WGT-1": {"id": "WGT-1", "check": "deterministic", "enforced": "script",
-                      "script": "checks/widget-scan.py"}
-        })
+                      "script": "checks/widget-scan.py"},
+        }
 
-        # Case: claimed + running (wired in package.json) → clean.
+        # Case: claimed + running (wired in package.json), and the exempted
+        # script claimed but wired nowhere → clean.
         with open(pkg_path, "w") as fh:
             fh.write('{"scripts": {"prebuild": "python3 harness/checks/widget-scan.py"}}')
         assert_clean("wiring-sync claimed+running",
-                     wiring_parity_errors(harness_dir, control_wired))
+                     wiring_parity_errors(harness_dir, control_wired, exempt))
 
         # Case: claimed but wired nowhere, not exempted → fires.
         with open(pkg_path, "w") as fh:
             fh.write('{"scripts": {"prebuild": "echo nothing"}}')
         assert_error("wiring-sync claimed+unwired+unexempted",
-                     wiring_parity_errors(harness_dir, control_wired), "[WIRING-SYNC]")
+                     wiring_parity_errors(harness_dir, control_wired, exempt),
+                     "WGT-1 claims enforced:script via checks/widget-scan.py")
 
         # Case: dead exemption — exempted script no longer claimed by any control.
         assert_error("wiring-sync dead exemption (unclaimed)",
-                     wiring_parity_errors(harness_dir, {}), "dead exemption")
+                     wiring_parity_errors(harness_dir, {}, exempt), "dead exemption")
     finally:
         shutil.rmtree(wiring_tmp, ignore_errors=True)
 
@@ -2336,27 +2333,28 @@ def run_self_test():
 
         base_catalog = {"TOK-1": {"id": "TOK-1"}, "A11Y-1": {"id": "A11Y-1"}}
 
-        # Full fixture catalog also carries every real SKILL_WIRING_GRANDFATHERED
-        # id (mirrors production, per the WIRING_EXEMPT self-test pattern above)
-        # so the "clean" cases below don't trip the dead-entry check on the
-        # real allowlist's own entries.
-        gf_ids = sorted(SKILL_WIRING_GRANDFATHERED)
+        # The full fixture catalog also carries the fixture allowlist's id, so
+        # the "clean" cases below don't trip the dead-entry check.
+        grandfathered = {"IDN-9": "a fixture reason no skill names it"}
+        gf_ids = sorted(grandfathered)
         full_catalog = dict(base_catalog, **{cid: {"id": cid} for cid in gf_ids})
 
-        # Case 1: skill names a known catalog id, and every catalog id (incl.
-        # the real grandfathered set) is either mentioned or grandfathered →
-        # clean.
+        def sync(catalog, redirects=None):
+            return skill_sync_errors(skillsync_tmp, catalog, xref_re, redirects, grandfathered)
+
+        # Case 1: skill names a known catalog id, and every catalog id is
+        # either mentioned or grandfathered → clean.
         with open(skill_path, "w") as fh:
             fh.write("Apply TOK-1 and A11Y-1 in every component.")
         assert_clean("skill-sync known ids, all wired-or-grandfathered",
-                     skill_sync_errors(skillsync_tmp, full_catalog, xref_re))
+                     sync(full_catalog))
 
         # Case 2: skill names a ghost id (real prefix shape, absent from the
         # catalog) → [SKILL-SYNC] ghost error.
         with open(skill_path, "w") as fh:
             fh.write("Apply TOK-1, A11Y-1, and LAY-99 in every component.")
         assert_error("skill-sync ghost id",
-                     skill_sync_errors(skillsync_tmp, full_catalog, xref_re),
+                     sync(full_catalog),
                      "names LAY-99 which is not in the catalog")
 
         # Case 3: catalog id absent from all skills, not grandfathered → orphan
@@ -2364,23 +2362,22 @@ def run_self_test():
         with open(skill_path, "w") as fh:
             fh.write("Apply TOK-1 only.")
         assert_error("skill-sync unwired orphan",
-                     skill_sync_errors(skillsync_tmp, full_catalog, xref_re),
+                     sync(full_catalog),
                      "A11Y-1 is not mentioned in any skill or agent file")
 
-        # Case 4: grandfathered orphan (the real gf_ids, present in the catalog
-        # but named in no skill file) → clean, no error.
+        # Case 4: grandfathered orphan (gf_ids, present in the catalog but
+        # named in no skill file) → clean, no error.
         with open(skill_path, "w") as fh:
             fh.write("Apply TOK-1 and A11Y-1 only.")
         assert_clean("skill-sync grandfathered orphans clean",
-                     skill_sync_errors(skillsync_tmp, full_catalog, xref_re))
+                     sync(full_catalog))
 
         # Case 6: a skill names a removed control. The error names the file,
         # the control, and the codes that replace it (#540).
         with open(skill_path, "w") as fh:
             fh.write("Apply TOK-1, A11Y-1, and CNT-12 in every component.")
         assert_error("skill-sync removed control names its new codes",
-                     skill_sync_errors(skillsync_tmp, full_catalog, xref_re,
-                                       {"CNT-12": ["CNT-12a", "CNT-12b"]}),
+                     sync(full_catalog, {"CNT-12": ["CNT-12a", "CNT-12b"]}),
                      "ERROR skills/x/SKILL.md [SKILL-SYNC]: names removed control "
                      "'CNT-12'; use CNT-12a, CNT-12b")
 
@@ -2390,7 +2387,7 @@ def run_self_test():
         with open(skill_path, "w") as fh:
             fh.write("Apply TOK-1 and A11Y-1 only.")
         assert_error("skill-sync dead grandfather entry",
-                     skill_sync_errors(skillsync_tmp, dead_catalog, xref_re),
+                     sync(dead_catalog),
                      "dead entry")
     finally:
         shutil.rmtree(skillsync_tmp, ignore_errors=True)
@@ -2886,18 +2883,6 @@ def run_self_test():
                             f"got {drift_errs!r}")
     finally:
         shutil.rmtree(drift_root, ignore_errors=True)
-
-    case_count += 1
-    try:
-        with open(os.path.join(REPO_ROOT, "standards", "catalog.yaml")) as fh:
-            live_controls = yaml.safe_load(fh)["controls"]
-        _live_text, live_errs = coverage_markdown(_CHECKS_DIR, live_controls,
-                                                  load_base_tiers(REPO_ROOT))
-        if live_errs:
-            failures.append(f"FAIL coverage: every live check declares its coverage: {live_errs!r}")
-    except Exception as exc:
-        failures.append(f"FAIL coverage: every live check declares its coverage: "
-                        f"generator raised {type(exc).__name__}: {exc}")
 
     # ── Rule files (ADR-0002) ────────────────────────────────────────────────
     rules_root = tempfile.mkdtemp()

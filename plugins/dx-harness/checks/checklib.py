@@ -684,10 +684,23 @@ def parity_normalise(lines, path, name):
     return [ln.replace(rel, name) for ln in lines]
 
 
+_PARITY_KEY_RE = re.compile(r"^\S+ (\S+?):(\d+)(?::\d+)? ((?:\[[^\]]+\])+)")
+
+
+def parity_key(line):
+    """The part of a finding line that a parity record pins: `file:line [ID]`,
+    with a `[waiver-claimed]` tag where the line has one. The message and its
+    `suggest:` text are left out, so a reworded suggestion is not a changed
+    decision. A line of another shape is its own key, so it is never dropped."""
+    m = _PARITY_KEY_RE.match(line)
+    return f"{m.group(1)}:{m.group(2)} {m.group(3)}" if m else line
+
+
 def parity_cases(check_name, scan_one):
     """
-    Compare every corpus fixture against its recorded pre-swap output. Returns
-    (failures, case_count) for the caller's --self-test to fold in.
+    Compare every corpus fixture against its recorded pre-swap output, by the
+    file, line, and control ID of each finding. Returns (failures, case_count)
+    for the caller's --self-test to fold in.
 
     `scan_one(path)` runs the check over one fixture and returns its emitted
     lines. Both check scripts call this rather than each keeping a copy of the
@@ -705,8 +718,14 @@ def parity_cases(check_name, scan_one):
         got = parity_normalise(scan_one(path), path, name)
         if want is None:
             failures.append(f"FAIL parity {group}/{name}: no expected record")
-        elif want != got:
-            failures.append(f"FAIL parity {group}/{name}: want: {want!r}; got: {got!r}")
+            continue
+        want_keys = [parity_key(ln) for ln in want]
+        got_keys = [parity_key(ln) for ln in got]
+        missing = [k for k in want_keys if want_keys.count(k) > got_keys.count(k)]
+        unexpected = [k for k in got_keys if got_keys.count(k) > want_keys.count(k)]
+        if missing or unexpected:
+            failures.append(f"FAIL parity {group}/{name}: missing: {sorted(set(missing))!r}; "
+                            f"unexpected: {sorted(set(unexpected))!r}")
         if group == "known-negative" and got:
             failures.append(f"FAIL parity {group}/{name}: want no ERROR; got: {got!r}")
     return failures, count
@@ -1899,6 +1918,13 @@ def _self_test():
            "not focusable — suggest: add tabIndex",
     )
 
+    # ── parity_key ───────────────────────────────────────────────────────────
+    check_eq("parity key: a finding keeps its file, line, and control ID only",
+             ["a.css:3 [TOK-2]", "a.css:4 [TOK-1][waiver-claimed]", "not a finding"],
+             [parity_key("ERROR a.css:3 [TOK-2] off-scale spacing 15px — suggest: 14px"),
+              parity_key("ERROR a.css:4 [TOK-1][waiver-claimed] raw colour #0064ff — verify"),
+              parity_key("not a finding")])
+
     # ── parse_rules_flag ─────────────────────────────────────────────────────
     valid = {"A11Y-7", "CMP-6"}
     args = ["--rules", "A11Y-7,CMP-6", "some/path"]
@@ -1939,7 +1965,7 @@ def _self_test():
     check(
         "rule_tiers: reads a rule's tier without yaml",
         rule_tiers(SELF_TEST_CATALOG_PATH).get("A11Y-2") == "L0"
-        and rule_tiers().get("TOK-1") == "L1",
+        and rule_tiers(SELF_TEST_CATALOG_PATH).get("TOK-1") == "L1",
     )
     _missing = os.path.join("no", "such", "catalog.yaml")
     for _name, _door in (("rules_that_apply", rules_that_apply),
@@ -1959,7 +1985,7 @@ def _self_test():
     )
     check_eq(
         "rules_that_apply: a check keeps the rules scoped to any product",
-        True, "IDN-4" in {c["id"] for c in rules_that_apply()},
+        True, "IDN-4" in {c["id"] for c in rules_that_apply(SELF_TEST_CATALOG_PATH)},
     )
     check_eq(
         "rules_that_apply: is resolve_rules over the whole catalogue",
@@ -1967,7 +1993,7 @@ def _self_test():
                                         audience=ANY_SCOPE)],
         [c["id"] for c in rules_that_apply()],
     )
-    _by_id, _by_prefix = rule_categories()
+    _by_id, _by_prefix = rule_categories(SELF_TEST_CATALOG_PATH)
     check_eq("rule_categories: a rule takes its prefix's category",
              ("Colour", "Colour"), (_by_id.get("COL-2"), _by_prefix.get("COL")))
     check(
@@ -1975,7 +2001,7 @@ def _self_test():
         l0_subset(["A11Y-6", "A11Y-2", "A11Y-3"], rule_tiers(SELF_TEST_CATALOG_PATH))
         == ["A11Y-2", "A11Y-3"],
     )
-    _by_cid = {c["id"]: c for c in catalog_controls()}
+    _by_cid = {c["id"]: c for c in catalog_controls(SELF_TEST_CATALOG_PATH)}
     check_eq("catalog_controls: reads enforced and script",
              ("script", "checks/token-audit.py"),
              (_by_cid["TOK-1"].get("enforced"), _by_cid["TOK-1"].get("script")))
@@ -2030,13 +2056,17 @@ def _self_test():
     check_eq("base rules: every rule has a title", [], [r["id"] for r in _base if not r["title"]])
     check_eq("base rules: a judged rule's detail is its MAPPING.md", "MAPPING.md",
              os.path.basename(_by_code.get("CMP-4a", {}).get("detail", "")))
-    check_eq("base rules: no code twice", len(_base), len(_by_code))
     check("base rules: an unreadable folder yields [], never a guess",
           base_rules(os.path.join("no", "such", "rules")) == [])
     _redirects = rule_redirects()
-    check("redirects: reads the codes map", _redirects.get("CNT-12") == ["CNT-12a", "CNT-12b"])
-    check_eq("redirects: every target is a base rule", [],
-             sorted({c for codes in _redirects.values() for c in codes if c not in _by_code}))
+    with tempfile.TemporaryDirectory() as td:
+        _redirects_fixture = os.path.join(td, "redirects.yaml")
+        with open(_redirects_fixture, "w", encoding="utf-8") as fh:
+            fh.write("files:\n  CNT-12a.md: cnt/a.md\n"
+                     "codes:\n  CNT-12: [CNT-12a, CNT-12b]\n"
+                     "notMoved:\n  IDN-4: a reason\n")
+        check_eq("redirects: reads the codes map and no other section",
+                 {"CNT-12": ["CNT-12a", "CNT-12b"]}, rule_redirects(_redirects_fixture))
 
     _fixture_rules = [
         {"id": "WR-1a", "tier": "L0"}, {"id": "CNT-12a", "tier": "L2"},
