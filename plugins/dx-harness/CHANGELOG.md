@@ -11,6 +11,7 @@
 ### Fixed
 
 - **Reads at the head commit**: `dx-code-review` reads `REVIEW.md`, the manifest, and every file a finding cites at the pull request's head commit, never from the working directory, and a file it cannot read there confirms no finding ([#403](https://github.com/transformteamsg/dx-harness/issues/403)).
+- **One excerpt length**: `dx-code-review` asks for 5 to 10 lines of context in each code excerpt, in the skill and in its comment template alike ([#373](https://github.com/transformteamsg/dx-harness/issues/373)).
 
 ### Changed
 

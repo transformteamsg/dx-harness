@@ -234,7 +234,7 @@ A finding produced by a rule from `REVIEW.md` names that rule.
 
 ## Rules
 
-**Code excerpts:** 5–15 lines of context · correct language fence identifier · mark the problem line with `// ←`
+**Code excerpts:** 5–10 lines of context · correct language fence identifier · mark the problem line with `// ←`
 
 **Address the code, never the author:** rewrite any candidate phrased at the developer ("why did you", "you forgot to") before posting. Never submit the original phrasing
 
