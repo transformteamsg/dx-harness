@@ -2,7 +2,7 @@
 
 Used by the last step of the review sequence in `SKILL.md`, after everything that survives has been posted. Three outcomes, and each prints something different. Pick the one that matches the whole review, never one per facet, and follow it exactly. Never name a facet that did not run, on any line.
 
-- **Every changed path was skipped by `REVIEW.md`**: post no review and no LGTM. Print `Review skipped — every changed path matched a skip rule in REVIEW.md.` and name the rules. A review that looked at nothing is not a review that found nothing, and LGTM would say it was.
+- **Every changed path was skipped by `REVIEW.md` or a default skip, or no facet is left to run**: a lockfile is not skipped, because the Security facet examines it. Post no review and no LGTM. Print `Review skipped — every changed path matched a skip rule in REVIEW.md or a default skip in review-defaults.md.` and name the rules and the default sections that matched. A review that looked at nothing is not a review that found nothing, and LGTM would say it was.
 - **No new findings and no open skill threads remaining** (all were resolved in step 9): post the following as a PR comment, then print `Review complete — LGTM posted to PR #{number}.` Put the Models line below under `LGTM 👍`, and the Skipped or Not applied line too where it would be non-empty.
   ```
   LGTM 👍
@@ -20,7 +20,7 @@ Used by the last step of the review sequence in `SKILL.md`, after everything tha
 
   Always include the **Models** line. It names each facet that ran and the model ID from that facet's `Model` line. Its second sentence appears only for a facet that step 7 started again on the session model, and names the model that the session cannot use.
 
-  Include the **Held back**, **Truncated**, **Skipped**, **Not applied**, **Declared manual**, **Registry**, **Suppressed**, and **Feedback** lines only when they are non-empty. Never print an empty one. The Feedback line is empty on a first review. The Skipped line carries only those of its sentences that apply. The Registry and Suppressed lines are empty when the overlay fetch returned 404. The Registry line counts posted findings only, and a suppressed drop counts on the Suppressed line alone.
+  Include the **Held back**, **Truncated**, **Skipped**, **Not applied**, **Declared manual**, **Registry**, **Suppressed**, and **Feedback** lines only when they are non-empty. Never print an empty one. The Feedback line is empty on a first review. The Skipped line carries only those of its sentences that apply. Where the Security facet did not run, the lockfile sentence reads `The lockfile(s) <paths> were not reviewed.` The Registry and Suppressed lines are empty when the overlay fetch returned 404. The Registry line counts posted findings only, and a suppressed drop counts on the Suppressed line alone.
   ```
   ## Code Review Summary
 
@@ -38,7 +38,7 @@ Used by the last step of the review sequence in `SKILL.md`, after everything tha
 
   **Truncated:** the <angle> angle reached its 6-candidate ceiling with N more outstanding.
 
-  **Skipped:** N path(s) matched a skip rule in `REVIEW.md` and were not reviewed. The requirements were not checked, because <no issue is linked | #NNN carries no checkable contract>. The searches did not run, because the repository could not be cloned or fetched.
+  **Skipped:** N path(s) matched a skip rule in `REVIEW.md` and were not reviewed. <paths> are snapshot files under `review-defaults.md` and were not reviewed. The lockfile(s) <paths> went to the Security facet only. The requirements were not checked, because <no issue is linked | #NNN carries no checkable contract>. The searches did not run, because the repository could not be cloned or fetched.
 
   **Not applied:** the `REVIEW.md` override section(s) <names> match no section in `review-defaults.md`, so the review used the defaults.
 

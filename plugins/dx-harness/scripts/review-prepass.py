@@ -3,9 +3,12 @@
 review-prepass.py - the fixed-rule steps of a dx-code-review run on GitHub.
 
 `prepare` writes the request metadata, the thread sets, the paths left after
-`REVIEW.md`, the review defaults after `REVIEW.md` overrides them, and the path
-triage to one JSON file, and prints it. It also
-writes the evidence bundle: the diff, and `REVIEW.md`, the root manifests, and
+`REVIEW.md` and the default skips, the review defaults after `REVIEW.md`
+overrides them, and the path triage to one JSON file, and prints it. The default
+skips leave out each lockfile, which only the Security facet reads, and each
+snapshot file. It also
+writes the evidence bundle: the diff of the remaining paths, the diff of the
+lockfiles, and `REVIEW.md`, the root manifests, and
 each remaining path at the head commit, which the facets and verification read
 instead of fetching them again. A failed bundle fetch records the error in
 `bundle.error` and does not stop the review. `cap-nits`
@@ -43,10 +46,21 @@ ISSUE_REF = re.compile(r"(?:^|[\s(])#\d+\b|/issues/\d+\b")
 CITATION = re.compile(r"\S+:\d+")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+# "- None" or "- Directories: None" sets an empty list.
+NONE_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:[^:`]*:\s*)?none\.?\s*$", re.IGNORECASE)
 BACKTICKED = re.compile(r"`([^`]+)`")
 WHOLE_NUMBER = re.compile(r"[0-9]+")
 OVERRIDES_HEADING = "review defaults"
-SECTIONS = ("test files", "markdown files", "test plan headings", "nit cap")
+SECTIONS = (
+    "test files", "markdown files", "test plan headings", "nit cap",
+    "lockfiles", "snapshot files",
+)
+# A section whose lines name either directories or file name globs.
+DIRS_AND_NAMES = {
+    "test files": ("test_dirs", "test_names"),
+    "snapshot files": ("snapshot_dirs", "snapshot_names"),
+}
+DIFF_SECTION = re.compile(r"(?m)^(?=diff --git )")
 
 MANIFESTS = ["package.json", "go.mod", "requirements.txt", "Gemfile"]
 # Keeps one file query well under GitHub's GraphQL node limit.
@@ -97,9 +111,9 @@ def gh_json(args):
         raise Stop(f"command returned no JSON: gh {' '.join(args)}\n{out[:500]}")
 
 
-def read_review_md(owner, repo, head_sha):
-    args = ["api", f"repos/{owner}/{repo}/contents/REVIEW.md?ref={head_sha}"]
-    command = ["gh", *args]
+def read_root_file(owner, repo, head_sha, name):
+    # A missing file returns None; any other failed read stops the review.
+    command = ["gh", "api", f"repos/{owner}/{repo}/contents/{name}?ref={head_sha}"]
     try:
         run = subprocess.run(command, capture_output=True, text=True)
     except FileNotFoundError:
@@ -111,7 +125,7 @@ def read_review_md(owner, repo, head_sha):
         raise Stop(f"command failed: {' '.join(command)}\n{output}")
     data = json.loads(run.stdout)
     if not isinstance(data, dict) or data.get("type") != "file":
-        raise Stop(f"REVIEW.md at {head_sha} is not a file: {' '.join(command)}")
+        raise Stop(f"{name} at {head_sha} is not a file: {' '.join(command)}")
     return base64.b64decode(data.get("content", "")).decode("utf-8")
 
 
@@ -128,7 +142,7 @@ def sections(text):
             found.append((heading.group(2), len(heading.group(1)), []))
         elif found and LIST_ITEM.match(line):
             values = [v.strip() for v in BACKTICKED.findall(line) if v.strip()]
-            if values:
+            if values or NONE_ITEM.match(line):
                 found[-1][2].append((line, values))
     return found
 
@@ -159,20 +173,25 @@ def no_slash(value, what):
 
 
 def section_values(name, items):
-    # A Test files line names its list, so an override replaces only that list.
-    if name == "test files":
+    # Each line names its list, so an override replaces only that list.
+    if name in DIRS_AND_NAMES:
+        dirs_key, names_key = DIRS_AND_NAMES[name]
         lists = {}
         for line, found in items:
             if "director" in line.lower():
-                lists.setdefault("test_dirs", []).extend(no_slash(v.rstrip("/"), "directory") for v in found)
+                lists.setdefault(dirs_key, []).extend(no_slash(v.rstrip("/"), "directory") for v in found)
             else:
-                lists.setdefault("test_names", []).extend(no_slash(v, "file name glob") for v in found)
+                lists.setdefault(names_key, []).extend(no_slash(v, "file name glob") for v in found)
         return lists
     values = [v for _, found in items for v in found]
     if name == "markdown files":
         return {"markdown": [no_slash(v, "file name glob") for v in values]}
+    if name == "lockfiles":
+        return {"lockfiles": [no_slash(v, "file name glob") for v in values]}
     if name == "test plan headings":
         return {"test_plan": [v.lower() for v in values]}
+    if not values:
+        raise BadValue("None", "the nit cap takes a whole number from 0 up")
     if len(values) != 1:
         raise BadValue(", ".join(values), "the nit cap takes one value")
     if not WHOLE_NUMBER.fullmatch(values[0]):
@@ -188,7 +207,7 @@ def load_defaults(path):
     except OSError as error:
         raise Stop(f"cannot read the review defaults: {error}")
     by_name = {heading.strip().lower(): items for heading, _, items in sections(text)}
-    defaults = {"test_dirs": [], "test_names": []}
+    defaults = {key: [] for keys in DIRS_AND_NAMES.values() for key in keys}
     for name in SECTIONS:
         items = by_name.get(name)
         if not items:
@@ -222,7 +241,7 @@ def apply_overrides(defaults, review_md):
             unknown.append(heading)
             continue
         if not items:
-            raise Stop(f"REVIEW.md sets `{heading}` under `Review defaults` with no value in backticks")
+            raise Stop(f"REVIEW.md sets `{heading}` under `Review defaults` with no value in backticks and no `None` item")
         try:
             effective.update(section_values(name, items))
         except BadValue as bad:
@@ -268,14 +287,38 @@ def apply_skips(paths, rules):
     return remaining, skipped
 
 
-def name_matches(path, globs):
+def matching_glob(path, globs):
     name = path.rsplit("/", 1)[-1]
-    return any(fnmatch.fnmatchcase(name, g) for g in globs)
+    return next((g for g in globs if fnmatch.fnmatchcase(name, g)), None)
+
+
+def name_matches(path, globs):
+    return matching_glob(path, globs) is not None
+
+
+def dir_or_name_rule(path, dirs, names):
+    directory = next((d for d in path.split("/")[:-1] if d in dirs), None)
+    return directory or matching_glob(path, names)
 
 
 def is_test_file(path, defaults):
-    dirs = path.split("/")[:-1]
-    return any(d in defaults["test_dirs"] for d in dirs) or name_matches(path, defaults["test_names"])
+    return dir_or_name_rule(path, defaults["test_dirs"], defaults["test_names"]) is not None
+
+
+def apply_default_skips(paths, defaults):
+    # A lockfile still goes to the Security facet: a lockfile change can add a
+    # malicious package.
+    remaining, security_only, skipped = [], [], []
+    for path in paths:
+        lockfile = matching_glob(path, defaults["lockfiles"])
+        snapshot = dir_or_name_rule(path, defaults["snapshot_dirs"], defaults["snapshot_names"])
+        if lockfile:
+            security_only.append({"path": path, "rule": lockfile})
+        elif snapshot:
+            skipped.append({"path": path, "section": "Snapshot files", "rule": snapshot})
+        else:
+            remaining.append(path)
+    return remaining, security_only, skipped
 
 
 def has_test_plan(body, defaults):
@@ -286,12 +329,12 @@ def has_test_plan(body, defaults):
     return False
 
 
-def triage(remaining, body, closing, defaults):
+def triage(remaining, security_only, body, closing, defaults):
     reasons = {}
     contract = []
-    if closing or ISSUE_REF.search(body or ""):
+    if remaining and (closing or ISSUE_REF.search(body or "")):
         contract.append("the request links an issue")
-    if has_test_plan(body, defaults):
+    if remaining and has_test_plan(body, defaults):
         contract.append("the body has a test plan section")
     if any(is_test_file(p, defaults) for p in remaining):
         contract.append("a path is a test file")
@@ -303,6 +346,8 @@ def triage(remaining, body, closing, defaults):
     if code:
         reasons["Security"] = "a path is not Markdown"
         reasons["Quality"] = "a path is not Markdown"
+    elif security_only:
+        reasons["Security"] = "a path is a lockfile"
     return {"selected": list(reasons), "reasons": reasons}
 
 
@@ -347,11 +392,12 @@ def prepare(owner, repo, number, defaults):
         "-f", f"owner={owner}", "-f", f"repo={repo}", "-F", f"number={number}",
     ])
     nodes = threads["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
-    review_md = read_review_md(owner, repo, head_sha)
+    review_md = read_root_file(owner, repo, head_sha, "REVIEW.md")
     rules = skip_rules(review_md) if review_md is not None else []
     defaults, unknown = apply_overrides(defaults, review_md)
     paths = [f["path"] for f in meta.get("files") or []]
-    remaining, skipped = apply_skips(paths, rules)
+    after_rules, skipped = apply_skips(paths, rules)
+    remaining, security_only, default_skipped = apply_default_skips(after_rules, defaults)
     closing = [i["number"] for i in meta.get("closingIssuesReferences") or []]
     return {
         "forge": "github",
@@ -366,10 +412,16 @@ def prepare(owner, repo, number, defaults):
         "threads": thread_sets(nodes),
         "review_md": {"present": review_md is not None, "skip_rules": rules, "unknown_overrides": unknown},
         "defaults": defaults,
-        "paths": {"all": paths, "remaining": remaining, "skipped": skipped},
-        "every_path_skipped": bool(paths) and not remaining,
-        "triage": triage(remaining, meta.get("body"), closing, defaults),
-        "bundle": bundle(owner, repo, number, head_sha, remaining, review_md),
+        "paths": {
+            "all": paths,
+            "remaining": remaining,
+            "skipped": skipped,
+            "default_skipped": default_skipped,
+            "security_only": security_only,
+        },
+        "every_path_skipped": bool(paths) and not remaining and not security_only,
+        "triage": triage(remaining, security_only, meta.get("body"), closing, defaults),
+        "bundle": bundle(owner, repo, number, head_sha, paths, remaining, security_only, review_md),
     }
 
 
@@ -393,18 +445,39 @@ def fetch_blobs(owner, repo, head_sha, paths):
     return found
 
 
-def write_bundle(owner, repo, number, head_sha, remaining, review_md, bundle_dir):
+def diff_sections(diff, paths):
+    # A section whose header names no known path keeps path None, so the
+    # facets still review it.
+    found = []
+    for section in DIFF_SECTION.split(diff):
+        if not section:
+            continue
+        header = section.split("\n", 1)[0]
+        path = next((p for p in paths if header.endswith((f" b/{p}", f' "b/{p}"'))), None)
+        found.append((path, section))
+    return found
+
+
+def write_bundle(owner, repo, number, head_sha, paths, remaining, security_only, review_md, bundle_dir):
     index = {
         "index": os.path.join(bundle_dir, "index.json"),
         "head_sha": head_sha,
         "error": None,
         "diff": os.path.join(bundle_dir, "diff.patch"),
+        "lockfile_diff": None,
         "files": {},
         "absent": [],
         "not_held": [],
     }
+    sections = diff_sections(gh(["pr", "diff", str(number), "--repo", f"{owner}/{repo}"]), paths)
+    reviewed = set(remaining)
+    lockfiles = {entry["path"] for entry in security_only}
     with open(index["diff"], "w", encoding="utf-8") as f:
-        f.write(gh(["pr", "diff", str(number), "--repo", f"{owner}/{repo}"]))
+        f.write("".join(s for p, s in sections if p is None or p in reviewed))
+    if lockfiles:
+        index["lockfile_diff"] = os.path.join(bundle_dir, "lockfile-diff.patch")
+        with open(index["lockfile_diff"], "w", encoding="utf-8") as f:
+            f.write("".join(s for p, s in sections if p in lockfiles))
     wanted = [p for p in dict.fromkeys([*remaining, *MANIFESTS]) if p != "REVIEW.md"]
     blobs = fetch_blobs(owner, repo, head_sha, wanted)
     if review_md is None:
@@ -432,12 +505,12 @@ def write_bundle(owner, repo, number, head_sha, remaining, review_md, bundle_dir
     return index
 
 
-def bundle(owner, repo, number, head_sha, remaining, review_md):
+def bundle(owner, repo, number, head_sha, paths, remaining, security_only, review_md):
     # A facet fetches its own evidence when the bundle has an error, so a
     # failure here costs tokens, not the review.
     bundle_dir = tempfile.mkdtemp(prefix="review-bundle-")
     try:
-        return write_bundle(owner, repo, number, head_sha, remaining, review_md, bundle_dir)
+        return write_bundle(owner, repo, number, head_sha, paths, remaining, security_only, review_md, bundle_dir)
     except (Stop, OSError) as error:
         return {"error": str(error)}
 

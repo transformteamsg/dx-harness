@@ -383,6 +383,8 @@ function defaultsFile(overrides: { markdown?: string; cap?: string; omit?: strin
     "Markdown files": `- ${overrides.markdown ?? "`*.txt`"}`,
     "Test plan headings": "- `Verification`",
     "Nit cap": `- \`${overrides.cap ?? "2"}\``,
+    Lockfiles: "- `deps.lock`",
+    "Snapshot files": "- Directories: `__golden__`\n- File names: `*.golden`",
   };
   const body = Object.entries(parts)
     .filter(([name]) => name !== overrides.omit)
@@ -543,5 +545,75 @@ describe("REVIEW.md overrides the review defaults", () => {
     expect(run.status, run.stderr).toBe(0);
     expect(run.written.review_md.unknown_overrides).toEqual([]);
     expect(run.written.triage.selected).toContain("Contract");
+  });
+});
+
+/* Issue #632: lockfiles and snapshot files leave the review with no
+   REVIEW.md rule. Only the Security facet reads a lockfile. */
+describe("the default skips leave machine-written files out of the review", () => {
+  const read = (file: string) => fs.readFileSync(file, "utf8");
+
+  it("a lockfile leaves every facet but Security, and the summary can name it", () => {
+    const run = prepare({ files: ["src/a.ts", "pnpm-lock.yaml"] });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.paths.remaining).toEqual(["src/a.ts"]);
+    expect(run.written.paths.security_only).toEqual([{ path: "pnpm-lock.yaml", rule: "pnpm-lock.yaml" }]);
+    expect(run.written.every_path_skipped).toBe(false);
+    expect(read(run.written.bundle.diff)).toBe("diff --git a/src/a.ts b/src/a.ts\n");
+  });
+
+  it("the Security facet gets the lockfile in a diff of its own", () => {
+    const run = prepare({ files: ["src/a.ts", "pnpm-lock.yaml"] });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.triage.selected).toContain("Security");
+    expect(read(run.written.bundle.lockfile_diff)).toBe("diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml\n");
+    expect(run.written.bundle.files).not.toHaveProperty("pnpm-lock.yaml");
+  });
+
+  it("a pull request of lockfiles only selects the Security facet alone", () => {
+    const run = prepare({ files: ["pnpm-lock.yaml", "go.sum"], body: "Closes #9\n\n## Test plan\n\n- CI" });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.every_path_skipped).toBe(false);
+    expect(run.written.triage.selected).toEqual(["Security"]);
+  });
+
+  it("a pull request of snapshot files only skips every path", () => {
+    const run = prepare({ files: ["src/__snapshots__/a.test.ts.snap", "ui/button.snap"] });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.every_path_skipped).toBe(true);
+    expect(run.written.triage.selected).toEqual([]);
+    expect(run.written.paths.default_skipped).toEqual([
+      { path: "src/__snapshots__/a.test.ts.snap", section: "Snapshot files", rule: "__snapshots__" },
+      { path: "ui/button.snap", section: "Snapshot files", rule: "*.snap" },
+    ]);
+  });
+
+  it("REVIEW.md can replace the lockfile list with an empty list", () => {
+    const run = prepare({
+      files: ["pnpm-lock.yaml"],
+      reviewMd: "## Review defaults\n\n### Lockfiles\n\n- None\n",
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.paths.remaining).toEqual(["pnpm-lock.yaml"]);
+    expect(run.written.paths.security_only).toEqual([]);
+    expect(run.written.triage.selected).toEqual(["Correctness", "Security", "Quality"]);
+    expect(read(run.written.bundle.diff)).toContain("pnpm-lock.yaml");
+  });
+
+  it("a nit cap of None stops the script", () => {
+    const run = prepare({ reviewMd: "## Review defaults\n\n### Nit cap\n\n- None\n" });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain("Nit cap");
+    expect(run.written).toBeNull();
+  });
+
+  it("a defaults file with other lists changes which paths are skipped", () => {
+    const run = prepare(
+      { files: ["src/a.ts", "deps.lock", "pnpm-lock.yaml", "out/x.golden", "s/__golden__/y.txt"] },
+      ["--defaults", defaultsFile()],
+    );
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.paths.security_only.map((s: { path: string }) => s.path)).toEqual(["deps.lock"]);
+    expect(run.written.paths.remaining).toEqual(["src/a.ts", "pnpm-lock.yaml"]);
   });
 });

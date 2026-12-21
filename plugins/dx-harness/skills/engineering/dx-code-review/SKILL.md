@@ -82,16 +82,21 @@ that facet.
 A request that excludes a facet ("skip security", "nothing about bugs") leaves that
 facet out, whichever bullet above fired.
 
-Triage reads the paths that remain after `REVIEW.md`, and picks each facet whose
-condition holds. The prepass applies these conditions and records the result in
-`triage`. The test-file, Markdown, and test-plan patterns are in
+Where `paths.remaining` is empty and `paths.security_only` is not, leave out every
+facet except Security, whichever bullet above fired.
+
+Triage reads the paths that remain after `REVIEW.md` and the default skips in
+`review-facet.md` § Applying the default skips, and picks each facet whose condition
+holds. A lockfile in `paths.security_only` counts for Security only. The prepass
+applies these conditions and records the result in `triage`. The test-file,
+Markdown, test-plan, lockfile, and snapshot patterns are in
 [`review-defaults.md`](../../../procedures/review-defaults.md), and `REVIEW.md` can
 replace them per `review-facet.md` § Applying `REVIEW.md`. The prepass records the
 values it used in `defaults`.
 
-- **Contract** → the pull request's body or closing references link an issue, its body has a test plan section, or a path is a test file.
+- **Contract** → a path remains, and the pull request's body or closing references link an issue, its body has a test plan section, or a path is a test file.
 - **Correctness** → any path remains.
-- **Security** → a path is not Markdown.
+- **Security** → a path is not Markdown, or a path is a lockfile.
 - **Quality** → a path is not Markdown.
 
 A facet that triage leaves out does not run. The summary does not mention it.
@@ -134,11 +139,11 @@ The second line goes on an inline finding only, and the summary comment omits it
    ```
    `<harness>` is the plugin root, three levels up from this skill's directory. The script writes one JSON file and prints it, and the `file` field names it. Take `head_sha`, the thread sets, the paths, and the triage from it, and make no `gh` call of your own for them. `head_sha` is `{head_sha}`, which every facet receives.
 
-   The `bundle` field is the evidence bundle: the diff, and `REVIEW.md`, the root manifests, and each remaining path read at `{head_sha}`. Where its `error` is null, `bundle.index` is `{bundle}`, which every facet receives. Where its `error` is set, the script still exits 0, and the stop rule below does not apply to that failed call. The review continues with no bundle: send no `{bundle}`, and each facet fetches its own evidence.
+   The `bundle` field is the evidence bundle: the diff of the remaining paths, the diff of the lockfiles in `lockfile_diff`, and `REVIEW.md`, the root manifests, and each remaining path read at `{head_sha}`. Where its `error` is null, `bundle.index` is `{bundle}`, which every facet receives. Where its `error` is set, the script still exits 0, and the stop rule below does not apply to that failed call. The review continues with no bundle: send no `{bundle}`, and each facet fetches its own evidence.
 
    **The script exits with an error**, from a failed `gh` call, a `REVIEW.md` that is not a file, or a `REVIEW.md` override with a value that is not valid → stop the review, print the error, post nothing, and resolve no thread. Do not run the script again.
 
-   On GitLab, the script does not run, and there is no bundle. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, including its overrides of `review-defaults.md`, and pick the facets per Choosing the facets with the values that result. A failed `glab` call, or an override with a value that is not valid, stops the review the same way.
+   On GitLab, the script does not run, and there is no bundle. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, including its overrides of `review-defaults.md`. Apply the default skips per `review-facet.md` § Applying the default skips. Pick the facets per Choosing the facets with the values that result. A failed `glab` call, or an override with a value that is not valid, stops the review the same way.
 3. Read the thread sets from `threads`, for deduplication (analysis step 1) and resolution (step 9):
    - **`all_open`**: every thread whose `isResolved` is false. Used for deduplication in analysis step 1.
    - **`open_skill`**: of those, each thread whose first comment contains `code-review`. Used for resolution in step 9.
@@ -147,14 +152,14 @@ The second line goes on an inline finding only, and the summary comment omits it
 
      **Report the verdicts and nothing more.** One 👎 silences no pattern and drops no finding. Suppression is the registry's, and it has a threshold.
 4. Check the paths in order and take the first that fits:
-   - **`every_path_skipped` is true** → print the every-path-skipped outcome in [references/summary-format.md](references/summary-format.md), name the rules in `review_md.skip_rules`, and stop.
-   - **Otherwise** → step 5. Carry `paths.skipped` to the summary's Skipped line, and `review_md.unknown_overrides` to its Not applied line.
-5. Choose the facets per Choosing the facets. `triage.selected` holds the facets that triage picks.
+   - **`every_path_skipped` is true** → print the every-path-skipped outcome in [references/summary-format.md](references/summary-format.md), name the rules in `review_md.skip_rules` and the `section` of each entry in `paths.default_skipped`, and stop.
+   - **Otherwise** → step 5. Carry `paths.skipped`, `paths.default_skipped`, and `paths.security_only` to the summary's Skipped line, and `review_md.unknown_overrides` to its Not applied line.
+5. Choose the facets per Choosing the facets. `triage.selected` holds the facets that triage picks. Where no facet is left, print the every-path-skipped outcome and stop.
 6. **Dispatch the facets in parallel.** Start one subagent for each chosen facet from the facet's agent definition, all in one message, so that they run at the same time. Set no model on the dispatch, so the definition's `model` field applies. Give each one this prompt and nothing else:
 
    > "Facet run dispatched by dx-code-review. Run `<path to the facet's SKILL.md>` on {forge} {owner}/{repo} request {number} at head commit {head_sha}, with the evidence bundle at {bundle}."
 
-   Leave out the bundle clause where there is no `{bundle}`. Add the issue number where the reviewer gave one in step 7. Wait until every subagent has returned, and start no wake-up, monitor, or polling call while they run.
+   Where there is no `{bundle}`, leave out the bundle clause and add "Leave these paths out of the diff: <paths>." With a bundle, add no such sentence. Its paths are the `path` of each entry in `paths.default_skipped`, and for every facet except Security, the `path` of each entry in `paths.security_only`. Leave out that sentence where it names no path. Add the issue number where the reviewer gave one in step 7. Wait until every subagent has returned, and start no wake-up, monitor, or polling call while they run.
 7. **Collect the results.** Check these in order and take the first that fits:
    - **A subagent does not start, and its error names the model that the facet's agent definition sets** ("unknown model: claude-mini-2", "you do not have access to this model") → start that facet again from the same agent definition, with the dispatch's model set to the session model. Where the dispatch takes only a model family alias, give the session model's family (`opus` for `claude-opus-5-5`). Record the facet and the model that the session cannot use for the summary's Models line, and repeat this step. A second failure of that facet takes the next bullet.
    - **A subagent fails, returns no result, or returns `Status: failed`** → stop the review. Post nothing and resolve no thread. Name each facet that failed and its error.
@@ -173,7 +178,7 @@ The second line goes on an inline finding only, and the summary comment omits it
    **Never read `review/agent-patterns.md` from disk.**
 
    Then run the analysis (below) on every candidate the facets returned.
-9. Resolve addressed conversations. Where `open_skill` is non-empty, read the diff from the file that `bundle.diff` names. With no bundle, fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`. For each open skill thread the current diff has addressed:
+9. Resolve addressed conversations. Where `open_skill` is non-empty, read the diff from the files that `bundle.diff` and `bundle.lockfile_diff` name. With no bundle, fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`. For each open skill thread the current diff has addressed:
     ```bash
     gh api graphql -f query='
     mutation($threadId: ID!) {
