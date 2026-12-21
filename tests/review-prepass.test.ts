@@ -460,4 +460,12 @@ describe("REVIEW.md overrides the review defaults", () => {
     expect(none.written.triage.selected).toContain("Contract");
     expect(skipsOnly.written.triage.selected).toContain("Contract");
   });
+
+  it("a value that is not valid stops the script and names the section and the value", () => {
+    const run = prepare({ reviewMd: overrides({ "Nit cap": "- `five`" }) });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain("Nit cap");
+    expect(run.stderr).toContain("five");
+    expect(run.written).toBeNull();
+  });
 });
