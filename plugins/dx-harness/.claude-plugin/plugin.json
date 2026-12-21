@@ -6,5 +6,11 @@
   "description": "Engineering + design skills for agentic product development: issue workflow, code review, lint/hooks, dependency hygiene, and the DX design loop with standards catalog + evaluator agent.",
   "keywords": ["skills", "design", "engineering", "code-review", "design-system", "dx-harness"],
   "skills": ["./skills/engineering/", "./skills/design/"],
-  "agents": ["./agents/dx-design-review.md"]
+  "agents": [
+    "./agents/dx-design-review.md",
+    "./agents/dx-code-review-contract.md",
+    "./agents/dx-code-review-correctness.md",
+    "./agents/dx-code-review-security.md",
+    "./agents/dx-code-review-quality.md"
+  ]
 }

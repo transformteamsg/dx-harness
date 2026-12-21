@@ -3,9 +3,11 @@
 Used by the last step of the review sequence in `SKILL.md`, after everything that survives has been posted. Three outcomes, and each prints something different. Pick the one that matches the whole review, never one per facet, and follow it exactly. Never name a facet that did not run, on any line.
 
 - **Every changed path was skipped by `REVIEW.md`**: post no review and no LGTM. Print `Review skipped — every changed path matched a skip rule in REVIEW.md.` and name the rules. A review that looked at nothing is not a review that found nothing, and LGTM would say it was.
-- **No new findings and no open skill threads remaining** (all were resolved in step 9): post the following as a PR comment, then print `Review complete — LGTM posted to PR #{number}.` Where the Skipped or Not applied line below would be non-empty, put it under `LGTM 👍`.
+- **No new findings and no open skill threads remaining** (all were resolved in step 9): post the following as a PR comment, then print `Review complete — LGTM posted to PR #{number}.` Put the Models line below under `LGTM 👍`, and the Skipped or Not applied line too where it would be non-empty.
   ```
   LGTM 👍
+
+  **Models:** <facet> ran on <model ID>, and <facet> on <model ID>.
 
   ---
   *🤖 dx-code-review · {model}*
@@ -15,6 +17,8 @@ Used by the last step of the review sequence in `SKILL.md`, after everything tha
   When there is no important finding, open the summary with `No blocking findings.` on its own line above the table. Omit it when an important finding exists.
 
   The severity table counts what was **posted**, not what was found. Findings held back, truncated, dropped for a missing citation, or suppressed do not appear in it; each has its own line below. A review that found nine nits and posted none shows `🟡 Nit | 0` and reports the nine on the Held back line.
+
+  Always include the **Models** line. It names each facet that ran and the model ID from that facet's `Model` line. Its second sentence appears only for a facet that step 7 started again on the session model, and names the model that the session cannot use.
 
   Include the **Held back**, **Truncated**, **Skipped**, **Not applied**, **Declared manual**, **Registry**, **Suppressed**, and **Feedback** lines only when they are non-empty. Never print an empty one. The Feedback line is empty on a first review. The Skipped line carries only those of its sentences that apply. The Registry and Suppressed lines are empty when the overlay fetch returned 404. The Registry line counts posted findings only, and a suppressed drop counts on the Suppressed line alone.
   ```
@@ -27,6 +31,8 @@ Used by the last step of the review sequence in `SKILL.md`, after everything tha
   | 🔴 Important    | N |
   | 🟡 Nit          | N |
   | 🟣 Pre-existing | N |
+
+  **Models:** <facet> ran on <model ID>, and <facet> on <model ID>. <facet> ran on the session model, <model ID>, because the session cannot use <model in its agent definition>.
 
   **Held back:** N further nit(s) found and not posted (cap of {nit_cap} per review), and N new nit(s) suppressed because this is a re-review.
 
