@@ -6,7 +6,7 @@ review-prepass.py - the fixed-rule steps of a dx-code-review run on GitHub.
 `REVIEW.md` and the default skips, the review defaults after `REVIEW.md`
 overrides them, and the path triage to one JSON file, and prints it. The default
 skips leave out each lockfile, which only the Security facet reads, and each
-file that `.gitattributes` marks generated or vendored or that is a snapshot. It also
+snapshot file. It also
 writes the evidence bundle: the diff of the remaining paths, the diff of the
 lockfiles, and `REVIEW.md`, the root manifests, and
 each remaining path at the head commit, which the facets and verification read
@@ -22,8 +22,7 @@ Usage:
 
 Exit codes:
   0  printed the result
-  2  a `gh` call outside the bundle failed, `REVIEW.md` or `.gitattributes` at
-     the head commit is not a file,
+  2  a `gh` call outside the bundle failed, `REVIEW.md` at the head commit is not a file,
      `REVIEW.md` overrides a default with a value that is not valid, or the
      defaults file is missing or incomplete. The error names the command and
      its output, the section and the value, or the file. The review stops
@@ -54,7 +53,7 @@ WHOLE_NUMBER = re.compile(r"[0-9]+")
 OVERRIDES_HEADING = "review defaults"
 SECTIONS = (
     "test files", "markdown files", "test plan headings", "nit cap",
-    "lockfiles", "generated files", "snapshot files",
+    "lockfiles", "snapshot files",
 )
 # A section whose lines name either directories or file name globs.
 DIRS_AND_NAMES = {
@@ -189,8 +188,6 @@ def section_values(name, items):
         return {"markdown": [no_slash(v, "file name glob") for v in values]}
     if name == "lockfiles":
         return {"lockfiles": [no_slash(v, "file name glob") for v in values]}
-    if name == "generated files":
-        return {"generated": values}
     if name == "test plan headings":
         return {"test_plan": [v.lower() for v in values]}
     if not values:
@@ -290,34 +287,6 @@ def apply_skips(paths, rules):
     return remaining, skipped
 
 
-def attribute_rules(text):
-    # Git ignores a negated pattern, and applies a pattern that ends in `/` to
-    # the directory only, never to the files under it.
-    rules = []
-    for line in (text or "").splitlines():
-        parts = line.split()
-        if not parts or parts[0].startswith(("#", "[attr]", "!")) or parts[0].endswith("/"):
-            continue
-        states = {}
-        for attribute in parts[1:]:
-            if attribute.startswith(("-", "!")):
-                states[attribute[1:]] = False
-            else:
-                name, _, value = attribute.partition("=")
-                states[name] = value.lower() != "false"
-        rules.append((glob_regex(parts[0]), states))
-    return rules
-
-
-def marked_attribute(path, rules, attributes):
-    # The last line that matches the path decides each attribute.
-    states = {}
-    for regex, line_states in rules:
-        if regex.match(path):
-            states.update(line_states)
-    return next((a for a in attributes if states.get(a)), None)
-
-
 def matching_glob(path, globs):
     name = path.rsplit("/", 1)[-1]
     return next((g for g in globs if fnmatch.fnmatchcase(name, g)), None)
@@ -336,18 +305,15 @@ def is_test_file(path, defaults):
     return dir_or_name_rule(path, defaults["test_dirs"], defaults["test_names"]) is not None
 
 
-def apply_default_skips(paths, defaults, rules):
-    # A lockfile goes to the Security facet even where .gitattributes marks it
-    # generated: a lockfile change can add a malicious package.
+def apply_default_skips(paths, defaults):
+    # A lockfile still goes to the Security facet: a lockfile change can add a
+    # malicious package.
     remaining, security_only, skipped = [], [], []
     for path in paths:
         lockfile = matching_glob(path, defaults["lockfiles"])
-        attribute = marked_attribute(path, rules, defaults["generated"])
         snapshot = dir_or_name_rule(path, defaults["snapshot_dirs"], defaults["snapshot_names"])
         if lockfile:
             security_only.append({"path": path, "rule": lockfile})
-        elif attribute:
-            skipped.append({"path": path, "section": "Generated files", "rule": attribute})
         elif snapshot:
             skipped.append({"path": path, "section": "Snapshot files", "rule": snapshot})
         else:
@@ -429,10 +395,9 @@ def prepare(owner, repo, number, defaults):
     review_md = read_root_file(owner, repo, head_sha, "REVIEW.md")
     rules = skip_rules(review_md) if review_md is not None else []
     defaults, unknown = apply_overrides(defaults, review_md)
-    attributes = attribute_rules(read_root_file(owner, repo, head_sha, ".gitattributes"))
     paths = [f["path"] for f in meta.get("files") or []]
     after_rules, skipped = apply_skips(paths, rules)
-    remaining, security_only, default_skipped = apply_default_skips(after_rules, defaults, attributes)
+    remaining, security_only, default_skipped = apply_default_skips(after_rules, defaults)
     closing = [i["number"] for i in meta.get("closingIssuesReferences") or []]
     return {
         "forge": "github",

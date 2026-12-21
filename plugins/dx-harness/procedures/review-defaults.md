@@ -6,7 +6,7 @@ repository's `REVIEW.md` can replace a list in one section, and add check rules 
 skip rules, per [review-facet.md](review-facet.md) § Applying `REVIEW.md`.
 
 Each section holds its values in backticks on list items. A glob matches a file name,
-not a path. The default skips in the last three sections apply after the `REVIEW.md`
+not a path. The default skips in the last two sections apply after the `REVIEW.md`
 skip rules, per `review-facet.md` § Applying the default skips.
 
 ## Test files
@@ -40,16 +40,9 @@ none.
 ## Lockfiles
 
 A path is a lockfile when its file name matches one of these globs. Only the
-Security facet examines a lockfile, also where `.gitattributes` marks it generated.
+Security facet examines a lockfile.
 
 - `pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `bun.lockb`, `go.sum`, `poetry.lock`, `Gemfile.lock`, `Cargo.lock`
-
-## Generated files
-
-A path is generated when the root `.gitattributes` at the head commit sets one of
-these attributes on it. No facet examines it.
-
-- `linguist-generated`, `linguist-vendored`
 
 ## Snapshot files
 

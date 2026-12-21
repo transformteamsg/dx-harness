@@ -32,7 +32,7 @@ Used by the last step of the review sequence in `SKILL.md`, after everything tha
 
   **Truncated:** the <angle> angle reached its 6-candidate ceiling with N more outstanding.
 
-  **Skipped:** N path(s) matched a skip rule in `REVIEW.md` and were not reviewed. <paths> are generated, vendored, or snapshot files under `review-defaults.md` and were not reviewed. The lockfile(s) <paths> went to the Security facet only. The requirements were not checked, because <no issue is linked | #NNN carries no checkable contract>. The searches did not run, because the repository could not be cloned or fetched.
+  **Skipped:** N path(s) matched a skip rule in `REVIEW.md` and were not reviewed. <paths> are snapshot files under `review-defaults.md` and were not reviewed. The lockfile(s) <paths> went to the Security facet only. The requirements were not checked, because <no issue is linked | #NNN carries no checkable contract>. The searches did not run, because the repository could not be cloned or fetched.
 
   **Not applied:** the `REVIEW.md` override section(s) <names> match no section in `review-defaults.md`, so the review used the defaults.
 

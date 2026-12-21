@@ -84,7 +84,7 @@ Triage reads the paths that remain after `REVIEW.md` and the default skips in
 `review-facet.md` § Applying the default skips, and picks each facet whose condition
 holds. A lockfile in `paths.security_only` counts for Security only. The prepass
 applies these conditions and records the result in `triage`. The test-file,
-Markdown, test-plan, lockfile, generated-file, and snapshot patterns are in
+Markdown, test-plan, lockfile, and snapshot patterns are in
 [`review-defaults.md`](../../../procedures/review-defaults.md), and `REVIEW.md` can
 replace them per `review-facet.md` § Applying `REVIEW.md`. The prepass records the
 values it used in `defaults`.
@@ -136,9 +136,9 @@ The second line goes on an inline finding only, and the summary comment omits it
 
    The `bundle` field is the evidence bundle: the diff of the remaining paths, the diff of the lockfiles in `lockfile_diff`, and `REVIEW.md`, the root manifests, and each remaining path read at `{head_sha}`. Where its `error` is null, `bundle.index` is `{bundle}`, which every facet receives. Where its `error` is set, the script still exits 0, and the stop rule below does not apply to that failed call. The review continues with no bundle: send no `{bundle}`, and each facet fetches its own evidence.
 
-   **The script exits with an error**, from a failed `gh` call, a failed read of `.gitattributes`, a `REVIEW.md` or `.gitattributes` that is not a file, or a `REVIEW.md` override with a value that is not valid → stop the review, name the file that failed, such as `.gitattributes`, print the error, post nothing, and resolve no thread. Do not run the script again.
+   **The script exits with an error**, from a failed `gh` call, a `REVIEW.md` that is not a file, or a `REVIEW.md` override with a value that is not valid → stop the review, print the error, post nothing, and resolve no thread. Do not run the script again.
 
-   On GitLab, the script does not run, and there is no bundle. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, including its overrides of `review-defaults.md`. Apply the default skips per `review-facet.md` § Applying the default skips. Pick the facets per Choosing the facets with the values that result. A failed `glab` call, a failed read of `.gitattributes`, or an override with a value that is not valid, stops the review the same way.
+   On GitLab, the script does not run, and there is no bundle. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, including its overrides of `review-defaults.md`. Apply the default skips per `review-facet.md` § Applying the default skips. Pick the facets per Choosing the facets with the values that result. A failed `glab` call, or an override with a value that is not valid, stops the review the same way.
 3. Read the thread sets from `threads`, for deduplication (analysis step 1) and resolution (step 9):
    - **`all_open`**: every thread whose `isResolved` is false. Used for deduplication in analysis step 1.
    - **`open_skill`**: of those, each thread whose first comment contains `code-review`. Used for resolution in step 9.

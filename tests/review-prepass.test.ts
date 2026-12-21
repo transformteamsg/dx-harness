@@ -21,7 +21,6 @@ case "$1 $2 $*" in
   "api graphql"*reviewThreads*) key=threads ;;
   "api graphql"*expression*) key=blobs ;;
   api\\ *contents/REVIEW.md*) key=review ;;
-  api\\ *contents/.gitattributes*) key=gitattributes ;;
   *) echo "unexpected gh call: $*" >&2; exit 9 ;;
 esac
 if [ -f "$FAKE_GH/$key.fail" ]; then cat "$FAKE_GH/$key.fail" >&2; exit 1; fi
@@ -59,12 +58,10 @@ type Fixture = {
   closing?: number[];
   threads?: { resolved: boolean; body: string; up?: number; down?: number }[];
   reviewMd?: string | "directory";
-  /* The root .gitattributes at the head commit. Absent when not set. */
-  gitattributes?: string;
   diff?: string;
   /* The files at the head commit. A path not listed does not exist there. */
   tree?: Record<string, string | "binary" | "directory">;
-  fail?: Partial<Record<"pr" | "threads" | "review" | "gitattributes" | "diff" | "blobs", string>>;
+  fail?: Partial<Record<"pr" | "threads" | "review" | "diff" | "blobs", string>>;
 };
 
 function fixture(f: Fixture) {
@@ -116,9 +113,6 @@ function fixture(f: Fixture) {
   else if (f.reviewMd !== undefined)
     write("review.json", { type: "file", content: Buffer.from(f.reviewMd).toString("base64") });
   else write("review.fail", "gh: Not Found (HTTP 404)");
-  if (f.gitattributes !== undefined)
-    write("gitattributes.json", { type: "file", content: Buffer.from(f.gitattributes).toString("base64") });
-  else write("gitattributes.fail", "gh: Not Found (HTTP 404)");
   const files = f.files ?? ["src/a.ts"];
   write("diff.json", f.diff ?? files.map((p) => `diff --git a/${p} b/${p}\n`).join(""));
   write("tree.json", f.tree ?? Object.fromEntries(files.map((p) => [p, `// ${p}\n`])));
@@ -390,7 +384,6 @@ function defaultsFile(overrides: { markdown?: string; cap?: string; omit?: strin
     "Test plan headings": "- `Verification`",
     "Nit cap": `- \`${overrides.cap ?? "2"}\``,
     Lockfiles: "- `deps.lock`",
-    "Generated files": "- `made-by-tool`",
     "Snapshot files": "- Directories: `__golden__`\n- File names: `*.golden`",
   };
   const body = Object.entries(parts)
@@ -555,11 +548,10 @@ describe("REVIEW.md overrides the review defaults", () => {
   });
 });
 
-/* Issue #632: lockfiles, and generated, vendored, and snapshot files, leave
-   the review with no REVIEW.md rule. Only the Security facet reads a lockfile. */
+/* Issue #632: lockfiles and snapshot files leave the review with no
+   REVIEW.md rule. Only the Security facet reads a lockfile. */
 describe("the default skips leave machine-written files out of the review", () => {
   const read = (file: string) => fs.readFileSync(file, "utf8");
-  const generated = "gen/** linguist-generated\nthird_party/** linguist-vendored\n";
 
   it("a lockfile leaves every facet but Security, and the summary can name it", () => {
     const run = prepare({ files: ["src/a.ts", "pnpm-lock.yaml"] });
@@ -578,54 +570,6 @@ describe("the default skips leave machine-written files out of the review", () =
     expect(run.written.bundle.files).not.toHaveProperty("pnpm-lock.yaml");
   });
 
-  it("a file that .gitattributes marks generated or vendored is skipped and named", () => {
-    const run = prepare({
-      files: ["src/a.ts", "gen/client.ts", "third_party/lib.js"],
-      gitattributes: generated,
-    });
-    expect(run.status, run.stderr).toBe(0);
-    expect(run.written.paths.remaining).toEqual(["src/a.ts"]);
-    expect(run.written.paths.default_skipped).toEqual([
-      { path: "gen/client.ts", section: "Generated files", rule: "linguist-generated" },
-      { path: "third_party/lib.js", section: "Generated files", rule: "linguist-vendored" },
-    ]);
-    expect(read(run.written.bundle.diff)).not.toContain("gen/client.ts");
-    expect(run.written.bundle.files).not.toHaveProperty("gen/client.ts");
-  });
-
-  /* Git applies a pattern that ends in `/` to the directory only, never to
-     the files under it, so `gen/ linguist-vendored` marks no file. */
-  it("the last .gitattributes line that matches a path decides, and an unset attribute keeps the file", () => {
-    const run = prepare({
-      files: ["gen/keep.ts", "gen/false.ts", "gen/drop.ts"],
-      gitattributes: [
-        "# generated client",
-        "gen/** linguist-generated",
-        "gen/keep.ts -linguist-generated",
-        "gen/false.ts linguist-generated=false",
-        "gen/ linguist-vendored",
-      ].join("\n"),
-    });
-    expect(run.status, run.stderr).toBe(0);
-    expect(run.written.paths.remaining).toEqual(["gen/keep.ts", "gen/false.ts"]);
-    expect(run.written.paths.default_skipped.map((s: { path: string }) => s.path)).toEqual(["gen/drop.ts"]);
-  });
-
-  it("a lockfile that .gitattributes marks generated still goes to the Security facet", () => {
-    const run = prepare({ files: ["src/a.ts", "pnpm-lock.yaml"], gitattributes: "pnpm-lock.yaml linguist-generated\n" });
-    expect(run.status, run.stderr).toBe(0);
-    expect(run.written.paths.security_only).toEqual([{ path: "pnpm-lock.yaml", rule: "pnpm-lock.yaml" }]);
-    expect(run.written.paths.default_skipped).toEqual([]);
-  });
-
-  it("a failed read of .gitattributes stops the script and names the file and the error", () => {
-    const run = prepare({ fail: { gitattributes: "gh: Server Error (HTTP 500)" } });
-    expect(run.status).toBe(2);
-    expect(run.stderr).toContain(".gitattributes");
-    expect(run.stderr).toContain("(HTTP 500)");
-    expect(run.written).toBeNull();
-  });
-
   it("a pull request of lockfiles only selects the Security facet alone", () => {
     const run = prepare({ files: ["pnpm-lock.yaml", "go.sum"], body: "Closes #9\n\n## Test plan\n\n- CI" });
     expect(run.status, run.stderr).toBe(0);
@@ -633,19 +577,14 @@ describe("the default skips leave machine-written files out of the review", () =
     expect(run.written.triage.selected).toEqual(["Security"]);
   });
 
-  it("a pull request of generated, vendored, and snapshot files only skips every path", () => {
-    const run = prepare({
-      files: ["gen/client.ts", "third_party/lib.js", "src/__snapshots__/a.test.ts.snap", "ui/button.snap"],
-      gitattributes: generated,
-    });
+  it("a pull request of snapshot files only skips every path", () => {
+    const run = prepare({ files: ["src/__snapshots__/a.test.ts.snap", "ui/button.snap"] });
     expect(run.status, run.stderr).toBe(0);
     expect(run.written.every_path_skipped).toBe(true);
     expect(run.written.triage.selected).toEqual([]);
-    expect(run.written.paths.default_skipped.map((s: { section: string }) => s.section)).toEqual([
-      "Generated files",
-      "Generated files",
-      "Snapshot files",
-      "Snapshot files",
+    expect(run.written.paths.default_skipped).toEqual([
+      { path: "src/__snapshots__/a.test.ts.snap", section: "Snapshot files", rule: "__snapshots__" },
+      { path: "ui/button.snap", section: "Snapshot files", rule: "*.snap" },
     ]);
   });
 
@@ -670,7 +609,7 @@ describe("the default skips leave machine-written files out of the review", () =
 
   it("a defaults file with other lists changes which paths are skipped", () => {
     const run = prepare(
-      { files: ["src/a.ts", "deps.lock", "pnpm-lock.yaml", "out/x.golden", "s/__golden__/y.txt", "gen/z.ts"], gitattributes: "gen/** made-by-tool\n" },
+      { files: ["src/a.ts", "deps.lock", "pnpm-lock.yaml", "out/x.golden", "s/__golden__/y.txt"] },
       ["--defaults", defaultsFile()],
     );
     expect(run.status, run.stderr).toBe(0);

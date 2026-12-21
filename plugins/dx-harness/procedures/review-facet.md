@@ -144,32 +144,18 @@ the Contract facet's test plan check.
 
 ## Applying the default skips
 
-The orchestrator leaves out the paths that the `Lockfiles`, `Generated files`, and
-`Snapshot files` sections of [review-defaults.md](review-defaults.md) name, with the
+The orchestrator leaves out the paths that the `Lockfiles` and `Snapshot files`
+sections of [review-defaults.md](review-defaults.md) name, with the
 lists that remain after the `REVIEW.md` overrides. `scripts/review-prepass.py` applies
 the same rules on GitHub. A facet run gets the result through its diff or its prompt,
 per Fetching the evidence.
-
-Read `.gitattributes` at the repository root, per Reading repository files:
-
-- **The read returns the file** → apply it below.
-- **The path does not exist at `{head_sha}`** → no path is generated.
-- **The read fails** → stop the review, and name the file and the error. Post nothing, and resolve no thread.
 
 Check each path that remains after the `REVIEW.md` skip rules in order, and take the
 first that fits:
 
 - **Its file name matches a glob under `Lockfiles`** → only the Security facet examines it.
-- **`.gitattributes` sets an attribute under `Generated files` on it** → no facet examines it.
 - **A directory in it, or its file name, matches `Snapshot files`** → no facet examines it.
 - **Otherwise** → every facet that runs examines it.
-
-Each line of `.gitattributes` is a pattern and then attributes. A pattern matches as a
-skip rule glob does, but a pattern that ends in `/` matches no file. Ignore a line that
-starts with `#`, `!`, or `[attr]`. For each attribute, the last line whose pattern
-matches the path decides. A line sets an attribute where it names the attribute alone
-or with a value other than `false`. A line unsets it with `-<name>`, `!<name>`, or
-`<name>=false`.
 
 Record each path that no facet examines, and each lockfile, for the summary's Skipped
 line.
