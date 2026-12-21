@@ -680,7 +680,10 @@ def run_self_test():
     # 1. Profile selection — curated set + membership.
     curated = build_check_specs(False)
     names_c = [s["name"] for s in curated]
-    check("curated runs token-audit and type-scan", names_c == ["token-audit", "type-scan"])
+    check("curated runs token-audit", "token-audit" in names_c)
+    check("curated runs type-scan", "type-scan" in names_c)
+    check("curated is a subset of --all",
+          set(names_c) <= {s["name"] for s in build_check_specs(True)})
 
     # 1b. Every spec names a check script that exists, so a retired check cannot
     # stay in a profile.

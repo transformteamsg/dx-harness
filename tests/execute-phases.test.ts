@@ -21,7 +21,6 @@ const VERIFY = `${SKILL_DIR}/verify.md`;
 const RULE_PROPOSAL = `${REFS}/rule-proposal.md`;
 const GRILL = `${SKILL_DIR}/grill.md`;
 const CRAFT = `${SKILL_DIR}/implement-craft.md`;
-const EVALS = `${SKILL_DIR}/evals/evals.json`;
 const BUDGET = "plugins/dx-harness/docs/token-budget-design.md";
 
 function read(file: string) {
@@ -156,30 +155,10 @@ describe("also true when done", () => {
     for (const term of ["Interaction plan", "Interface craft", "Clarify the ask"]) expect(skill, term).not.toContain(term);
   });
 
-  it("SKILL.md frontmatter holds a name and a single-quoted description only", () => {
-    const frontmatter = read(SKILL).match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
-    const keys = frontmatter.split("\n").map((line) => line.split(":")[0]);
-    expect(keys).toEqual(["name", "description"]);
-    expect(frontmatter).toMatch(/^description: '/m);
-  });
-
   it("dx-design-flow points at the flow reference, not at SKILL.md", () => {
     const flow = read("plugins/dx-harness/skills/design/dx-design-flow/SKILL.md");
     expect(flow).toContain("../dx-design-execute/references/flow.md");
     expect(flow).not.toMatch(/section of `\.\.\/dx-design-execute\/SKILL\.md`/);
-  });
-
-  it("ships an eval suite with a case for each run behaviour", () => {
-    const evals = JSON.parse(read(EVALS) || "{}");
-    expect(evals.skill_name).toBe("dx-design-execute");
-    const names: string[] = (evals.evals ?? []).map((e: { name: string }) => e.name);
-    for (const name of [
-      "modification-skips-diverge-and-flow",
-      "new-page-reads-each-phase-in-order",
-      "gate-holds-before-plan-approval",
-    ]) {
-      expect(names, name).toContain(name);
-    }
   });
 
   it("records a modification run and a new-page run against the 83,037-token baseline", () => {

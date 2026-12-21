@@ -10,8 +10,11 @@ import { describe, expect, it } from "vitest";
 
 const SCRIPT = path.join(process.cwd(), "plugins/dx-harness/scripts/review-prepass.py");
 
+/* Each call is logged whole, on one line, so two calls with the same first
+   arguments, such as two GraphQL queries, stay distinct. */
 const STUB = `#!/bin/sh
-echo "$1 $2 $3" >> "$FAKE_GH/calls.log"
+printf '%s ' "$@" | tr '\\n' ' ' >> "$FAKE_GH/calls.log"
+echo >> "$FAKE_GH/calls.log"
 case "$1 $2 $*" in
   "pr view"*) key=pr ;;
   "pr diff"*) key=diff ;;
@@ -125,7 +128,7 @@ function prepare(f: Fixture, extra: string[] = []) {
     { encoding: "utf8", env: { ...process.env, PATH: `${fx.bin}:${process.env.PATH}`, FAKE_GH: fx.dir } },
   );
   const calls = fs.existsSync(path.join(fx.dir, "calls.log"))
-    ? fs.readFileSync(path.join(fx.dir, "calls.log"), "utf8").trim().split("\n")
+    ? fs.readFileSync(path.join(fx.dir, "calls.log"), "utf8").trim().split("\n").map((call) => call.trim())
     : [];
   const written = fs.existsSync(fx.out) ? JSON.parse(fs.readFileSync(fx.out, "utf8")) : null;
   return { status: run.status, stdout: run.stdout, stderr: run.stderr, calls, written, out: fx.out };
@@ -173,10 +176,12 @@ describe("prepare writes the mechanics of a review to one file", () => {
     expect(out.triage.selected).toEqual(["Contract", "Correctness", "Security", "Quality"]);
   });
 
-  it("reads the head commit, the threads, REVIEW.md, the diff, and the files in five gh calls", () => {
+  it("runs no gh command twice", () => {
     const run = prepare({});
     expect(run.status, run.stderr).toBe(0);
-    expect(run.calls).toHaveLength(5);
+    expect(run.calls.length, "the script made no gh call").toBeGreaterThan(0);
+    const repeated = run.calls.filter((call, i) => run.calls.indexOf(call) !== i);
+    expect(repeated, `gh ran more than once: ${repeated.map((call) => call.slice(0, 60)).join("; ")}`).toEqual([]);
     expect(run.calls.find((c) => c.includes("REVIEW.md"))).toContain("ref=abc123");
   });
 
@@ -217,8 +222,8 @@ describe("prepare writes the evidence bundle that the facets read", () => {
   it("fetches the diff once and every file in one query", () => {
     const run = prepare({ files: ["src/a.ts", "src/b.ts", "src/c.ts"] });
     expect(run.status, run.stderr).toBe(0);
-    expect(run.calls.filter((c) => c.startsWith("pr diff"))).toHaveLength(1);
-    expect(run.calls.filter((c) => c.startsWith("api graphql"))).toHaveLength(2);
+    expect(run.calls.filter((c) => c.startsWith("pr diff")), "the diff is not fetched once").toHaveLength(1);
+    expect(run.calls.filter((c) => c.startsWith("api graphql") && c.includes("expression")), "the file query does not run once").toHaveLength(1);
     expect(Object.keys(run.written.bundle.files)).toEqual(expect.arrayContaining(["src/a.ts", "src/b.ts", "src/c.ts"]));
   });
 

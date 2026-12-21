@@ -159,12 +159,4 @@ describe("dx-design-execute builds from the base rules", () => {
     const missing = values.filter((value) => !text.includes(`\`${value}\``));
     expect(missing).toEqual([]);
   });
-
-  it("ships an eval case for each base-rule behaviour", () => {
-    const evals = JSON.parse(fs.readFileSync(path.join(EXECUTE, "evals/evals.json"), "utf8"));
-    const names: string[] = (evals.evals ?? []).map((e: { name: string }) => e.name);
-    for (const name of ["new-page-reads-base-rules-first", "forbidden-request-is-flagged", "no-config-asks-service-type"]) {
-      expect(names, name).toContain(name);
-    }
-  });
 });

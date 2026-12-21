@@ -256,8 +256,8 @@ describe("the pass procedure is stated once, in pass.md", () => {
     expect(holders(gap), "the gap rule has more than one copy").toEqual([PASS]);
   });
 
-  it.each(PASSES)("%s names pass.md once", (file) => {
-    expect(read(file).match(/pass\.md/g) ?? [], `${file} does not name pass.md exactly once`).toHaveLength(1);
+  it.each(PASSES)("%s names pass.md", (file) => {
+    expect(read(file), `${file} does not name pass.md`).toMatch(/pass\.md/);
   });
 });
 

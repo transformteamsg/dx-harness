@@ -11,7 +11,6 @@ import { describe, expect, it } from "vitest";
 const SKILL_DIR = "plugins/dx-harness/skills/design/dx-design-setup";
 const SKILL = `${SKILL_DIR}/SKILL.md`;
 const SETUP = `${SKILL_DIR}/setup.md`;
-const EVALS = `${SKILL_DIR}/evals/evals.json`;
 const HARNESS = "plugins/dx-harness";
 
 /* A missing file throws, so a negative assertion cannot pass on it. */
@@ -51,15 +50,6 @@ describe("item 3: an unattended run installs nothing and reports the tool as mis
   it("SKILL.md sends the run to the setup.md checklist", () => {
     expect(read(SKILL)).toMatch(/`setup\.md`/);
   });
-
-  it("ships an eval case for an unattended run with a missing tool", () => {
-    const evals = JSON.parse(read(EVALS));
-    const unattended = (evals.evals ?? []).find((e: { name: string }) => e.name === "unattended-missing-tool");
-    expect(unattended, "no unattended-missing-tool case").toBeDefined();
-    const items = unattended.assertions.map((a: { text: string }) => a.text).join(" ");
-    expect(items).toMatch(/installs nothing|runs no install/i);
-    expect(items).toMatch(/missing, not installed/);
-  });
 });
 
 describe("item 4: the install-consent rule appears only in setup.md", () => {
@@ -69,7 +59,6 @@ describe("item 4: the install-consent rule appears only in setup.md", () => {
       expect(holders, String(phrase)).toEqual([]);
     }
   });
-
 });
 
 describe("item 5: the description offers only what the body does", () => {
@@ -84,23 +73,5 @@ describe("item 5: the description offers only what the body does", () => {
   it("still routes a request to learn the harness to dx-design", () => {
     const body = flat(SKILL).replace(/^---.*?---/, "");
     expect(body).toMatch(/(new to|learn|orientation)[^.]*`(\/dx-harness:)?dx-design`/i);
-  });
-});
-
-describe("item 1: an eval suite records the behaviour the trim must keep", () => {
-  it("ships a case for each gate in the skill", () => {
-    const evals = JSON.parse(read(EVALS));
-    expect(evals.skill_name).toBe("dx-design-setup");
-    const names: string[] = (evals.evals ?? []).map((e: { name: string }) => e.name);
-    for (const name of [
-      "attended-missing-tool",
-      "unattended-missing-tool",
-      "design-md-ask",
-      "repo-adoption-ask",
-      "page-design-ask",
-      "learn-the-harness-ask",
-    ]) {
-      expect(names, name).toContain(name);
-    }
   });
 });

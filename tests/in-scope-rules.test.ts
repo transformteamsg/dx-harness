@@ -54,18 +54,33 @@ function ruleFiles() {
     });
 }
 
-/* The judged rules that the Tier column of a MAPPING.md marks L0. */
-function judgedL0() {
+/* The judged rules in the MAPPING.md tables, with the tier each one takes. */
+function judgedRules() {
   return fs
     .readdirSync(RULES, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith("MAPPING.md"))
     .flatMap((file) => fs.readFileSync(path.join(RULES, file), "utf8").split("\n"))
     .map((line) => line.split("|").map((cell) => cell.trim()))
-    .filter((cells) => cells[3] === "judged" && cells[cells.length - 2] === "L0")
-    .map((cells) => /([A-Z][A-Z0-9]*-\d+[a-z])/.exec(cells[2])?.[1] ?? "");
+    .filter((cells) => cells[3] === "judged")
+    .map((cells) => ({ code: /([A-Z][A-Z0-9]*-\d+[a-z])/.exec(cells[2])?.[1] ?? "", tier: cells[cells.length - 2] }));
 }
 
-const L0 = [...ruleFiles().filter((rule) => rule.tier === "L0").map((rule) => rule.code), ...judgedL0()];
+const LINT = ruleFiles().map((rule) => rule.code);
+const JUDGED = judgedRules().map((rule) => rule.code);
+const L0 = [
+  ...ruleFiles().filter((rule) => rule.tier === "L0").map((rule) => rule.code),
+  ...judgedRules().filter((rule) => rule.tier === "L0").map((rule) => rule.code),
+];
+
+/* The controls that stay in catalog.yaml because no base rule replaces them. A
+   control scoped to some products or audiences is left out, because a product
+   with no DESIGN.md names neither. */
+const catalog = parse(fs.readFileSync(path.join(ROOT, "plugins/dx-harness/standards/catalog.yaml"), "utf8")) as {
+  controls: { id: string; products?: string[]; audiences?: string[] }[];
+};
+const PLACEHOLDERS = catalog.controls
+  .filter((control) => !(control.id in redirects.codes) && !control.products && !control.audiences)
+  .map((control) => control.id);
 
 /* Contract item 1: a run gets base rules. */
 describe("a run on a product with no DESIGN.md", () => {
@@ -74,8 +89,10 @@ describe("a run on a product with no DESIGN.md", () => {
   it("lists base rules, judged and lint", () => {
     expect(run.status, run.out).toBe(0);
     const ids = ruleIds(run.stdout);
-    expect(ids, "no lint rule WP-13a").toContain("WP-13a");
-    expect(ids, "no judged rule CMP-4a").toContain("CMP-4a");
+    expect(LINT.length, "the rule files hold no rule").toBeGreaterThan(0);
+    expect(JUDGED.length, "the MAPPING.md tables hold no judged rule").toBeGreaterThan(0);
+    expect(LINT.filter((code) => !ids.includes(code)), "these lint rules are missing").toEqual([]);
+    expect(JUDGED.filter((code) => !ids.includes(code)), "these judged rules are missing").toEqual([]);
   });
 
   it("lists no catalogue control that a base rule replaces", () => {
@@ -94,13 +111,14 @@ describe("a run on a product with no DESIGN.md", () => {
     expect(selection).toContain("no design-lint.config.json");
   });
 
-  it("gives each rule a detail path that exists", () => {
+  it("gives each base rule a detail path that exists", () => {
     expect(run.status, run.out).toBe(0);
-    const rows = run.stdout.split("\n").filter((line) => line.startsWith("- "));
-    for (const code of ["WP-13a", "CMP-4a"]) {
-      const row = rows.find((line) => line.startsWith(`- ${code} `));
-      const detail = row?.match(/Detail: (\S+)/)?.[1] ?? "";
-      expect(detail, `the ${code} row names no detail`).not.toBe("");
+    const base = new Set([...LINT, ...JUDGED]);
+    const rows = run.stdout.split("\n").filter((line) => base.has(line.match(/^- (\S+) /)?.[1] ?? ""));
+    expect(rows.length, "the list is empty").toBeGreaterThan(0);
+    for (const row of rows) {
+      const detail = row.match(/Detail: (\S+)/)?.[1] ?? "";
+      expect(detail, `${row} names no detail`).not.toBe("");
       expect(fs.existsSync(detail), `${detail} does not exist`).toBe(true);
     }
   });
@@ -132,10 +150,18 @@ describe("a product config that names a rule code that does not exist", () => {
 
 /* Contract item 3: a placeholder control stays reachable. */
 describe("a placeholder control that stays in catalog.yaml", () => {
-  it.each([[[]], [["--dimension", "polish"]]])("is on the list with flags %j", (flags) => {
-    const run = list(product(), ...flags);
+  it("is on the list of a run with no dimension", () => {
+    const run = list(product());
     expect(run.status, run.out).toBe(0);
-    expect(ruleIds(run.stdout)).toContain("TOK-2");
+    expect(PLACEHOLDERS.length, "catalog.yaml holds no placeholder control").toBeGreaterThan(0);
+    const ids = ruleIds(run.stdout);
+    expect(PLACEHOLDERS.filter((id) => !ids.includes(id)), "these placeholder controls are missing").toEqual([]);
+  });
+
+  it("can be on the list of a pass that names its dimension", () => {
+    const run = list(product(), "--dimension", "polish");
+    expect(run.status, run.out).toBe(0);
+    expect(ruleIds(run.stdout).some((id) => PLACEHOLDERS.includes(id)), "the polish list has no placeholder control").toBe(true);
   });
 });
 
