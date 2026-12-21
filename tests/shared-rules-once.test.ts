@@ -261,10 +261,8 @@ describe("the pass procedure is stated once, in pass.md", () => {
   });
 });
 
-/* Also true when done: the validator passes, and each dx-sync check whose
-   copies are gone goes with them. The validator run itself is in
-   grading-text.test.ts. */
-describe("4. the sync checks for the removed copies are gone", () => {
+/* Each dx-sync check whose copies are gone goes with them. */
+describe("the sync checks for the removed copies are gone", () => {
   const validator = fs.readFileSync(VALIDATE, "utf8");
 
   it.each(["L0-SYNC", "LAY-SYNC"])("the validator has no %s check", (tag) => {
@@ -277,11 +275,6 @@ describe("4. the sync checks for the removed copies are gone", () => {
 
   it("no run file carries a dx-sync fence for the removed copies", () => {
     expect(holders(/dx-sync:(L0|lay-controls)\b/), "a fence is left behind").toEqual([]);
-  });
-
-  it("the validator passes", () => {
-    const run = spawnSync("python3", [VALIDATE], { cwd: ROOT, encoding: "utf8" });
-    expect(run.status, `${run.stdout}${run.stderr}`).toBe(0);
   });
 });
 

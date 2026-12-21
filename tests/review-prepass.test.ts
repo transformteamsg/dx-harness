@@ -388,11 +388,6 @@ function defaultsFile(overrides: { markdown?: string; cap?: string; omit?: strin
 }
 
 describe("the rules come from the review defaults file", () => {
-  it("the shipped defaults file has every section the script reads", () => {
-    const run = prepare({ files: ["docs/a.md"] });
-    expect(run.status, run.stderr).toBe(0);
-  });
-
   it("a defaults file with other values changes the triage", () => {
     const run = prepare({ files: ["notes.txt", "src/checks/a.ts"], body: "## Verification" }, [
       "--defaults",

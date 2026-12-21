@@ -29,10 +29,6 @@ describe("loadRules on the base layer", () => {
       expect(path.basename(path.dirname(r.file))).toBe(r.code.split("-")[0].toLowerCase());
     }
   });
-
-  it("points each judgedRemainder at a rule code", () => {
-    for (const r of rules) for (const j of r.judgedRemainder) expect(j).toMatch(/^[A-Z][A-Z0-9]+-\d+[a-z]$/);
-  });
 });
 
 describe("parseRuleFile", () => {

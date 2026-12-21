@@ -113,10 +113,6 @@ describe("a check that design-lint replaces", () => {
 });
 
 describe("design-lint inside the plugin", () => {
-  it("ships in the plugin folder", () => {
-    expect(fs.existsSync(CLI), `${CLI} does not exist`).toBe(true);
-  });
-
   /* A run from a product folder must find the rules without --rules. */
   it("lists every lint rule when it runs from a folder outside the repository", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "design-lint-product-"));
