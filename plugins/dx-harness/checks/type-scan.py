@@ -399,18 +399,13 @@ def run_self_test():
     assert_ids("--rules TYP-1 only", MULTI, ".css", {"TYP-1"}, {"TYP-1"})
     assert_ids("--rules TYP-3 only", MULTI, ".css", {"TYP-3"}, {"TYP-3"})
 
-    # parse_rules_flag: valid list, `=` form, absent, and an unknown id.
+    # The parsing is checklib's and its self-test covers it. These cases cover
+    # only the rule set this script passes in: it accepts both of its own
+    # rules and rejects one it does not run.
     case_count += 1
     a1 = ["--rules", "TYP-1,TYP-3", "some/path"]
     if parse_rules_flag(a1) != {"TYP-1", "TYP-3"} or a1 != ["some/path"]:
         failures.append(f"FAIL parse_rules_flag list: got {a1}")
-    case_count += 1
-    a2 = ["--rules=typ-3", "p"]  # lower-case is normalised
-    if parse_rules_flag(a2) != {"TYP-3"} or a2 != ["p"]:
-        failures.append(f"FAIL parse_rules_flag = form: got {a2}")
-    case_count += 1
-    if parse_rules_flag(["p"]) is not None:
-        failures.append("FAIL parse_rules_flag absent: expected None")
     case_count += 1
     try:
         parse_rules_flag(["--rules", "TYP-99", "p"])

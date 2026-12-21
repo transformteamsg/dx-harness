@@ -404,6 +404,12 @@ def run_self_test():
         result = affected_records(target_ids, category, recs)
     finally:
         cleanup(d)
+    keyed = {os.path.basename(p): ids for p, ids in recs.items()}
+    if keyed != {"unrelated.md": {"A11Y-1", "TOK-1"}}:
+        failures.append(
+            "FAIL empty result: setup expected unrelated.md keyed to A11Y-1 "
+            f"and TOK-1 — got {keyed}"
+        )
     if result["direct"] or result["same_category"]:
         failures.append(
             f"FAIL empty result: expected no matches — got {result}"
