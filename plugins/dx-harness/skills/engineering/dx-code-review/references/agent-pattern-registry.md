@@ -1,6 +1,6 @@
 # Agent pattern registry
 
-The schema of a reviewed repository's `review/agent-patterns.md`, and the rules for reading it. The shipped standard lives beside this file in [agent-pattern-standard.md](agent-pattern-standard.md), which carries the 9 built-in patterns as unobserved rows (`Confirmed by: 0`).
+The schema of a reviewed repository's `review/agent-patterns.md`, and the rules for reading it. The shipped standard lives beside this file in [agent-pattern-standard.md](agent-pattern-standard.md), which carries the built-in patterns as unobserved rows (`Confirmed by: 0`).
 
 **This registry is read-only to `dx-code-review`.** The review matches findings against it and drops findings whose pattern is suppressed. It never creates a row, never increments a count, and never commits. A repository that wants an overlay maintains it itself.
 
@@ -20,7 +20,7 @@ The counts and the status are therefore a repository's own record, not a review'
 ```
 
 - **ID**: sequential `AP-NNN`, never reused
-- **Angle**: one of the angles that the facets of `dx-code-review` define, in each facet's `references/`: Line-by-line, Removed behaviour, Requirement match, Test quality, Security, Cross-file, Reuse, Simplification, Efficiency, Altitude
+- **Angle**: one of the angles that the facets of `dx-code-review` define, in each facet's `references/`: Line-by-line, Removed behaviour, Requirement match, Test quality, Security, Cross-file, Reuse, Simplification, Efficiency, Altitude, Comments
 - **Pattern name**: directive form, 3–6 words, title-cased — the deduplication key (e.g. "Search Before Implementing Utilities")
 - **Trigger**: one sentence describing the concrete condition that matches this pattern (e.g. "logic re-implemented that already exists in a shared or utils module")
 - **Prevention**: one sentence, imperative voice, stating what to do instead
@@ -34,6 +34,6 @@ The counts and the status are therefore a repository's own record, not a review'
 
 ## Precedence
 
-`review/agent-patterns.md` in the reviewed repository holds **only the patterns that repository has actually observed**. The nine shipped patterns stay in the plugin, in `references/agent-pattern-standard.md`, and are never copied into a repository. Classification reads the two together, and the repository's file is the overlay: where both carry the same `AP-NNN`, its row wins.
+`review/agent-patterns.md` in the reviewed repository holds **only the patterns that repository has actually observed**. The shipped patterns stay in the plugin, in `references/agent-pattern-standard.md`, and are never copied into a repository. Classification reads the two together, and the repository's file is the overlay: where both carry the same `AP-NNN`, its row wins.
 
 **The overlay belongs to the reviewed repository, not to the reviewer's working directory.** The review needs no checkout, so it fetches the overlay from the pull request's own repository. Reading it from disk would match one project's findings against another project's rows, and the suppression rule would then silently drop findings on a decision taken in a different codebase.

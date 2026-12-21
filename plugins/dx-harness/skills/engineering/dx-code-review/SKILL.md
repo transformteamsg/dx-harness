@@ -50,7 +50,7 @@ evidence where it has none, runs its angles, and returns candidates. It never po
 | Contract | `dx-code-review-contract` | The issue and test plan check, Requirement match, Test quality | the issue, ticket, or story it closes; the test plan; whether the tests test anything; mocks |
 | Correctness | `dx-code-review-correctness` | Line-by-line, Removed behaviour, Cross-file | correctness; bugs; logic; regressions; deleted guards, checks, or error handling; callers or other files it breaks |
 | Security | `dx-code-review-security` | Security | security; vulnerabilities; secrets, keys, or tokens; injection; auth; personal or customer data; path traversal or SSRF |
-| Quality | `dx-code-review-quality` | Reuse, Simplification, Efficiency, Altitude | quality; duplication; helpers or utils; simpler or hard to read; performance, speed, or queries in loops; the wrong layer |
+| Quality | `dx-code-review-quality` | Reuse, Simplification, Efficiency, Altitude, Comments | quality; duplication; helpers or utils; simpler or hard to read; performance, speed, or queries in loops; the wrong layer; code comments |
 
 Design is not among them. Send a design question to the design skills.
 
@@ -217,7 +217,7 @@ A finding produced by a rule from `REVIEW.md` names that rule.
    - **Drop a REFUTED candidate here**, and run neither part below on it.
    - **A CONFIRMED Security candidate is Important**, whatever severity the facet gave it.
 
-   Citations are required for behaviour claims only. For Simplification, Reuse, Test quality, and Altitude, the diff is the evidence. For Requirement match, the contract item and the diff line are the evidence: a Requirement match finding whose diff line contradicts the quoted item, or adds what the item does not ask for, is CONFIRMED.
+   Citations are required for behaviour claims only. For Simplification, Reuse, Test quality, Altitude, and every Comments item except Stale comment, the diff is the evidence. For Requirement match, the contract item and the diff line are the evidence: a Requirement match finding whose diff line contradicts the quoted item, or adds what the item does not ask for, is CONFIRMED.
 
    **Part 2. Validate the suggestion against the repo's manifest**, only where the suggestion names a library, a library API, or a shell command. Skip it for any other suggestion. Where it applies, read the manifest (`package.json`, `go.mod`, `requirements.txt`, `Gemfile`) at `{head_sha}`:
    - **Found** → check any library named in the suggestion exists at the installed version; revise it, or note the upgrade it needs.
