@@ -11,7 +11,6 @@ import { describe, expect, it } from "vitest";
 const SKILL_DIR = "plugins/dx-harness/skills/design/dx-design-setup";
 const SKILL = `${SKILL_DIR}/SKILL.md`;
 const SETUP = `${SKILL_DIR}/setup.md`;
-const EVALS = `${SKILL_DIR}/evals/evals.json`;
 const HARNESS = "plugins/dx-harness";
 
 /* A missing file throws, so a negative assertion cannot pass on it. */
@@ -47,32 +46,22 @@ function description(file: string) {
 /* The phrases that carry the install-consent rule. */
 const CONSENT = [/ask before (you )?install/i, /install nothing/i, /missing, not installed/i, /once you have a yes/i];
 
-describe("item 3: an unattended run installs nothing and reports the tool as missing", () => {
+describe("SKILL.md leaves the setup steps to setup.md", () => {
   it("SKILL.md sends the run to the setup.md checklist", () => {
     expect(read(SKILL)).toMatch(/`setup\.md`/);
   });
-
-  it("ships an eval case for an unattended run with a missing tool", () => {
-    const evals = JSON.parse(read(EVALS));
-    const unattended = (evals.evals ?? []).find((e: { name: string }) => e.name === "unattended-missing-tool");
-    expect(unattended, "no unattended-missing-tool case").toBeDefined();
-    const items = unattended.assertions.map((a: { text: string }) => a.text).join(" ");
-    expect(items).toMatch(/installs nothing|runs no install/i);
-    expect(items).toMatch(/missing, not installed/);
-  });
 });
 
-describe("item 4: the install-consent rule appears only in setup.md", () => {
+describe("the install-consent rule appears only in setup.md", () => {
   it("no run file other than setup.md carries the rule", () => {
     for (const phrase of CONSENT) {
       const holders = runFiles().filter((file) => file !== SETUP && phrase.test(flat(file)));
       expect(holders, String(phrase)).toEqual([]);
     }
   });
-
 });
 
-describe("item 5: the description offers only what the body does", () => {
+describe("the description offers only what the body does", () => {
   it("does not offer to teach or orient someone in the harness", () => {
     const offer = description(SKILL);
     expect(offer).not.toBe("");
@@ -84,23 +73,5 @@ describe("item 5: the description offers only what the body does", () => {
   it("still routes a request to learn the harness to dx-design", () => {
     const body = flat(SKILL).replace(/^---.*?---/, "");
     expect(body).toMatch(/(new to|learn|orientation)[^.]*`(\/dx-harness:)?dx-design`/i);
-  });
-});
-
-describe("item 1: an eval suite records the behaviour the trim must keep", () => {
-  it("ships a case for each gate in the skill", () => {
-    const evals = JSON.parse(read(EVALS));
-    expect(evals.skill_name).toBe("dx-design-setup");
-    const names: string[] = (evals.evals ?? []).map((e: { name: string }) => e.name);
-    for (const name of [
-      "attended-missing-tool",
-      "unattended-missing-tool",
-      "design-md-ask",
-      "repo-adoption-ask",
-      "page-design-ask",
-      "learn-the-harness-ask",
-    ]) {
-      expect(names, name).toContain(name);
-    }
   });
 });

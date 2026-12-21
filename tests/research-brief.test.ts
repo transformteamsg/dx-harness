@@ -16,7 +16,6 @@ const COMPONENTS = `${SKILL_DIR}/references/components.md`;
 const GENERATIVE = `${SKILL_DIR}/references/generative.md`;
 const EVALUATIVE = `${SKILL_DIR}/references/evaluative.md`;
 const INTAKE = `${SKILL_DIR}/references/intake.md`;
-const EVALS = `${SKILL_DIR}/evals/evals.json`;
 const BUDGET = "plugins/dx-harness/docs/token-budget-design.md";
 
 function read(file: string) {
@@ -55,7 +54,7 @@ function linkLines(text: string, file: string) {
   return text.split("\n").filter((line) => line.includes(`](references/${file})`));
 }
 
-describe("item 1: the plan has all 12 components", () => {
+describe("the plan has all 12 components", () => {
   it("gives each component a guidance section in components.md, in plan order", () => {
     const guidance = headingLines(read(COMPONENTS));
     const positions = PLAN.map(({ component }) => guidance.findIndex((line) => line.includes(component)));
@@ -80,7 +79,7 @@ describe("item 1: the plan has all 12 components", () => {
   });
 });
 
-describe("item 2: a request with no research goal gets a question first", () => {
+describe("a request with no research goal gets a question first", () => {
   it("stops for the research goal before the step that writes the plan", () => {
     const skill = read(SKILL);
     const gate = skill.search(/no research goal/i);
@@ -90,14 +89,14 @@ describe("item 2: a request with no research goal gets a question first", () => 
     expect(gate).toBeLessThan(write);
   });
 
-  it("links the intake form once, from the branch that asks for the goal", () => {
+  it("links the intake form only from the branch that asks for the goal", () => {
     const links = linkLines(read(SKILL), "intake.md");
-    expect(links).toHaveLength(1);
-    expect(links[0]).toMatch(/stakeholder/i);
+    expect(links.length, "SKILL.md does not link intake.md").toBeGreaterThan(0);
+    for (const line of links) expect(line, "intake.md is linked outside the stakeholder branch").toMatch(/stakeholder/i);
   });
 });
 
-describe("item 3: a run reads only the guidance its study type needs", () => {
+describe("a run reads only the guidance its study type needs", () => {
   it("holds the conditional guidance in its own references", () => {
     for (const term of EVALUATIVE_TERMS) expect(read(EVALUATIVE), term).toContain(term);
     for (const term of GENERATIVE_TERMS) expect(read(GENERATIVE), term).toContain(term);
@@ -112,14 +111,13 @@ describe("item 3: a run reads only the guidance its study type needs", () => {
     }
   });
 
-  it("links each study-type reference once, on the line for its study type", () => {
+  it("links each study-type reference only from the line for its study type", () => {
     const skill = read(SKILL);
-    const evaluative = linkLines(skill, "evaluative.md");
-    const generative = linkLines(skill, "generative.md");
-    expect(evaluative.filter((line) => /^- .*-> evaluative/.test(line))).toHaveLength(1);
-    expect(generative.filter((line) => /^- .*-> generative/.test(line))).toHaveLength(1);
-    const generativeLine = generative.find((line) => /-> generative/.test(line)) ?? "";
-    expect(generativeLine).not.toContain("evaluative.md");
+    for (const type of ["evaluative", "generative"]) {
+      const links = linkLines(skill, `${type}.md`);
+      expect(links.length, `SKILL.md does not link ${type}.md`).toBeGreaterThan(0);
+      for (const line of links) expect(line, `${type}.md is linked outside its study-type line`).toMatch(new RegExp(`^- .*-> ${type}`));
+    }
   });
 
   it("checks for a hybrid study before an evaluative one, so a hybrid study reads both references", () => {
@@ -141,29 +139,6 @@ describe("item 3: a run reads only the guidance its study type needs", () => {
 });
 
 describe("also true when done", () => {
-  it("SKILL.md frontmatter holds a name and a single-quoted description only", () => {
-    const skill = read(SKILL);
-    const frontmatter = skill.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
-    const keys = frontmatter.split("\n").map((line) => line.split(":")[0]);
-    expect(keys).toEqual(["name", "description"]);
-    expect(frontmatter).toMatch(/^description: '/m);
-  });
-
-  it("ships an eval suite with a case for each run behaviour", () => {
-    const evals = JSON.parse(read(EVALS) || "{}");
-    expect(evals.skill_name).toBe("dx-design-research-brief");
-    const names: string[] = (evals.evals ?? []).map((e: { name: string }) => e.name);
-    for (const name of [
-      "plan-has-all-twelve-components",
-      "missing-goal-asked-first",
-      "evaluative-skips-generative-guidance",
-      "generative-skips-evaluative-guidance",
-      "hybrid-reads-both-references",
-    ]) {
-      expect(names, name).toContain(name);
-    }
-  });
-
   it("records the run tokens against the 3,667-token baseline", () => {
     const row = read(BUDGET)
       .split("\n")

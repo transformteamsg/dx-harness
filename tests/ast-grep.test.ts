@@ -12,6 +12,12 @@ function readRoot(file: string) {
   return fs.readFileSync(path.join(ROOT, file), "utf8");
 }
 
+const PIN: string = JSON.parse(readRoot("package.json")).devDependencies?.["@ast-grep/cli"] ?? "";
+
+function versionParts(version: string) {
+  return version.split(".").map(Number);
+}
+
 describe("the checks' ast-grep", () => {
   it("resolves from node_modules/.bin with no global ast-grep on PATH", () => {
     const python = execFileSync("sh", ["-c", "command -v python3"], { encoding: "utf8" }).trim();
@@ -33,10 +39,9 @@ describe("the checks' ast-grep", () => {
 });
 
 describe("the ast-grep devDependency", () => {
-  it("pins @ast-grep/cli at exactly 0.44.1, and the lockfile records it", () => {
-    const pkg = JSON.parse(readRoot("package.json"));
-    expect(pkg.devDependencies?.["@ast-grep/cli"]).toBe("0.44.1");
-    expect(readRoot("pnpm-lock.yaml")).toContain("'@ast-grep/cli@0.44.1':");
+  it("pins @ast-grep/cli to an exact version, and the lockfile records that version", () => {
+    expect(PIN, `@ast-grep/cli is "${PIN}", not an exact version`).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(readRoot("pnpm-lock.yaml"), `the lockfile does not record @ast-grep/cli@${PIN}`).toContain(`'@ast-grep/cli@${PIN}':`);
   });
 });
 
@@ -69,7 +74,11 @@ describe("the ast-grep version", () => {
     expect(readRoot(file)).not.toMatch(/ast-grep \| 0\.44\.1/);
   });
 
-  it("keeps checklib.py's floor at 0.44.1", () => {
-    expect(readRoot("plugins/dx-harness/checks/checklib.py")).toContain('ASTGREP_MIN_VERSION_STR = "0.44.1"');
+  it("keeps checklib.py's floor at or below the pinned version", () => {
+    const floor = readRoot("plugins/dx-harness/checks/checklib.py").match(/^ASTGREP_MIN_VERSION_STR = "([\d.]+)"/m)?.[1];
+    expect(floor, "checklib.py states no ast-grep floor").toBeDefined();
+    const [f, p] = [versionParts(floor!), versionParts(PIN)];
+    const order = f.map((part, i) => part - p[i]).find((diff) => diff !== 0) ?? 0;
+    expect(order, `the floor ${floor} is above the pin ${PIN}`).toBeLessThanOrEqual(0);
   });
 });

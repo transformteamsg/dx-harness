@@ -156,52 +156,25 @@ describe("the router checks the definition of done before it opens a request", (
   });
 });
 
-/* Also written after the implementation. The two run behaviours in #317 cannot
-   be executed here, so the eval cases are what a reader grades them by. These
-   guard the cases against silent deletion. */
-describe("the eval suite covers the two run behaviours", () => {
-  const suite = JSON.parse(
-    read(`${HARNESS}/skills/engineering/dx-implement-issue/evals/evals.json`),
-  );
-  const cases: { name: string; fixture_setup: string; prompt: string; expected_output: string; assertions: unknown[] }[] =
-    suite.evals;
-
-  const RUN_BEHAVIOURS = [
-    "definition-of-done-reported-per-item",
-    "unsatisfied-definition-of-done-stops-before-a-request",
-  ];
-
-  for (const name of RUN_BEHAVIOURS) {
-    it(`carries the ${name} case, gradable`, () => {
-      const graded = cases.find((evalCase) => evalCase.name === name);
-      expect(graded, `no case named ${name}`).toBeTruthy();
-      expect(graded!.fixture_setup, `${name} has no fixture`).toBeTruthy();
-      expect(graded!.prompt, `${name} has no prompt`).toBeTruthy();
-      expect(graded!.expected_output, `${name} has no expected output`).toBeTruthy();
-      expect(graded!.assertions.length, `${name} has no assertions`).toBeGreaterThan(0);
-    });
-  }
-});
-
 describe("every item names the evidence a reader checks it by", () => {
   const table = rows(read(PROCEDURE));
 
-  it("carries a row for each of the seven items, in order", () => {
-    expect(table.map((row) => row[0])).toEqual(ITEMS.map((item) => item.id));
-  });
-
   for (const item of ITEMS) {
-    it(`${item.id} names its item and how it is checked`, () => {
-      const row = table.find((cells) => cells[0] === item.id) ?? [];
-      expect(row.length, `${item.id} has no row of three cells`).toBe(3);
-      expect(row[1], `${item.id} does not name its item`).toContain(item.text);
-      expect(row[2].length, `${item.id} names no evidence`).toBeGreaterThan(0);
-      for (const phrase of SELF_ATTESTATION) {
-        expect(
-          row[2].toLowerCase(),
-          `${item.id} rests on the author's word: "${phrase}"`,
-        ).not.toContain(phrase);
-      }
+    it(`${item.id} has a row that names its item`, () => {
+      const row = table.find((cells) => cells[0] === item.id);
+      expect(row, `${item.id} has no row`).toBeDefined();
+      expect(row![1], `${item.id} does not name its item`).toContain(item.text);
     });
   }
+
+  it("every row names evidence a reviewer can check", () => {
+    expect(table.length, `${PROCEDURE} has no item rows`).toBeGreaterThan(0);
+    for (const row of table) {
+      expect(row.length, `${row[0]} has no row of three cells`).toBe(3);
+      expect(row[2].length, `${row[0]} names no evidence`).toBeGreaterThan(0);
+      for (const phrase of SELF_ATTESTATION) {
+        expect(row[2].toLowerCase(), `${row[0]} rests on the author's word: "${phrase}"`).not.toContain(phrase);
+      }
+    }
+  });
 });

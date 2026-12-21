@@ -114,8 +114,8 @@ function dataUris(html: string) {
   return html.match(/data:image\/png;base64,[A-Za-z0-9+/=]+/g) ?? [];
 }
 
-/* Contract item 1: a script makes the HTML from the findings and the crops. */
-describe("1. a script builds the report", () => {
+/* A script makes the HTML from the findings and the crops. */
+describe("a script builds the report", () => {
   it("writes a self-contained report from the findings file", () => {
     const r = run();
     const build = python([SCRIPT, r.file, "--out", r.out]);
@@ -172,8 +172,8 @@ describe("1. a script builds the report", () => {
   });
 });
 
-/* Contract item 2: the agent checks the crops on the contact sheet only. */
-describe("2. the agent reads the contact sheet only", () => {
+/* The agent checks the crops on the contact sheet only. */
+describe("the agent reads the contact sheet only", () => {
   it("writes one contact sheet that holds every crop", () => {
     const r = run();
     const build = python([SCRIPT, r.file, "--out", r.out]);
@@ -194,8 +194,8 @@ describe("2. the agent reads the contact sheet only", () => {
   });
 });
 
-/* Contract item 3: no Pillow, no report. */
-describe("3. the report script stops when Pillow is not installed", () => {
+/* No Pillow, no report. */
+describe("the report script stops when Pillow is not installed", () => {
   /* A PIL package that fails to import, ahead of the real one on the path. */
   function withoutPillow() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "no-pillow-"));

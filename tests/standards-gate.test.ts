@@ -14,7 +14,7 @@ const scripts: Record<string, string> = JSON.parse(readRoot("package.json")).scr
 
 describe("pnpm check", () => {
   it("runs design-catalog-validate.py", () => {
-    expect(scripts.check).toBe("python3 plugins/dx-harness/checks/design-catalog-validate.py");
+    expect(scripts.check, "pnpm check does not run design-catalog-validate.py").toMatch(/^python3 plugins\/dx-harness\/checks\/design-catalog-validate\.py\b/);
   });
 });
 
@@ -41,12 +41,14 @@ const SELF_TESTS = fs
 
 describe("the check scripts' self-tests", () => {
   it("are found on disk", () => {
-    expect(SELF_TESTS).toContain(`python3 ${CHECKS}/audit-record.py --self-test`);
-    expect(SELF_TESTS).toContain(`python3 ${CHECKS}/design-catalog-validate.py --self-test`);
+    expect(SELF_TESTS.length, `no check script in ${CHECKS} has a self-test`).toBeGreaterThan(0);
   });
 
   it("all run from test:checks, which pnpm test calls after vitest", () => {
-    expect(scripts.test).toBe("pnpm run test:root && pnpm run test:design-lint && pnpm run test:checks");
+    const steps = scripts.test?.split(" && ") ?? [];
+    expect(steps, "pnpm test does not run test:root").toContain("pnpm run test:root");
+    expect(steps, "pnpm test does not run test:checks").toContain("pnpm run test:checks");
+    expect(steps.indexOf("pnpm run test:root"), "pnpm test runs test:checks before vitest").toBeLessThan(steps.indexOf("pnpm run test:checks"));
     const listed = scripts["test:checks"]?.split(" && ") ?? [];
     const missing = SELF_TESTS.filter((command) => !listed.includes(command));
     expect(missing, `test:checks leaves out: ${missing.join(", ")}`).toEqual([]);

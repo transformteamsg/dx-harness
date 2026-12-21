@@ -52,7 +52,7 @@ function section(file: string, heading: string) {
   return text.slice(start, end === -1 ? undefined : end);
 }
 
-describe("1. a build with no waiver never reads the waiver rules", () => {
+describe("a build with no waiver never reads the waiver rules", () => {
   it("finds the pointers it checks", () => {
     expect(POINTERS.length).toBeGreaterThan(5);
   });
@@ -79,7 +79,7 @@ describe("1. a build with no waiver never reads the waiver rules", () => {
   });
 });
 
-describe("2. a waiver question reads the waiver rules in that turn, before the answer", () => {
+describe("a waiver question reads the waiver rules in that turn, before the answer", () => {
   const files = [ORCHESTRATOR, EXECUTE, CRITIQUE, MECHANICS];
 
   it.each(files)("%s reads them in that turn", (file) => {
@@ -97,7 +97,7 @@ describe("2. a waiver question reads the waiver rules in that turn, before the a
   });
 });
 
-describe("3. a proposed waiver reads the waiver rules before the plan gate asks", () => {
+describe("a proposed waiver reads the waiver rules before the plan gate asks", () => {
   it("reads them before the structured ask", () => {
     const waivers = section(PLAN_APPROVAL, "L1 waiver approval happens here").replace(/\s+/g, " ");
     expect(waivers).toMatch(/read `\.\.\/standards\/README\.md` before the structured ask when the plan proposes a waiver/);

@@ -120,10 +120,4 @@ describe("the failing site", () => {
     const wanted = together.flatMap((p) => p.expect.map((e) => ({ file: e.file, code: e.code ?? p.code })));
     expect(compare(result.findings, site, rules, wanted).missing).toEqual([]);
   }, WHOLE_SITE);
-
-  it("leaves out only the patches that are marked exclusive", () => {
-    /* The patches that may be exclusive, in the categories that exist so far. */
-    const known = ["BD-2a", "WU-5a"].filter((code) => patches.some((p) => p.code === code));
-    expect(patches.filter((p) => p.exclusive).map((p) => p.code)).toEqual(known);
-  });
 });

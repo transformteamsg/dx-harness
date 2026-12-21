@@ -34,8 +34,8 @@ function section(body: string, heading: string) {
   return end === -1 ? rest : rest.slice(0, end);
 }
 
-/* Contract item 3: SKILL.md and grilling.md state one pacing rule. */
-describe("3. one question-pacing rule", () => {
+/* SKILL.md and grilling.md state one pacing rule. */
+describe("one question-pacing rule", () => {
   const grill = section(read(ORCHESTRATOR), "## 2. Grill first").replace(/\s+/g, " ");
 
   it("the vendored grilling procedure asks the whole frontier in one round", () => {
@@ -61,8 +61,8 @@ describe("3. one question-pacing rule", () => {
   });
 });
 
-/* Also true when done 2: the return-to-caller mechanics have one home. */
-describe("5. the return-to-caller mechanics are only in the procedure", () => {
+/* The return-to-caller mechanics have one home. */
+describe("the return-to-caller mechanics are only in the procedure", () => {
   const MECHANICS = [
     { name: "the interview suppression", pattern: /skips? (its|their) own interview|answers the same question twice/i },
     { name: "who spawns the reviewer", pattern: /spawns? (the design reviewer|its own reviewer|the reviewer) once|does not spawn its own reviewer/i },
