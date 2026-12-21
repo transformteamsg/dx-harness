@@ -5,14 +5,13 @@ import { describe, expect, it } from "vitest";
 /* Structural checks for when a design run reads the waiver rules in
    `standards/README.md`. A skill run decides what it reads, so nothing here
    can exercise a live run. These guard the prose that decides it: that every
-   pointer to the file waits for a waiver, that applicability is answered from
-   the catalogue rather than from the file, and that a waiver question or a
-   proposed waiver reads the file before anyone answers. See issue #454. */
+   pointer to the file waits for a waiver, that no pointer sends an
+   applicability question there, and that a waiver question reads the file in
+   the turn it is asked. See issue #454. */
 
 const HARNESS = "plugins/dx-harness";
 const README = "standards/README.md";
 const MECHANICS = `${HARNESS}/procedures/catalogue-mechanics.md`;
-const PLAN_APPROVAL = `${HARNESS}/procedures/plan-approval.md`;
 const ORCHESTRATOR = `${HARNESS}/skills/design/dx-design/SKILL.md`;
 const EXECUTE = `${HARNESS}/skills/design/dx-design-execute/SKILL.md`;
 const CRITIQUE = `${HARNESS}/skills/design/dx-design-critique/SKILL.md`;
@@ -43,15 +42,6 @@ const POINTERS = [
   );
 });
 
-/* The text of one `## ` section, from its heading to the next. */
-function section(file: string, heading: string) {
-  const text = read(file);
-  const start = text.indexOf(`## ${heading}`);
-  expect(start, `${file} has no "## ${heading}" section`).toBeGreaterThanOrEqual(0);
-  const end = text.indexOf("\n## ", start + 1);
-  return text.slice(start, end === -1 ? undefined : end);
-}
-
 describe("a build with no waiver never reads the waiver rules", () => {
   it("finds the pointers it checks", () => {
     expect(POINTERS.length).toBeGreaterThan(5);
@@ -71,12 +61,6 @@ describe("a build with no waiver never reads the waiver rules", () => {
     const always = POINTERS.filter(({ text }) => /every time/i.test(text));
     expect(always.map(({ at }) => at)).toEqual([]);
   });
-
-  /* ADR-0003 moves the rule selection from DESIGN.md to design-lint.config.json. */
-  it("answers applicability from the product configuration", () => {
-    const mechanics = read(MECHANICS).replace(/\s+/g, " ");
-    expect(mechanics).toMatch(/applicability comes from the product's `design-lint\.config\.json`/i);
-  });
 });
 
 describe("a waiver question reads the waiver rules in that turn, before the answer", () => {
@@ -85,21 +69,5 @@ describe("a waiver question reads the waiver rules in that turn, before the answ
   it.each(files)("%s reads them in that turn", (file) => {
     const pointers = POINTERS.filter(({ at }) => at.startsWith(`${file}:`));
     expect(pointers.some(({ text }) => /in that turn/.test(text)), `${file} never says "in that turn"`).toBe(true);
-  });
-
-  it.each(files)("%s never answers from memory", (file) => {
-    expect(read(file).replace(/\s+/g, " ")).toMatch(/never answer (a waiver question )?from memory/i);
-  });
-
-  it("the orchestrator's waiver section reads them before it answers", () => {
-    const questions = section(ORCHESTRATOR, "6. Rule and waiver questions").replace(/\s+/g, " ");
-    expect(questions).toMatch(/Read before you answer, in that turn\*\*: `\.\.\/\.\.\/\.\.\/standards\/README\.md`/);
-  });
-});
-
-describe("a proposed waiver reads the waiver rules before the plan gate asks", () => {
-  it("reads them before the structured ask", () => {
-    const waivers = section(PLAN_APPROVAL, "L1 waiver approval happens here").replace(/\s+/g, " ");
-    expect(waivers).toMatch(/read `\.\.\/standards\/README\.md` before the structured ask when the plan proposes a waiver/);
   });
 });

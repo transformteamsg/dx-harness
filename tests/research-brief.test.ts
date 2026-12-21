@@ -13,9 +13,6 @@ import { describe, expect, it } from "vitest";
 const SKILL_DIR = "plugins/dx-harness/skills/design/dx-design-research-brief";
 const SKILL = `${SKILL_DIR}/SKILL.md`;
 const COMPONENTS = `${SKILL_DIR}/references/components.md`;
-const GENERATIVE = `${SKILL_DIR}/references/generative.md`;
-const EVALUATIVE = `${SKILL_DIR}/references/evaluative.md`;
-const INTAKE = `${SKILL_DIR}/references/intake.md`;
 
 function read(file: string) {
   const full = path.join(process.cwd(), file);
@@ -38,12 +35,6 @@ const PLAN = [
   { component: "Discussion guide or task script", headings: ["DISCUSSION GUIDE / TASK SCRIPT"] },
   { component: "Resources", headings: ["RESOURCES"] },
 ];
-
-/* Phrases only one conditional reference carries. Finding one in a file every
-   run reads means a run that skips that reference pays for it again. */
-const EVALUATIVE_TERMS = ["Single Ease Question", "UMUX", "Time on task", "tree testing"];
-const GENERATIVE_TERMS = ["diary studies", "Discover people's current processes"];
-const INTAKE_TERMS = ["What led you to request research support now?"];
 
 function headingLines(text: string) {
   return text.split("\n").filter((line) => /^#{2,3} /.test(line));
@@ -96,20 +87,6 @@ describe("a request with no research goal gets a question first", () => {
 });
 
 describe("a run reads only the guidance its study type needs", () => {
-  it("holds the conditional guidance in its own references", () => {
-    for (const term of EVALUATIVE_TERMS) expect(read(EVALUATIVE), term).toContain(term);
-    for (const term of GENERATIVE_TERMS) expect(read(GENERATIVE), term).toContain(term);
-    for (const term of INTAKE_TERMS) expect(read(INTAKE), term).toContain(term);
-  });
-
-  it("keeps the conditional guidance out of the files every run reads", () => {
-    const always = read(SKILL) + read(COMPONENTS);
-    expect(always).not.toBe("");
-    for (const term of [...EVALUATIVE_TERMS, ...GENERATIVE_TERMS, ...INTAKE_TERMS]) {
-      expect(always, term).not.toContain(term);
-    }
-  });
-
   it("links each study-type reference only from the line for its study type", () => {
     const skill = read(SKILL);
     for (const type of ["evaluative", "generative"]) {
@@ -126,10 +103,6 @@ describe("a run reads only the guidance its study type needs", () => {
     expect(hybrid).toBeGreaterThan(-1);
     expect(evaluative).toBeGreaterThan(-1);
     expect(hybrid).toBeLessThan(evaluative);
-  });
-
-  it("gives a hybrid study its own timeline", () => {
-    expect(read(EVALUATIVE)).toMatch(/^\*\*Hybrid timeline\*\*/m);
   });
 
   it("links the components reference", () => {

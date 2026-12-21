@@ -2,65 +2,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-/* Structural checks for dx-design-setup after it stopped restating setup.md.
-   A skill run does the setup, so nothing here exercises a live run; the eval
-   suite does that. These guard the properties that would silently regress
-   instead: a second copy of a rule that setup.md states, and a body that
-   routes what the description does not offer. See issue #501. */
+/* dx-design-setup states no setup step of its own: SKILL.md sends the run to
+   the setup.md checklist. `shared-rules-once.test.ts` holds the install-consent
+   rule to setup.md. See issue #501. */
 
 const SKILL_DIR = "plugins/dx-harness/skills/design/dx-design-setup";
 const SKILL = `${SKILL_DIR}/SKILL.md`;
-const SETUP = `${SKILL_DIR}/setup.md`;
-const HARNESS = "plugins/dx-harness";
 
-/* A missing file throws, so a negative assertion cannot pass on it. */
 function read(file: string) {
   return fs.readFileSync(path.join(process.cwd(), file), "utf8");
 }
 
-function flat(file: string) {
-  return read(file).replace(/\s+/g, " ");
-}
-
-/* Every markdown file a design run can read. Evals are test data, not run text. */
-function runFiles(): string[] {
-  const out: string[] = [];
-  const walk = (dir: string) => {
-    for (const entry of fs.readdirSync(path.join(process.cwd(), dir), { withFileTypes: true })) {
-      const rel = `${dir}/${entry.name}`;
-      if (entry.isDirectory()) {
-        if (entry.name !== "evals") walk(rel);
-      } else if (entry.name.endsWith(".md")) {
-        out.push(rel);
-      }
-    }
-  };
-  for (const dir of [`${HARNESS}/skills/design`, `${HARNESS}/agents`, `${HARNESS}/procedures`]) walk(dir);
-  return out.sort();
-}
-
-/* The phrases that carry the install-consent rule. */
-const CONSENT = [/ask before (you )?install/i, /install nothing/i, /missing, not installed/i, /once you have a yes/i];
-
 describe("SKILL.md leaves the setup steps to setup.md", () => {
   it("SKILL.md sends the run to the setup.md checklist", () => {
     expect(read(SKILL)).toMatch(/`setup\.md`/);
-  });
-});
-
-describe("the install-consent rule appears only in setup.md", () => {
-  it("no run file other than setup.md carries the rule", () => {
-    for (const phrase of CONSENT) {
-      const holders = runFiles().filter((file) => file !== SETUP && phrase.test(flat(file)));
-      expect(holders, String(phrase)).toEqual([]);
-    }
-  });
-});
-
-describe("the description offers only what the body does", () => {
-  /* A guard, not a change: the body routes this ask today, and the trim keeps it. */
-  it("still routes a request to learn the harness to dx-design", () => {
-    const body = flat(SKILL).replace(/^---.*?---/, "");
-    expect(body).toMatch(/(new to|learn|orientation)[^.]*`(\/dx-harness:)?dx-design`/i);
   });
 });

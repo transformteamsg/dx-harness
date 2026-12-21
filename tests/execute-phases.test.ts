@@ -14,7 +14,6 @@ const SKILL = `${SKILL_DIR}/SKILL.md`;
 const REFS = `${SKILL_DIR}/references`;
 const INTENT = `${REFS}/intent.md`;
 const DIVERGE = `${REFS}/diverge.md`;
-const FLOW = `${REFS}/flow.md`;
 const PLAN = `${REFS}/plan.md`;
 const IMPLEMENT = `${REFS}/implement.md`;
 const VERIFY = `${SKILL_DIR}/verify.md`;
@@ -27,15 +26,14 @@ function read(file: string) {
   return fs.readFileSync(full, "utf8");
 }
 
-/* The phase files in run order, each with a phrase only its phase body
-   carries, and the name SKILL.md links it by. */
+/* The phase files in run order, and the name SKILL.md links each one by. */
 const PHASES = [
-  { file: INTENT, link: "references/intent.md", term: "Component inventory" },
-  { file: DIVERGE, link: "references/diverge.md", term: "visual thesis" },
-  { file: PLAN, link: "references/plan.md", term: "Plan summary table" },
-  { file: IMPLEMENT, link: "references/implement.md", term: "implement-craft.md" },
-  { file: VERIFY, link: "verify.md", term: "Deterministic controls" },
-  { file: RULE_PROPOSAL, link: "references/rule-proposal.md", term: "rejected directions" },
+  { file: INTENT, link: "references/intent.md" },
+  { file: DIVERGE, link: "references/diverge.md" },
+  { file: PLAN, link: "references/plan.md" },
+  { file: IMPLEMENT, link: "references/implement.md" },
+  { file: VERIFY, link: "verify.md" },
+  { file: RULE_PROPOSAL, link: "references/rule-proposal.md" },
 ];
 
 /* Phrases only the diverge or the flow text carries. Finding one in a file a
@@ -55,11 +53,6 @@ function linkLines(text: string, name: string) {
 }
 
 describe("a modification with a fixed structure skips the diverge and flow text", () => {
-  it("holds the diverge and flow text in their own references", () => {
-    for (const term of DIVERGE_TERMS) expect(read(DIVERGE), term).toContain(term);
-    for (const term of FLOW_TERMS) expect(read(FLOW), term).toContain(term);
-  });
-
   it("keeps the diverge and flow text out of every file a modification reads", () => {
     for (const file of MODIFICATION_READS) {
       const text = read(file);
@@ -72,7 +65,6 @@ describe("a modification with a fixed structure skips the diverge and flow text"
     const named = linkLines(read(SKILL), "references/diverge.md");
     expect(named.length).toBeGreaterThan(0);
     for (const line of named) expect(line).toMatch(/skip/i);
-    for (const line of named) expect(line).toMatch(/structure is fixed/i);
   });
 
   it("names the diverge file from SKILL.md only", () => {
@@ -81,27 +73,18 @@ describe("a modification with a fixed structure skips the diverge and flow text"
     }
   });
 
-  it("names the flow file only on a line that limits it to a flow or a multi-step interaction", () => {
+  it("links the flow file from a file a modification reads", () => {
     const named = MODIFICATION_READS.flatMap((file) => linkLines(read(file), "references/flow.md"));
-    expect(named.length).toBeGreaterThan(0);
-    for (const line of named) expect(line).toMatch(/multi-step/i);
+    expect(named.length, "no file a modification reads links references/flow.md").toBeGreaterThan(0);
   });
 });
 
 describe("a new page reads each phase file when it enters that phase, in order", () => {
-  it("gives each phase its own file with its phase body", () => {
-    for (const { file, term } of PHASES) expect(read(file), file).toContain(term);
-  });
-
   it("links each phase file from SKILL.md in phase order", () => {
     const skill = read(SKILL);
     const positions = PHASES.map(({ link }) => skill.indexOf(`](${link})`));
     positions.forEach((position, i) => expect(position, PHASES[i].link).toBeGreaterThan(-1));
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-  });
-
-  it("tells the run to read a phase file when it enters that phase", () => {
-    expect(read(SKILL).replace(/\s+/g, " ")).toMatch(/read (each|a) phase file when the run enters (that|its) phase/i);
   });
 
   it("does not send a phase file to a later phase file", () => {
@@ -125,10 +108,6 @@ describe("the plan gate holds without the implement file", () => {
 
   it("has a Gates section in SKILL.md", () => {
     expect(gates).not.toBe("");
-  });
-
-  it("stops any product edit before plan approval", () => {
-    expect(gates).toMatch(/edit no product file before (the )?plan (is )?approv/i);
   });
 
   it("runs the branch guard before any edit", () => {

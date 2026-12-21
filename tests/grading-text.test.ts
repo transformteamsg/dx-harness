@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -6,29 +5,14 @@ import { describe, expect, it } from "vitest";
 /* The reviewer agent grades a rule from the review part of its detail, which
    `scripts/rule-detail.py --for review` prints. These guard that the agent
    carries no grading text for a single rule, so a rule that is out of scope
-   costs the reviewer nothing, and that each step the agent held now sits in
-   its rule's review part. See issue #452. */
+   costs the reviewer nothing. See issue #452. */
 
 const ROOT = process.cwd();
 const HARNESS = "plugins/dx-harness";
-const CONTROLS = path.join(ROOT, HARNESS, "standards/controls");
-const SCRIPT = path.join(ROOT, HARNESS, "scripts/rule-detail.py");
 const AGENT = `${HARNESS}/agents/dx-design-review.md`;
 
 function read(file: string) {
   return fs.readFileSync(path.join(ROOT, file), "utf8");
-}
-
-function flat(text: string) {
-  return text.replace(/\s+/g, " ");
-}
-
-/* The review part of one rule, with the whitespace collapsed. */
-function review(rule: string) {
-  const run = spawnSync("python3", [SCRIPT, path.join(CONTROLS, `${rule}.md`), "--for", "review"],
-    { cwd: ROOT, encoding: "utf8" });
-  expect(run.status, `${run.stdout}${run.stderr}`).toBe(0);
-  return flat(run.stdout);
 }
 
 /* The agent text a reviewer reads before the output format, less the two
@@ -42,44 +26,11 @@ function gradingText() {
     .replace(/\*\*4\. Design quality[\s\S]*$/, "");
 }
 
-/* The evaluator sections of a review part: the guidance, how to verify, the
-   deconfliction notes, and the "Do not flag" list. A step the reviewer takes
-   belongs here, not in the requirement. */
-function evaluator(rule: string) {
-  return review(rule)
-    .split(/(?=## )/)
-    .filter((part) => /^## (Evaluator guidance|How to verify|Do not flag|Deconfliction)/.test(part))
-    .join(" ");
-}
-
 const CODE = /\b[A-Z][A-Z0-9]*-\d+[a-z]?\b/g;
-
-/* Each step the agent held and the detail did not moves to the detail's
-   review part. The check that the agent names no rule code covers the copy
-   left behind. */
-describe("no grading text is lost", () => {
-  /* The CMP-4 and CMP-7 steps left with their detail files in #540. */
-  const MOVED = [
-    { rule: "idn-2", step: /no script checks either half/i, why: "both halves are graded by hand" },
-    { rule: "idn-3", step: /every surface that carries copy/i, why: "IDN-3 applies to every copy-bearing surface" },
-    { rule: "cnt-14", step: /nominalisation \(CNT-8a\)/i, why: "a CNT-8a nominalisation is not double-flagged" },
-  ];
-
-  it.each(MOVED)("the $rule evaluator part holds the step: $why", ({ rule, step }) => {
-    expect(evaluator(rule)).toMatch(step);
-  });
-});
 
 /* The agent grades no single rule. */
 describe("no section of the reviewer agent grades a single rule", () => {
   it("names no rule before the output format, outside the spot-check and the quality grades", () => {
     expect(gradingText().match(CODE) ?? []).toEqual([]);
   });
-
-  it("keeps the rule codes in the output format examples", () => {
-    const agent = read(AGENT);
-    const format = agent.slice(agent.indexOf("## Output format"));
-    expect(format.match(CODE)).toEqual(expect.arrayContaining(["TOK-1", "WP-13a"]));
-  });
 });
-

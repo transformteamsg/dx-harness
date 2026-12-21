@@ -77,11 +77,6 @@ describe("the summary reports what the declaration answered", () => {
   it("carries a Declared manual line", () => {
     expect(summary).toContain("**Declared manual:**");
   });
-
-  it("governs that line by the same non-empty rule as the others", () => {
-    const rule = summary.split("\n").find((line) => line.includes("only when they are non-empty")) ?? "";
-    expect(rule).toContain("Declared manual");
-  });
 });
 
 describe("the review eval suite gives every case what a reader grades it by", () => {

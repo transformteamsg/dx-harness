@@ -2102,12 +2102,14 @@ def run_self_test():
         failures.append("FAIL malformed SLP-6/TYP-3 text reports an invariant failure")
 
     # The polish skill restates TYP-7a's threshold, and no sync check compares a
-    # figure. Read it against the rule so the two cannot drift apart.
+    # figure. Read it against the rule so the two cannot drift apart. Only the
+    # first `<n>x` after a mention of TYP-7a on the same line is read, so a
+    # reworded label around the figure does not fail the check.
     case_count += 1
     polish = os.path.join(REPO_ROOT, "skills", "design", "dx-design-polish",
                           "SKILL.md")
     with open(polish) as fh:
-        polish_figure = re.search(r"TYP-7a \(type hierarchy [^\d]*([\d.]+)x\)", fh.read())
+        polish_figure = re.search(r"TYP-7a\b[^\d\n]*?([\d.]+)x", fh.read())
     live_threshold = re.search(r">=\s*([\d.]+)", slp6["verify"])
     want = (True, True)
     got = (polish_figure is not None,

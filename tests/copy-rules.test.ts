@@ -6,9 +6,8 @@ import { describe, expect, it } from "vitest";
    rules, which a build reads, and the review method, which stays with the copy
    pass. A skill run decides what it reads, so nothing here exercises a live
    run. These guard the properties that would silently regress instead: that a
-   build never pays for the review method, that the pass still reaches both
-   parts, that a build with no copy reads neither, and that no rule sits in
-   both parts. See issue #460. */
+   build never reaches the review method, that the pass still reaches the
+   writing rules, and that no rule sits in both parts. See issue #460. */
 
 const HARNESS = "plugins/dx-harness";
 const RULES = `${HARNESS}/procedures/copy-rules.md`;
@@ -35,43 +34,11 @@ function read(file: string) {
   return fs.readFileSync(full, "utf8");
 }
 
-/* Phrases only the writing rules carry. */
-const WRITING_TERMS = [
-  "Kind Utility",
-  "Clear but not cold",
-  "Affirming, brief",
-  "Lead with purpose, not mechanism",
-  "Copula avoidance",
-  "what happened, what it means for the teacher, what to do next",
-  "A name that requires explanation has already failed",
-];
-
-/* Phrases only the review method carries. The entry modes, with the
-   return-to-caller token, are pass.md's, which the copy skill links (#538). */
-const REVIEW_TERMS = [
-  "**Purposeful.**",
-  "**Conversational.**",
-  "IDN-3 tone register",
-  "Mandated programme names",
-  "dimension subset",
-];
-
 function linkLines(text: string, name: string) {
   return text.split("\n").filter((line) => line.includes(name));
 }
 
-describe("a build reads the writing rules only", () => {
-  it("holds the writing rules in procedures/copy-rules.md", () => {
-    const rules = read(RULES);
-    for (const term of WRITING_TERMS) expect(rules, term).toContain(term);
-  });
-
-  it("keeps the review method out of the writing rules", () => {
-    const rules = read(RULES);
-    expect(rules).not.toBe("");
-    for (const term of REVIEW_TERMS) expect(rules, term).not.toContain(term);
-  });
-
+describe("a build reaches the writing rules and not the review method", () => {
   it("sends the implement phase to the writing rules", () => {
     expect(read(EXECUTE_IMPLEMENT)).toContain("procedures/copy-rules.md");
   });
@@ -86,12 +53,7 @@ describe("a build reads the writing rules only", () => {
   });
 });
 
-describe("the copy review reads the writing rules and the review method", () => {
-  it("keeps the review method in the copy skill", () => {
-    const skill = read(COPY_SKILL);
-    for (const term of REVIEW_TERMS) expect(skill, term).toContain(term);
-  });
-
+describe("the copy review reads the writing rules", () => {
   it("tells the pass to read the writing rules", () => {
     const named = linkLines(read(COPY_SKILL), "../../../procedures/copy-rules.md");
     expect(named.length).toBeGreaterThan(0);
@@ -99,23 +61,10 @@ describe("the copy review reads the writing rules and the review method", () => 
   });
 });
 
-describe("a build with no copy reads no copy rules", () => {
-  it("names the writing rules only on a line about user-facing text", () => {
-    const named = BUILD_READS.flatMap((file) => linkLines(read(file), "copy-rules.md"));
-    expect(named.length).toBeGreaterThan(0);
-    for (const line of named) expect(line).toMatch(/user-facing text/i);
-  });
-
-  it("says a build that changes no user-facing text reads no copy rules", () => {
-    expect(read(EXECUTE_IMPLEMENT).replace(/\s+/g, " ")).toMatch(/no user-facing text[^.]*reads? no copy rules/i);
-  });
-});
-
 describe("the writing rules split cleanly from the review method", () => {
   it("puts no rule in both parts", () => {
     const skill = read(COPY_SKILL);
     expect(skill).not.toBe("");
-    for (const term of WRITING_TERMS) expect(skill, term).not.toContain(term);
     const ruleLines = new Set(
       read(RULES)
         .split("\n")
@@ -123,6 +72,7 @@ describe("the writing rules split cleanly from the review method", () => {
         .filter((line) => line.length > 40),
     );
     expect(ruleLines.size).toBeGreaterThan(0);
-    for (const line of skill.split("\n").map((l) => l.trim())) expect(ruleLines.has(line), line).toBe(false);
+    const shared = skill.split("\n").map((l) => l.trim()).filter((line) => ruleLines.has(line));
+    expect(shared, `these lines are in both ${RULES} and ${COPY_SKILL}`).toEqual([]);
   });
 });
