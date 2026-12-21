@@ -121,6 +121,29 @@ describe("every agent pattern names an angle that exists", () => {
   );
 });
 
+/* Where the overlay and the standard carry the same ID, the overlay's row
+   wins, so an ID that names two patterns hides the shipped one in this
+   repository. See issue #622. */
+describe("a shipped pattern ID names the same pattern in this repository's overlay", () => {
+  function names(file: string) {
+    const rows = read(file)
+      .split("\n")
+      .filter((line) => line.startsWith("| AP-"))
+      .map((line) => line.split("|").map((cell) => cell.trim()));
+    expect(rows.length, `${file} has no pattern rows`).toBeGreaterThan(0);
+    return new Map(rows.map((cells) => [cells[1], cells[3].toLowerCase()]));
+  }
+
+  it("every ID in both files carries one pattern name", () => {
+    const overlay = names("review/agent-patterns.md");
+    const shared = [...names(`${REVIEW}/references/agent-pattern-standard.md`)].filter(([id]) => overlay.has(id));
+    expect(shared.length, "the overlay shares no ID with the standard").toBeGreaterThan(0);
+    for (const [id, name] of shared) {
+      expect(overlay.get(id), `${id} names two patterns`).toBe(name);
+    }
+  });
+});
+
 /* A test that asserts only on a mock, a snapshot, or nothing does not exercise
    a contract scenario. Test quality defines that, and the issue and test plan
    check runs before any angle, so it must link to the definition rather than

@@ -406,3 +406,35 @@ describe("the surface derivation rule is stated once, in surface-assessment.md",
     expect(flat(file), `${file} does not name surface-assessment.md`).toContain("surface-assessment.md");
   });
 });
+
+/* A writer and a reviewer judge a code comment by one standard, so the review
+   angle cannot drift from the rule the code-writing skills follow. See issues
+   #653 and #622. */
+describe("the code comment standard is stated once, in code-comments.md", () => {
+  const STANDARD = `${HARNESS}/procedures/code-comments.md`;
+  const ENGINEERING = `${HARNESS}/skills/engineering`;
+  const files = runFiles([ENGINEERING]);
+
+  const PARTS = [
+    { part: "what an interface comment states", pattern: /\bunits and ranges\b/i },
+    { part: "a comment that repeats the name", pattern: /\brepeats? the name\b/i },
+    { part: "the derivation of a constant", pattern: /\bderivation of a constant\b/i },
+    { part: "a concurrency invariant", pattern: /\bconcurrency invariant\b/i },
+    { part: "a discarded alternative", pattern: /\bdiscarded alternative\b/i },
+  ];
+
+  it.each(PARTS)("only the standard states: $part", ({ pattern }) => {
+    expect(files, `${STANDARD} is not a run file`).toContain(STANDARD);
+    expect(holders(pattern, files), "the part has a copy outside the standard, or none in it").toEqual([STANDARD]);
+  });
+
+  it.each([
+    `${ENGINEERING}/dx-code-review-quality/references/quality-angles.md`,
+    `${ENGINEERING}/dx-write-implementation/SKILL.md`,
+    `${ENGINEERING}/dx-write-tests/SKILL.md`,
+    `${ENGINEERING}/dx-implement-issue/SKILL.md`,
+    `${HARNESS}/procedures/house-style.md`,
+  ])("%s links to the standard", (file) => {
+    expect(flat(file), `${file} does not name code-comments.md`).toContain("code-comments.md");
+  });
+});

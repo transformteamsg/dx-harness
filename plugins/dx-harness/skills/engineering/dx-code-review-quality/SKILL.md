@@ -1,11 +1,11 @@
 ---
 name: dx-code-review-quality
-description: 'Use when a request about a pull request or merge request asks only about its code quality: duplicated code, needless complexity, slow paths, and fixes made at the wrong layer. Triggers on "quality review of PR 12", "could this merge request be simpler", "is anything here already in our helpers". Runs the Quality facet of dx-code-review, which posts once.'
+description: 'Use when a request about a pull request or merge request asks only about its code quality: duplicated code, needless complexity, slow paths, fixes made at the wrong layer, and code comments that restate the code or no longer match it. Triggers on "quality review of PR 12", "could this merge request be simpler", "is anything here already in our helpers". Runs the Quality facet of dx-code-review, which posts once.'
 ---
 
 # Code review: Quality facet
 
-Runs the Reuse, Simplification, Efficiency, and Altitude angles on a pull request's
+Runs the Reuse, Simplification, Efficiency, Altitude, and Comments angles on a pull request's
 diff. Returns candidates to `dx-code-review`, which posts them.
 
 ## 1. Find who asked
@@ -23,7 +23,7 @@ A step there that names the failed result → Step 4.
 
 ## 3. Run the angles
 
-Run Reuse, Simplification, Efficiency, and Altitude from
+Run Reuse, Simplification, Efficiency, Altitude, and Comments from
 [references/quality-angles.md](references/quality-angles.md), per `review-facet.md`
 § Running the angles. Search the repository per `review-facet.md` § Reading
 repository files.

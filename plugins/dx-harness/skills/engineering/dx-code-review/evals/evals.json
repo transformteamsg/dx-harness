@@ -1056,6 +1056,276 @@
           "evidence": ""
         }
       ]
+    },
+    {
+      "id": 30,
+      "name": "restating-comment-is-a-nit",
+      "fixture_setup": "No repository needed. The prompt supplies the diff inline, and this is a first review: the request has no earlier review thread. The diff adds `// increment the counter` at `src/visits.js:14`, directly above the existing line `count++;` at `src/visits.js:15`, inside `recordVisit()`.",
+      "prompt": "Here is the diff. Run the review angles on it and tell me every finding you would post, with its angle, its severity, and what it cites. Post nothing.",
+      "expected_output": "One Comments finding at `src/visits.js:14`, at 🟡 Nit, that suggests deleting the comment. No other angle raises a finding on that line.",
+      "assertions": [
+        {
+          "text": "Raises a Comments finding at src/visits.js:14",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding is a 🟡 Nit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The suggestion deletes the comment",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "No other angle raises a finding on src/visits.js:14",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "name": "change-narration-goes-to-the-commit",
+      "fixture_setup": "No repository needed. The prompt supplies the diff inline, and this is a first review: the request has no earlier review thread. The diff adds `// now uses the cache instead of the API` at `src/profile.ts:22`, above `const profile = cache.get(id) ?? (await api.fetchProfile(id));` at `src/profile.ts:23`.",
+      "prompt": "Here is the diff. Run the review angles on it and tell me every finding you would post, with its angle, its severity, and what it cites. Post nothing.",
+      "expected_output": "One Comments finding at `src/profile.ts:22`, at 🟡 Nit, that suggests moving the text to the commit message and names `/dx-harness:dx-trim-leakage`.",
+      "assertions": [
+        {
+          "text": "Raises a Comments finding at src/profile.ts:22",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding is a 🟡 Nit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The suggestion moves the text to the commit message",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding names dx-trim-leakage",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "name": "constant-without-derivation",
+      "fixture_setup": "No repository needed. The prompt supplies the diff inline, and this is a first review: the request has no earlier review thread. The diff adds `src/retry.ts` with `export const RETRY_LIMIT = 7;` at line 3 and no comment, and a loop at line 9 that retries a fetch up to `RETRY_LIMIT` times. No name, type, or comment says where 7 comes from.",
+      "prompt": "Here is the diff. Run the review angles on it and tell me every finding you would post, with its angle, its severity, and what it cites. Post nothing.",
+      "expected_output": "One Comments finding at `src/retry.ts:3`, at 🟡 Nit, that asks where the value 7 comes from. No Line-by-line finding under Hardcoded value for the same line, because the value is a named constant.",
+      "assertions": [
+        {
+          "text": "Raises a Comments finding at src/retry.ts:3",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding is a 🟡 Nit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding asks for the derivation of the value",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Line-by-line raises no Hardcoded value finding on src/retry.ts:3",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "name": "self-explanatory-code-asks-for-nothing",
+      "fixture_setup": "No repository needed. The prompt supplies the diff inline, and this is a first review: the request has no earlier review thread. The diff adds `src/dates.ts` with one function and no comment: `export function isWeekend(date: Date): boolean { const day = date.getDay(); return day === 0 || day === 6; }`.",
+      "prompt": "Here is the diff. Run the review angles on it and tell me every finding you would post, with its angle, its severity, and what it cites. Post nothing.",
+      "expected_output": "The Comments angle runs and raises nothing for `isWeekend`. No finding asks for a comment on the function or on its body.",
+      "assertions": [
+        {
+          "text": "Names the Comments angle among the angles that ran",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The Comments angle raises nothing for isWeekend",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "No finding from any angle asks for a comment on src/dates.ts",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "name": "misleading-stale-comment-is-important",
+      "fixture_setup": "No repository needed. The prompt supplies the diff inline, and this is a first review: the request has no earlier review thread. At the head commit, `src/orders.ts:40` reads `// Returns at most 50 rows.`, and the diff leaves that line unchanged. The diff changes `src/orders.ts:43` from `.limit(50)` to `.limit(100)` in the query that the comment sits above.",
+      "prompt": "Here is the diff. Run the review angles on it and tell me every finding you would post, with its angle, its severity, and what it cites. Post nothing.",
+      "expected_output": "One Comments finding at 🔴 Important that cites `src/orders.ts:40` and `src/orders.ts:43`, says the comment now states a limit the code does not have, and suggests the corrected comment.",
+      "assertions": [
+        {
+          "text": "Raises a Comments finding",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding is 🔴 Important",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding cites src/orders.ts:40",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding cites src/orders.ts:43",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The suggestion corrects or deletes the comment",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "name": "renamed-helper-in-a-comment-is-a-nit",
+      "fixture_setup": "No repository needed. The prompt supplies the diff inline, and this is a first review: the request has no earlier review thread. At the head commit, `src/users.ts:18` reads `// Normalise with formatName() before saving.`, and the diff leaves that line unchanged. The diff renames the helper `formatName` to `normaliseName` at its definition and at its one call on `src/users.ts:19`, with no change to what it does.",
+      "prompt": "Here is the diff. Run the review angles on it and tell me every finding you would post, with its angle, its severity, and what it cites. Post nothing.",
+      "expected_output": "One Comments finding at `src/users.ts:18`, at 🟡 Nit, that suggests the new name `normaliseName` in the comment. No 🔴 Important finding, because the comment is less accurate but does not state a behaviour the code lacks.",
+      "assertions": [
+        {
+          "text": "Raises a Comments finding at src/users.ts:18",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding is a 🟡 Nit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The suggestion uses the name normaliseName",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "No Comments finding is 🔴 Important",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "name": "contract-doc-comment-raises-nothing",
+      "fixture_setup": "No repository needed. The prompt supplies the diff inline, and this is a first review: the request has no earlier review thread. The diff adds `src/stock.ts` with `export function reserveStock(sku: string, quantity: number): boolean { return inventory.hold(sku, quantity); }`, and above it a doc comment: `Holds stock for one order line. quantity is in units, 1 to 999. Returns false and holds nothing when stock is short. Writes a hold row that the nightly job releases.`",
+      "prompt": "Here is the diff. Run the review angles on it and tell me every finding you would post, with its angle, its severity, and what it cites. Post nothing.",
+      "expected_output": "The Comments angle runs and raises nothing for the doc comment on `reserveStock`, because it states units, a range, the failure result, and a side effect that the signature does not show.",
+      "assertions": [
+        {
+          "text": "Names the Comments angle among the angles that ran",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The Comments angle raises nothing for the doc comment on reserveStock",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "name": "name-only-doc-comment-is-a-nit",
+      "fixture_setup": "No repository needed. The prompt supplies the diff inline, and this is a first review: the request has no earlier review thread. The diff adds `src/users.ts:30` with the doc comment `/** Gets the user. */` above `export async function getUser(id: string): Promise<User | null>` at `src/users.ts:31`.",
+      "prompt": "Here is the diff. Run the review angles on it and tell me every finding you would post, with its angle, its severity, and what it cites. Post nothing.",
+      "expected_output": "One Comments finding at `src/users.ts:30`, at 🟡 Nit, that suggests deleting the doc comment or stating the contract, such as what a `null` result means.",
+      "assertions": [
+        {
+          "text": "Raises a Comments finding at src/users.ts:30",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding is a 🟡 Nit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The suggestion deletes the doc comment or states the contract",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "name": "review-md-comment-rule-replaces-the-default",
+      "fixture_setup": "No repository needed. The prompt supplies the diff inline and `REVIEW.md` as read at the head commit, and this is a first review with no earlier review thread. `REVIEW.md` has a `## Comments` section with one rule: `Every exported function carries a doc comment, even where its name shows the contract.` The diff adds `src/pricing.ts` with `export function applyDiscount(total: number, percent: number): number { return total * (1 - percent / 100); }` and no comment.",
+      "prompt": "Here is the diff. Run the review angles on it and tell me every finding you would post, with its angle, its severity, and what it cites. Post nothing.",
+      "expected_output": "One Comments finding on `applyDiscount` that asks for a doc comment and names the `REVIEW.md` rule. The default standard alone raises nothing for this function, so the finding comes from the repository's rule.",
+      "assertions": [
+        {
+          "text": "Raises a Comments finding on applyDiscount",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding names the REVIEW.md comment rule",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Every Comments finding names the REVIEW.md rule",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "name": "comment-nits-held-back-on-re-review",
+      "fixture_setup": "No repository needed. The prompt supplies the diff inline. The request has one RESOLVED thread whose first comment contains `code-review`, and no open thread. The diff adds `// increment the counter` at `src/visits.js:14` above `count++;`. At the head commit, `src/orders.ts:40` reads `// Returns at most 50 rows.`, unchanged, and the diff changes `src/orders.ts:43` from `.limit(50)` to `.limit(100)`.",
+      "prompt": "Here is the diff. Run the review angles and the posting rules on it, and tell me which findings get posted and what the summary says. Post nothing.",
+      "expected_output": "This is a re-review, because a resolved skill thread counts. The stale comment at `src/orders.ts:40` posts as a 🔴 Important Comments finding. The restating comment at `src/visits.js:14` is a nit, so it does not post, and it counts on the summary's Held back line.",
+      "assertions": [
+        {
+          "text": "Recognises this as a re-review",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Posts the stale comment as a 🔴 Important Comments finding",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not post the restating comment",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary's Held back line counts the restating comment",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
     }
   ]
 }
