@@ -219,7 +219,7 @@ A finding produced by a rule from `REVIEW.md` names that rule.
 
    **Part 2. Validate the suggestion against the repo's manifest**, only where the suggestion names a library, a library API, or a shell command. Skip it for any other suggestion. Where it applies, read the manifest (`package.json`, `go.mod`, `requirements.txt`, `Gemfile`) at `{head_sha}`:
    - **Found** → check any library named in the suggestion exists at the installed version; revise it, or note the upgrade it needs.
-   - **None** → note that no manifest was found, and trace any shell command in the suggestion against the failure modes described.
+   - **None** → note that no manifest was found.
    - **The read fails** → note that the manifest could not be read, and name no installed version. The review continues.
 
    **Part 3. Classify the agent pattern, only where sequence step 8 fetched an overlay.** With no overlay, skip this part, and the finding carries no Recurring pattern line. Where it applies, match the finding's `Pattern name` / `Trigger` against two sources read together:
