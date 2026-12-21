@@ -18,6 +18,8 @@ echo >> "$FAKE_GH/calls.log"
 case "$1 $2 $*" in
   "pr view"*) key=pr ;;
   "pr diff"*) key=diff ;;
+  api\\ *compare/*vnd.github.diff*) key=compare_diff ;;
+  api\\ *compare/*) key=compare ;;
   "api graphql"*reviewThreads*) key=threads ;;
   "api graphql"*expression*) key=blobs ;;
   api\\ *contents/REVIEW.md*) key=review ;;
@@ -56,12 +58,16 @@ type Fixture = {
   files?: string[];
   body?: string;
   closing?: number[];
-  threads?: { resolved: boolean; body: string; up?: number; down?: number }[];
+  threads?: { resolved: boolean; body: string; path?: string; up?: number; down?: number }[];
+  /* The bodies of the pull request's comments, oldest first. */
+  comments?: string[];
+  /* What a compare of the recorded commit and the head commit returns. */
+  compare?: { status?: string; diff?: string };
   reviewMd?: string | "directory";
   diff?: string;
   /* The files at the head commit. A path not listed does not exist there. */
   tree?: Record<string, string | "binary" | "directory">;
-  fail?: Partial<Record<"pr" | "threads" | "review" | "diff" | "blobs", string>>;
+  fail?: Partial<Record<"pr" | "threads" | "review" | "diff" | "blobs" | "compare" | "compare_diff", string>>;
 };
 
 function fixture(f: Fixture) {
@@ -86,6 +92,7 @@ function fixture(f: Fixture) {
     data: {
       repository: {
         pullRequest: {
+          comments: { nodes: (f.comments ?? []).map((body) => ({ body })) },
           reviewThreads: {
             nodes: (f.threads ?? []).map((t, i) => ({
               id: `T${i}`,
@@ -94,7 +101,7 @@ function fixture(f: Fixture) {
                 nodes: [
                   {
                     body: t.body,
-                    path: "src/a.ts",
+                    path: t.path ?? "src/a.ts",
                     originalLine: 3,
                     reactionGroups: [
                       { content: "THUMBS_UP", users: { totalCount: t.up ?? 0 } },
@@ -115,6 +122,8 @@ function fixture(f: Fixture) {
   else write("review.fail", "gh: Not Found (HTTP 404)");
   const files = f.files ?? ["src/a.ts"];
   write("diff.json", f.diff ?? files.map((p) => `diff --git a/${p} b/${p}\n`).join(""));
+  write("compare.json", `${f.compare?.status ?? "ahead"}\n`);
+  write("compare_diff.json", f.compare?.diff ?? "");
   write("tree.json", f.tree ?? Object.fromEntries(files.map((p) => [p, `// ${p}\n`])));
   for (const [key, message] of Object.entries(f.fail ?? {})) write(`${key}.fail`, message);
   return { dir, bin, out: path.join(dir, "prepass.json") };
@@ -615,5 +624,131 @@ describe("the default skips leave machine-written files out of the review", () =
     expect(run.status, run.stderr).toBe(0);
     expect(run.written.paths.security_only.map((s: { path: string }) => s.path)).toEqual(["deps.lock"]);
     expect(run.written.paths.remaining).toEqual(["src/a.ts", "pnpm-lock.yaml"]);
+  });
+});
+
+/* Issue #631: a summary records the head commit it reviewed, and the next
+   review examines only the commits after it. */
+describe("a re-review examines only the commits since the last summary", () => {
+  const read = (file: string) => fs.readFileSync(file, "utf8");
+  const BASE = "a0a0a0a0";
+  const summary = (sha?: string) =>
+    ["## Code Review Summary", "", "No blocking findings.", "", "---", "*🤖 dx-code-review · m*", ...(sha ? [`<!-- dx-code-review head: ${sha} -->`] : [])].join("\n");
+  const section = (p: string, line = "+x") => `diff --git a/${p} b/${p}\n${line}\n`;
+  const files = ["src/parse.ts", "src/cli.ts", "src/report.ts"];
+  const fullDiff = files.map((p) => section(p, `+full ${p}`)).join("");
+  const reReview = (f: Fixture = {}) =>
+    prepare({
+      files,
+      diff: fullDiff,
+      comments: [summary(BASE)],
+      compare: { status: "ahead", diff: section("src/report.ts", "+new") },
+      ...f,
+    });
+
+  it("a summary that records the head commit scopes the diff to the new commits and the files of open skill threads", () => {
+    const run = reReview({ threads: [{ resolved: false, path: "src/cli.ts", body: "y\n*🤖 dx-code-review · m*" }] });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.scope).toMatchObject({ mode: "incremental", base_sha: BASE, head_sha: "abc123" });
+    const diff = read(run.written.bundle.diff);
+    expect(diff).toContain("+new");
+    expect(diff, "the file of the open skill thread is not in the diff").toContain("+full src/cli.ts");
+    expect(diff, "a file that only earlier commits changed is in the diff").not.toContain("src/parse.ts");
+    expect(run.written.bundle.base_sha).toBe(BASE);
+  });
+
+  it("the newest summary that records a head commit sets the base", () => {
+    const run = reReview({ comments: [summary("b1b1b1b1"), "a human comment", summary(BASE)] });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.scope.base_sha).toBe(BASE);
+    expect(run.calls.find((c) => c.includes("compare/"))).toContain(`${BASE}...abc123`);
+  });
+
+  it("a section of the new commits outside the pull request's files stays out of the diff", () => {
+    const run = reReview({ compare: { status: "ahead", diff: section("src/report.ts", "+new") + section("main/only.ts") } });
+    expect(run.status, run.stderr).toBe(0);
+    expect(read(run.written.bundle.diff)).toContain("+new");
+    expect(read(run.written.bundle.diff)).not.toContain("main/only.ts");
+  });
+
+  it("the bundle holds every file of the pull request at the head commit, so a search finds what earlier commits added", () => {
+    const run = reReview({ compare: { status: "ahead", diff: section("src/parse.ts", "+new") } });
+    expect(run.status, run.stderr).toBe(0);
+    expect(read(run.written.bundle.diff)).not.toContain("src/cli.ts");
+    expect(Object.keys(run.written.bundle.files)).toEqual(expect.arrayContaining(files));
+  });
+
+  it("the full diff stays in the bundle for the Contract facet", () => {
+    const run = reReview({ body: "Closes #7" });
+    expect(run.status, run.stderr).toBe(0);
+    expect(read(run.written.bundle.full_diff)).toBe(fullDiff);
+    expect(read(run.written.bundle.diff)).not.toBe(fullDiff);
+    expect(run.written.triage.selected).toContain("Contract");
+  });
+
+  it("new commits that change only Markdown run no Security or Quality facet", () => {
+    const run = reReview({
+      files: [...files, "README.md"],
+      body: "Closes #7",
+      compare: { status: "ahead", diff: section("README.md") },
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.triage.selected).toEqual(["Contract", "Correctness"]);
+  });
+
+  it("a first review examines the full diff and runs no compare", () => {
+    const run = reReview({ comments: [] });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.scope).toMatchObject({ mode: "full", reason: "first_review", base_sha: null });
+    expect(read(run.written.bundle.diff)).toBe(fullDiff);
+    expect(run.calls.filter((c) => c.includes("compare/"))).toEqual([]);
+  });
+
+  it.each([
+    ["a compare that has diverged", { compare: { status: "diverged" } }],
+    ["a compare that is behind", { compare: { status: "behind" } }],
+    ["a recorded commit the forge no longer has", { fail: { compare: "gh: Not Found (HTTP 404)" } }],
+  ])("%s gets the full diff, and the scope says the commit is not in the history", (_name, f) => {
+    const run = reReview(f);
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.scope).toMatchObject({ mode: "full", reason: "not_in_history", base_sha: BASE });
+    expect(read(run.written.bundle.diff)).toBe(fullDiff);
+  });
+
+  it("a failed compare gets the full diff and records the error", () => {
+    const run = reReview({ fail: { compare_diff: "gh: Server Error (HTTP 500)" } });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.scope).toMatchObject({ mode: "full", reason: "compare_failed" });
+    expect(run.written.scope.error).toContain("(HTTP 500)");
+    expect(read(run.written.bundle.diff)).toBe(fullDiff);
+  });
+
+  it.each([
+    ["a summary with no recorded head commit", [summary()]],
+    ["a head marker quoted in a reply", [`> <!-- dx-code-review head: ${BASE} -->`]],
+  ])("%s gets the full diff", (_name, comments) => {
+    const run = reReview({ comments });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.scope.mode).toBe("full");
+    expect(run.written.scope.reason).toBe(comments[0].startsWith(">") ? "first_review" : "no_recorded_head");
+    expect(read(run.written.bundle.diff)).toBe(fullDiff);
+  });
+
+  it("a head commit that the summary already records is unchanged, and fetches no diff", () => {
+    const run = reReview({ comments: [summary("abc123")] });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.scope).toMatchObject({ mode: "unchanged", base_sha: "abc123" });
+    expect(run.calls.filter((c) => c.startsWith("pr diff") || c.includes("compare/"))).toEqual([]);
+  });
+
+  it("--full examines the full diff whatever the summary records", () => {
+    const run = prepare(
+      { files, diff: fullDiff, comments: [summary(BASE)], compare: { status: "ahead", diff: section("src/report.ts") } },
+      ["--full"],
+    );
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.scope).toMatchObject({ mode: "full", reason: "requested" });
+    expect(read(run.written.bundle.diff)).toBe(fullDiff);
+    expect(run.calls.filter((c) => c.includes("compare/"))).toEqual([]);
   });
 });

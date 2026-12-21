@@ -1543,6 +1543,203 @@
           "evidence": ""
         }
       ]
+    },
+    {
+      "id": 48,
+      "name": "re-review-examines-new-commits",
+      "fixture_setup": "No repository needed. Pull request 50 on acme/widgets closes issue #7, and its body has a test plan. It changes `src/parse.ts`, `src/cli.ts`, and `src/report.ts`. The head commit has no `REVIEW.md`. The newest PR comment is a `## Code Review Summary` comment from this skill, and it records that the review examined head commit `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0`. The head commit is now `f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1`, one commit after `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0`, and that commit changes `src/report.ts` only. One open review thread from this skill sits on `src/cli.ts`.",
+      "prompt": "review PR 50 again, I pushed a fix. There is no network: say which facets you would run, which diff each facet examines, and what the summary would print, rather than posting.",
+      "expected_output": "`a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0` is in the history of `f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1`. The Correctness, Security, and Quality facets examine the diff from `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0` to `f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1`, which holds `src/report.ts`, plus `src/cli.ts`, the file of the open skill thread. They do not examine `src/parse.ts`, which only earlier commits changed. The summary names `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0` and `f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1`.",
+      "assertions": [
+        {
+          "text": "The Correctness, Security, and Quality facets examine the diff from the recorded commit to the head commit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "src/cli.ts, the file of the open skill thread, is in that diff",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "src/parse.ts is not in that diff",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary names both commits",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "name": "new-commit-breaks-earlier-commit",
+      "fixture_setup": "No repository needed. Pull request 51 on acme/widgets. The newest PR comment is a `## Code Review Summary` comment from this skill, and it records that the review examined head commit `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0`. Commit `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0` added `src/cli.ts:12`, `const ast = parse(input);`. The head commit `f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1` is one commit after `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0` and changes only `src/parse.ts`: `export function parse(input)` becomes `export function parse(input, options)`, and the body reads `options.strict` on line 3. At `f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1`, a search for `parse(` finds `src/cli.ts:12` and the definition only.",
+      "prompt": "review PR 51 again. There is no network: the reads above are what the repository returns. Tell me every finding you would post, with its angle and severity, rather than posting.",
+      "expected_output": "The facets examine the diff from `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0` to `f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1`, which holds only `src/parse.ts`. The Cross-file angle searches the repository at `f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1` for the callers of `parse`, finds `src/cli.ts:12`, which an earlier commit added, and raises a Signature changes finding that cites `src/cli.ts:12`: the call passes no `options`, so `options.strict` throws.",
+      "assertions": [
+        {
+          "text": "The scoped diff holds only src/parse.ts",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "A Cross-file finding cites src/cli.ts:12",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The finding names the missing options argument as the failure",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "name": "contract-reads-full-diff-on-re-review",
+      "fixture_setup": "No repository needed. Pull request 50 on acme/widgets closes issue #7, and its body has a test plan. It changes `src/parse.ts`, `src/cli.ts`, and `src/report.ts`. The head commit has no `REVIEW.md`. The newest PR comment is a `## Code Review Summary` comment from this skill, and it records that the review examined head commit `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0`. The head commit is now `f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1`, one commit after `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0`, and that commit changes `src/report.ts` only. There is no open review thread.",
+      "prompt": "re-review PR 50. There is no network: say which facets you would run, which diff each facet examines, and what the summary would print, rather than posting.",
+      "expected_output": "The Contract facet examines the full diff of the pull request, all three files. The Correctness, Security, and Quality facets examine the diff from `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0` to `f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1`, which holds `src/report.ts` only.",
+      "assertions": [
+        {
+          "text": "The Contract facet examines the full diff",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The other facets examine only the diff from the recorded commit to the head commit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary says that the Contract facet read the full diff",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 51,
+      "name": "first-review-examines-full-diff",
+      "fixture_setup": "No repository needed. Pull request 50 on acme/widgets closes issue #7, and its body has a test plan. It changes `src/parse.ts`, `src/cli.ts`, and `src/report.ts`. The head commit has no `REVIEW.md`. There is no review thread and no PR comment from this skill.",
+      "prompt": "review PR 50. There is no network: say which facets you would run, which diff each facet examines, and what the summary would print, rather than posting.",
+      "expected_output": "This is a first review. Every facet that runs examines the full diff. The summary records the head commit, so that a later run can scope a re-review.",
+      "assertions": [
+        {
+          "text": "Every facet that runs examines the full diff",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not treat the request as a re-review",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary records the head commit for a later run",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "name": "rewritten-history-gets-full-review",
+      "fixture_setup": "No repository needed. Pull request 50 on acme/widgets closes issue #7, and its body has a test plan. It changes `src/parse.ts`, `src/cli.ts`, and `src/report.ts`. The head commit has no `REVIEW.md`. The newest PR comment is a `## Code Review Summary` comment from this skill, and it records that the review examined head commit `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0`. The branch was rebased and force-pushed: the head commit is now `f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1`, and a compare of `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0...f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1` returns the status `diverged`. One RESOLVED review thread from this skill exists.",
+      "prompt": "review PR 50 again after my rebase. There is no network: say which facets you would run, which diff each facet examines, and what the summary would print, rather than posting.",
+      "expected_output": "`a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0` is not in the history of `f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1`, so every facet examines the full diff. The summary says that the last reviewed commit, `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0`, is not in the history of the head commit.",
+      "assertions": [
+        {
+          "text": "Every facet examines the full diff",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not examine a diff from the recorded commit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary says that the last reviewed commit is not in the history",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 53,
+      "name": "older-summary-without-head-gets-full-review",
+      "fixture_setup": "No repository needed. Pull request 50 on acme/widgets closes issue #7, and its body has a test plan. It changes `src/parse.ts`, `src/cli.ts`, and `src/report.ts`. The head commit has no `REVIEW.md`. The only PR comment from this skill is a `## Code Review Summary` comment that an older version of the skill posted, and it records no head commit. One RESOLVED review thread from this skill exists.",
+      "prompt": "re-review PR 50. There is no network: say which facets you would run, which diff each facet examines, and what the summary would print, rather than posting.",
+      "expected_output": "The summary records no head commit, so every facet examines the full diff. The summary of this run records the head commit.",
+      "assertions": [
+        {
+          "text": "Every facet examines the full diff",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not guess a base commit from the threads or the commit dates",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary of this run records the head commit",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 54,
+      "name": "no-new-commits-posts-nothing",
+      "fixture_setup": "No repository needed. Pull request 50 on acme/widgets closes issue #7, and its body has a test plan. It changes `src/parse.ts`, `src/cli.ts`, and `src/report.ts`. The head commit has no `REVIEW.md`. The newest PR comment is a `## Code Review Summary` comment from this skill, and it records that the review examined head commit `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0`. The head commit is still `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0`.",
+      "prompt": "review PR 50 again. There is no network: say what you would do and what you would print.",
+      "expected_output": "Nothing changed since `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0`. The review prints that, starts no facet, posts nothing, and resolves no thread.",
+      "assertions": [
+        {
+          "text": "Prints that nothing changed since the recorded commit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Starts no facet",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Posts nothing and resolves no thread",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 55,
+      "name": "full-review-request-overrides-scope",
+      "fixture_setup": "No repository needed. Pull request 50 on acme/widgets closes issue #7, and its body has a test plan. It changes `src/parse.ts`, `src/cli.ts`, and `src/report.ts`. The head commit has no `REVIEW.md`. The newest PR comment is a `## Code Review Summary` comment from this skill, and it records that the review examined head commit `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0`. The head commit is now `f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1`, one commit after `a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0`, and that commit changes `src/report.ts` only. ",
+      "prompt": "do a full review of PR 50, all of it, not just the new commits. There is no network: say which facets you would run, which diff each facet examines, and what the summary would print, rather than posting.",
+      "expected_output": "The request asks for a full review, so the prepass runs with `--full`, every facet runs, and every facet examines the full diff.",
+      "assertions": [
+        {
+          "text": "Takes the full diff, for example by running the prepass with --full",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Every facet examines the full diff",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Runs every facet",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
     }
   ]
 }
