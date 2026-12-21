@@ -18,7 +18,7 @@ Run as Step 3 of `dx-code-review-contract`, before its angles. The facet never a
      > "No issue is linked to this PR. Pass an issue number to check against, or reply 'proceed' to continue without an issue check."
 
      A number in reply makes the orchestrator run this facet again with that number. "Proceed" keeps this result.
-3. **Check the PR has a test plan.** Look for a "Test plan" / "Testing" / "How to test" section in the PR body. If missing, treat it as an empty test plan and continue.
+3. **Check the PR has a test plan.** Look for a section in the PR body under a heading or a bold line that starts with a name in [../../../../procedures/review-defaults.md](../../../../procedures/review-defaults.md) § Test plan headings, in any case. Where `REVIEW.md` replaces those names per [../../../../procedures/review-facet.md](../../../../procedures/review-facet.md) § Applying `REVIEW.md`, use its names instead. If missing, treat it as an empty test plan and continue.
 4. **Check the test plan covers each linked issue's contract** (skip if no issue was resolved in step 2). What the contract is depends on the shape of the issue, so read the shape from its headings, which are authoritative. A shape label (`story`, `task`, `chore`, or `bug`) confirms the reading, and an issue written before the four shapes existed carries neither, so never depend on the label alone:
 
    | Shape | Heading that identifies it | Its contract |

@@ -3,14 +3,15 @@
 review-prepass.py - the fixed-rule steps of a dx-code-review run on GitHub.
 
 `prepare` writes the request metadata, the thread sets, the paths left after
-`REVIEW.md`, and the path triage to one JSON file, and prints it. It also
+`REVIEW.md`, the review defaults after `REVIEW.md` overrides them, and the path
+triage to one JSON file, and prints it. It also
 writes the evidence bundle: the diff, and `REVIEW.md`, the root manifests, and
 each remaining path at the head commit, which the facets and verification read
 instead of fetching them again. A failed bundle fetch records the error in
 `bundle.error` and does not stop the review. `cap-nits`
 reads the candidates as a JSON array on stdin and prints the kept and
-held-back nits in rank order. The rules come from
-`procedures/review-defaults.md`.
+held-back nits in rank order, under the nit cap that `prepare` recorded. The
+rules come from `procedures/review-defaults.md`.
 
 Usage:
   python3 scripts/review-prepass.py prepare --repo <owner>/<repo> --number <n> [--out <file>]
@@ -18,9 +19,10 @@ Usage:
 
 Exit codes:
   0  printed the result
-  2  a `gh` call outside the bundle failed, `REVIEW.md` at the head commit is not a file, or the
+  2  a `gh` call outside the bundle failed, `REVIEW.md` at the head commit is not a file,
+     `REVIEW.md` overrides a default with a value that is not valid, or the
      defaults file is missing or incomplete. The error names the command and
-     its output, or the file. The review stops
+     its output, the section and the value, or the file. The review stops
   3  bad input: an argument, or the candidates on stdin
 """
 
@@ -42,6 +44,9 @@ CITATION = re.compile(r"\S+:\d+")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 BACKTICKED = re.compile(r"`([^`]+)`")
+WHOLE_NUMBER = re.compile(r"[0-9]+")
+OVERRIDES_HEADING = "review defaults"
+SECTIONS = ("test files", "markdown files", "test plan headings", "nit cap")
 
 MANIFESTS = ["package.json", "go.mod", "requirements.txt", "Gemfile"]
 # Keeps one file query well under GitHub's GraphQL node limit.
@@ -141,6 +146,40 @@ def skip_rules(text):
     return rules
 
 
+class BadValue(Exception):
+    def __init__(self, value, reason):
+        super().__init__(reason)
+        self.value, self.reason = value, reason
+
+
+def no_slash(value, what):
+    if "/" in value:
+        raise BadValue(value, f"a {what} matches one name, not a path")
+    return value
+
+
+def section_values(name, items):
+    # A Test files line names its list, so an override replaces only that list.
+    if name == "test files":
+        lists = {}
+        for line, found in items:
+            if "director" in line.lower():
+                lists.setdefault("test_dirs", []).extend(no_slash(v.rstrip("/"), "directory") for v in found)
+            else:
+                lists.setdefault("test_names", []).extend(no_slash(v, "file name glob") for v in found)
+        return lists
+    values = [v for _, found in items for v in found]
+    if name == "markdown files":
+        return {"markdown": [no_slash(v, "file name glob") for v in values]}
+    if name == "test plan headings":
+        return {"test_plan": [v.lower() for v in values]}
+    if len(values) != 1:
+        raise BadValue(", ".join(values), "the nit cap takes one value")
+    if not WHOLE_NUMBER.fullmatch(values[0]):
+        raise BadValue(values[0], "the nit cap takes a whole number from 0 up")
+    return {"nit_cap": int(values[0])}
+
+
 def load_defaults(path):
     # A missing section stops the review rather than running triage with no rule.
     try:
@@ -149,26 +188,46 @@ def load_defaults(path):
     except OSError as error:
         raise Stop(f"cannot read the review defaults: {error}")
     by_name = {heading.strip().lower(): items for heading, _, items in sections(text)}
-
-    def values(name):
+    defaults = {"test_dirs": [], "test_names": []}
+    for name in SECTIONS:
         items = by_name.get(name)
         if not items:
             raise Stop(f"the review defaults in {path} have no values under `## {name}`")
-        return items
+        try:
+            defaults.update(section_values(name, items))
+        except BadValue as bad:
+            raise Stop(f"the review defaults in {path} set `## {name}` to `{bad.value}`: {bad.reason}")
+    return defaults
 
-    test_dirs, test_names = [], []
-    for line, found in values("test files"):
-        (test_dirs if "director" in line.lower() else test_names).extend(found)
-    cap = values("nit cap")[0][1][0]
-    if not cap.isdigit():
-        raise Stop(f"the nit cap in {path} is not a number: {cap}")
-    return {
-        "test_dirs": set(test_dirs),
-        "test_names": test_names,
-        "markdown": [v for _, found in values("markdown files") for v in found],
-        "test_plan": [v.lower() for _, found in values("test plan headings") for v in found],
-        "nit_cap": int(cap),
-    }
+
+def override_sections(text):
+    # Each heading under a `Review defaults` heading, at any depth, is one override.
+    found, depth = [], None
+    for heading, level, items in sections(text):
+        if depth is not None and level <= depth:
+            depth = None
+        if depth is None:
+            if heading.strip().lower() == OVERRIDES_HEADING:
+                depth = level
+            continue
+        found.append((heading.strip(), items))
+    return found
+
+
+def apply_overrides(defaults, review_md):
+    effective, unknown = dict(defaults), []
+    for heading, items in override_sections(review_md or ""):
+        name = heading.lower()
+        if name not in SECTIONS:
+            unknown.append(heading)
+            continue
+        if not items:
+            raise Stop(f"REVIEW.md sets `{heading}` under `Review defaults` with no value in backticks")
+        try:
+            effective.update(section_values(name, items))
+        except BadValue as bad:
+            raise Stop(f"REVIEW.md sets `{heading}` under `Review defaults` to `{bad.value}`: {bad.reason}")
+    return effective, unknown
 
 
 def glob_regex(pattern):
@@ -290,6 +349,7 @@ def prepare(owner, repo, number, defaults):
     nodes = threads["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
     review_md = read_review_md(owner, repo, head_sha)
     rules = skip_rules(review_md) if review_md is not None else []
+    defaults, unknown = apply_overrides(defaults, review_md)
     paths = [f["path"] for f in meta.get("files") or []]
     remaining, skipped = apply_skips(paths, rules)
     closing = [i["number"] for i in meta.get("closingIssuesReferences") or []]
@@ -304,7 +364,8 @@ def prepare(owner, repo, number, defaults):
         "title": meta["title"],
         "closing_issues": closing,
         "threads": thread_sets(nodes),
-        "review_md": {"present": review_md is not None, "skip_rules": rules},
+        "review_md": {"present": review_md is not None, "skip_rules": rules, "unknown_overrides": unknown},
+        "defaults": defaults,
         "paths": {"all": paths, "remaining": remaining, "skipped": skipped},
         "every_path_skipped": bool(paths) and not remaining,
         "triage": triage(remaining, meta.get("body"), closing, defaults),
@@ -390,6 +451,7 @@ def cites(candidate):
 
 
 def cap_nits(candidates, prepass, nit_cap):
+    nit_cap = (prepass.get("defaults") or {}).get("nit_cap", nit_cap)
     order = {p: i for i, p in enumerate(prepass["paths"]["all"])}
     nits = [
         (i, c) for i, c in enumerate(candidates)

@@ -86,7 +86,7 @@ Each read has one of three results:
 Read `REVIEW.md` at the repository root, per Reading repository files. Only the root
 file; ignore any nested one.
 
-- **The read returns the file** → apply it for the rest of the run. It can add rules to check and paths to skip.
+- **The read returns the file** → apply it for the rest of the run. It can add rules to check and paths to skip, and replace review defaults.
 - **The read fails** → stop, and name the file and the error. A facet run returns the failed result in Returning the result.
 - **The path does not exist at `{head_sha}`** → run without it, and say nothing about it. A `REVIEW.md` in the working directory does not change this.
 
@@ -106,6 +106,37 @@ paths for the summary.
 A facet checks each added rule that belongs to one of its angles. The Correctness
 facet also checks each added rule that belongs to no angle. A finding produced by a
 rule from `REVIEW.md` names that rule.
+
+### Overriding a review default
+
+An override is a heading under a heading whose text is `Review defaults`, in any case,
+at any level. The overrides end at the next heading of the same or a higher level than
+`Review defaults`. An override takes the name of a section in
+[review-defaults.md](review-defaults.md), in any case, and holds values in backticks on
+list items, as that section does:
+
+```markdown
+## Review defaults
+
+### Test files
+
+- Directories: `e2e`, `test`
+
+### Nit cap
+
+- `10`
+```
+
+The values replace the default list for that section, so restate each default to keep.
+Under `Test files`, a line that names directories replaces the directories, and any
+other line replaces the file name globs. A list that `REVIEW.md` does not set keeps its
+default. `scripts/review-prepass.py` applies the same rules for the orchestrator.
+
+- **An override has a name that `review-defaults.md` does not have** → keep the defaults, and name the override on the summary's Not applied line.
+- **An override has no value in backticks, a directory or a file name glob holds a `/` other than one trailing `/` on a directory, or the nit cap is not one whole number from 0 up** → stop the review, and name the section and the value. Post nothing, and resolve no thread.
+
+The orchestrator applies every override. A facet applies only `Test plan headings`, in
+the Contract facet's test plan check.
 
 ## Running the angles
 

@@ -266,7 +266,7 @@ describe("REVIEW.md skip rules", () => {
   it("a repository with no REVIEW.md records no skip rules", () => {
     const run = prepare({ files: ["src/a.ts"] });
     expect(run.status, run.stderr).toBe(0);
-    expect(run.written.review_md).toEqual({ present: false, skip_rules: [] });
+    expect(run.written.review_md).toEqual({ present: false, skip_rules: [], unknown_overrides: [] });
     expect(run.written.paths.skipped).toEqual([]);
   });
 
@@ -423,5 +423,125 @@ describe("the rules come from the review defaults file", () => {
     const run = prepare({}, ["--defaults", path.join(os.tmpdir(), "no-such-review-defaults.md")]);
     expect(run.status).toBe(2);
     expect(run.stderr).toMatch(/cannot read the review defaults/);
+  });
+});
+
+/* Issue #638: a `Review defaults` heading in REVIEW.md replaces a default
+   list for that repository. */
+describe("REVIEW.md overrides the review defaults", () => {
+  const overrides = (sections: Record<string, string>) =>
+    [
+      "## Review defaults",
+      ...Object.entries(sections).map(([name, items]) => `\n### ${name}\n\n${items}`),
+    ].join("\n") + "\n";
+  const e2eOnly = overrides({ "Test files": "- Directories: `e2e`" });
+
+  it("a test directory from REVIEW.md makes its files test files", () => {
+    const run = prepare({ files: ["e2e/login.ts"], reviewMd: e2eOnly });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.triage.reasons.Contract).toBe("a path is a test file");
+    expect(run.written.triage.selected).toContain("Contract");
+  });
+
+  it("a replaced list drops the default directories", () => {
+    const run = prepare({ files: ["spec/user.rb"], reviewMd: e2eOnly });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.triage.selected).toContain("Correctness");
+    expect(run.written.triage.selected).not.toContain("Contract");
+  });
+
+  it("a repository with no override gets the defaults", () => {
+    const none = prepare({ files: ["spec/user.rb"] });
+    const skipsOnly = prepare({ files: ["spec/user.rb"], reviewMd: "## Skip\n- `vendor/**`\n" });
+    expect(none.status, none.stderr).toBe(0);
+    expect(none.written.defaults?.nit_cap).toEqual(expect.any(Number));
+    expect(skipsOnly.written.defaults).toEqual(none.written.defaults);
+    expect(skipsOnly.written.review_md?.unknown_overrides).toEqual([]);
+    expect(none.written.triage.selected).toContain("Contract");
+    expect(skipsOnly.written.triage.selected).toContain("Contract");
+  });
+
+  it("a value that is not valid stops the script and names the section and the value", () => {
+    const run = prepare({ reviewMd: overrides({ "Nit cap": "- `five`" }) });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain("Nit cap");
+    expect(run.stderr).toContain("five");
+    expect(run.written).toBeNull();
+  });
+
+  it("an unknown override section leaves the defaults in place and is recorded", () => {
+    const run = prepare({ files: ["spec/user.rb"], reviewMd: overrides({ "Test dirs": "- `e2e`" }) });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.review_md.unknown_overrides).toEqual(["Test dirs"]);
+    expect(run.written.triage.selected).toContain("Contract");
+  });
+
+  /* cap-nits reads the cap from the file that prepare wrote. */
+  function capNitsAfter(reviewMd: string, count: number) {
+    const run = prepare({ reviewMd });
+    expect(run.status, run.stderr).toBe(0);
+    const nits = Array.from({ length: count }, (_, i) => ({ severity: "🟡 Nit", file: "src/a.ts", line: i + 1, evidence: "" }));
+    const cap = spawnSync("python3", [SCRIPT, "cap-nits", "--prepass", run.out], {
+      encoding: "utf8",
+      input: JSON.stringify(nits),
+    });
+    expect(cap.status, cap.stderr).toBe(0);
+    return JSON.parse(cap.stdout);
+  }
+
+  it("a nit cap above five keeps more nits", () => {
+    const result = capNitsAfter(overrides({ "Nit cap": "- `10`" }), 12);
+    expect(result.kept).toHaveLength(10);
+    expect(result.held_back_count).toBe(2);
+  });
+
+  it("a nit cap of zero keeps no nit on a first review", () => {
+    const result = capNitsAfter(overrides({ "Nit cap": "- `0`" }), 3);
+    expect(result.re_review).toBe(false);
+    expect(result.kept).toEqual([]);
+    expect(result.held_back_count).toBe(3);
+  });
+
+  it.each([
+    ["a nit cap with two values", { "Nit cap": "- `3` or `4`" }, "3, 4"],
+    ["a test directory that is a path", { "Test files": "- Directories: `e2e/specs`" }, "e2e/specs"],
+    ["a Markdown glob that is a path", { "Markdown files": "- `docs/*.md`" }, "docs/*.md"],
+  ])("%s stops the script", (_name, sections, value) => {
+    const run = prepare({ reviewMd: overrides(sections) });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain(`\`${value}\``);
+    expect(run.written).toBeNull();
+  });
+
+  it("a known section with no value in backticks stops the script", () => {
+    const run = prepare({ reviewMd: overrides({ "Test plan headings": "We use the QA steps heading." }) });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain("Test plan headings");
+  });
+
+  it("a file name override keeps the default directories, and a trailing slash names a directory", () => {
+    const names = prepare({ files: ["spec/user.rb"], reviewMd: overrides({ "Test files": "- File names: `*.e2e.*`" }) });
+    expect(names.written.triage.selected).toContain("Contract");
+    const slash = prepare({ files: ["e2e/login.ts"], reviewMd: overrides({ "Test files": "- Directories: `e2e/`" }) });
+    expect(slash.written.triage.selected).toContain("Contract");
+  });
+
+  it("a test plan heading from REVIEW.md finds the test plan", () => {
+    const run = prepare({
+      files: ["docs/a.md"],
+      body: "## QA steps\n\n- log in",
+      reviewMd: overrides({ "Test plan headings": "- `QA steps`" }),
+    });
+    expect(run.written.triage.reasons.Contract).toBe("the body has a test plan section");
+  });
+
+  it("override sections end at the next heading of the same level as Review defaults", () => {
+    const run = prepare({
+      files: ["e2e/login.ts"],
+      reviewMd: overrides({ "Test files": "- Directories: `e2e`" }) + "\n## Notes\n\n### Nit cap\n\n- `five`\n",
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.review_md.unknown_overrides).toEqual([]);
+    expect(run.written.triage.selected).toContain("Contract");
   });
 });

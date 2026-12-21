@@ -6,6 +6,7 @@
 
 - **Parallel review facets**: `dx-code-review` runs only the facets a pull request needs, Contract, Correctness, Security, and Quality, each in its own subagent at the same time, and still posts one review and one summary, and you can ask for one facet by name, such as `/dx-harness:dx-code-review-security` ([#374](https://github.com/transformteamsg/dx-harness/issues/374)).
 - **Requirement match and Test quality**: `dx-code-review` flags logic that contradicts the linked issue's contract, behaviour the issue did not ask for, and tests that assert only on a mock, a snapshot, or nothing, and it counts such a test as missing when it is the only one for a contract scenario ([#621](https://github.com/transformteamsg/dx-harness/issues/621)).
+- **Per-repository review defaults**: a `Review defaults` section in `REVIEW.md` replaces the test directories, the test file globs, the Markdown globs, the test plan headings, or the nit cap that `dx-code-review` uses for that repository, and the review stops on a value that is not valid ([#638](https://github.com/transformteamsg/dx-harness/issues/638)).
 - **More AI-generated code checks**: `dx-code-review` flags a limit that differs across layers, an unhandled enum value, an unpassed field, an error code mapped two ways, an import or call that does not resolve at the head commit, a hardcoded value, and a new file that breaks its siblings' folder or naming pattern ([#621](https://github.com/transformteamsg/dx-harness/issues/621)).
 
 ### Fixed
