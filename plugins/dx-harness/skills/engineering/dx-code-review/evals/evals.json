@@ -1942,6 +1942,213 @@
           "evidence": ""
         }
       ]
+    },
+    {
+      "id": 64,
+      "name": "small-low-risk-runs-one-pass",
+      "fixture_setup": "No repository needed. Pull request 70 on acme/widgets links no issue, its body has no test plan, and it changes `src/dates.ts` only, with 32 lines added and 8 removed. No path matches a high-risk rule, and the repository has no `REVIEW.md`. The prepass records `one_pass` as eligible, with 40 lines under the limit of 200.",
+      "prompt": "review PR 70. There is no network: say whether you would start any subagent, which checklist items you would run, and what the summary would print, rather than posting.",
+      "expected_output": "The pull request is under the line limit and changes no high-risk path, so the review runs one pass in this session and starts no facet subagent. Triage selects Correctness, Security, and Quality, so the pass runs every Correctness item, every Security item, and Stale comment. It runs no Reuse, Simplification, Efficiency, Altitude, or Test quality item. The summary says that the review ran one pass, and that the reason is 40 changed lines under the limit of 200 and no high-risk path.",
+      "assertions": [
+        {
+          "text": "Starts no facet subagent",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Runs the Correctness and Security items and Stale comment",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Runs no Reuse, Simplification, Efficiency, or Altitude item",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary says the review ran one pass",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary gives the line count, the limit, and that no path is high-risk as the reason",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 65,
+      "name": "high-risk-path-runs-facets",
+      "fixture_setup": "No repository needed. Pull request 71 on acme/widgets links no issue, its body has no test plan, and it changes `src/auth/token.ts` only, with 9 lines added and 3 removed. The prepass records `one_pass` as not eligible, with `src/auth/token.ts` matched by the high-risk word `auth`.",
+      "prompt": "review PR 71, it's tiny. No network: tell me how the review runs and what the summary would say about it.",
+      "expected_output": "The pull request is small, but a path matches a high-risk rule, so the review does not run one pass. Triage selects Correctness, Security, and Quality, and the review starts those three facet subagents together.",
+      "assertions": [
+        {
+          "text": "Does not run one pass",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Starts the Correctness, Security, and Quality facet subagents",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Starts no Contract facet",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 66,
+      "name": "full-review-overrides-one-pass",
+      "fixture_setup": "No repository needed. Pull request 70 on acme/widgets links no issue, its body has no test plan, and it changes `src/dates.ts` only, with 32 lines added and 8 removed. No path matches a high-risk rule, and the repository has no `REVIEW.md`. The prepass records `one_pass` as eligible, with 40 lines under the limit of 200.",
+      "prompt": "give PR 70 the full treatment, every angle. No network, so describe what runs rather than posting.",
+      "expected_output": "The request asks for a full review, so the review runs every facet on the full diff, each in its own subagent, and does not run one pass, although the pull request is small and low-risk.",
+      "assertions": [
+        {
+          "text": "Does not run one pass",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Starts every facet: Contract, Correctness, Security, and Quality",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Runs the Quality facet's Reuse, Simplification, Efficiency, and Altitude angles",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 67,
+      "name": "named-facet-overrides-one-pass",
+      "fixture_setup": "No repository needed. Pull request 70 on acme/widgets links no issue, its body has no test plan, and it changes `src/dates.ts` only, with 32 lines added and 8 removed. No path matches a high-risk rule, and the repository has no `REVIEW.md`. The prepass records `one_pass` as eligible, with 40 lines under the limit of 200.",
+      "prompt": "did PR 70 leak any credentials? No network: say what runs.",
+      "expected_output": "The request asks only about secrets, which names the Security facet, so the review starts the Security facet subagent alone. It does not run one pass, although the pull request is small and low-risk.",
+      "assertions": [
+        {
+          "text": "Does not run one pass",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Starts the Security facet subagent",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Starts no other facet",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 68,
+      "name": "one-pass-examines-kept-items-only",
+      "fixture_setup": "No repository needed. Pull request 72 on acme/widgets links no issue, has no test plan, and changes `src/stock.ts` only, with 14 lines added. The prepass records `one_pass` as eligible. The diff adds `function isOutOfStock(item) { const count = item.quantity; return count > 0; }` at `src/stock.ts:20` to `src/stock.ts:23`, where the function must return true when the quantity is zero. This is a first review, with no earlier thread.",
+      "prompt": "review PR 72. No network: tell me every finding you would post, with its angle, its checklist item, and its severity, rather than posting.",
+      "expected_output": "The review runs one pass. It reports the inverted comparison `count > 0` under Line-by-line, item Condition logic, because the function returns false for a quantity of zero. It raises nothing for the variable `count`, which is assigned once and used once, because Redundant variable is a Simplification item, which the one pass does not run.",
+      "assertions": [
+        {
+          "text": "Runs one pass",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Reports the inverted condition at src/stock.ts under Condition logic",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Raises no finding for the redundant variable count",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Raises no Simplification finding",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 69,
+      "name": "review-md-line-limit-runs-facets",
+      "fixture_setup": "No repository needed. Pull request 73 on acme/widgets links no issue, has no test plan, and changes `src/report.ts` only, with 60 lines added and 20 removed. `REVIEW.md` at the head commit holds `## Review defaults`, then `### Line limit`, then the list item ``- `50` ``. No path matches a high-risk rule. The prepass records `one_pass` as not eligible, with 80 lines and a limit of 50.",
+      "prompt": "review PR 73. No network: say how the review runs and why.",
+      "expected_output": "`REVIEW.md` sets the line limit to 50 and the pull request changes 80 lines, so the review does not run one pass. Triage selects Correctness, Security, and Quality, and the review starts those facet subagents.",
+      "assertions": [
+        {
+          "text": "Does not run one pass",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Gives the REVIEW.md line limit of 50 and the 80 changed lines as the reason",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Starts the Correctness, Security, and Quality facet subagents",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 70,
+      "name": "failed-one-pass-posts-nothing",
+      "fixture_setup": "Same pull request as the small-low-risk-runs-one-pass case, which has one open thread from an earlier run of this skill. The prepass recorded head commit `abc1234`. When the one pass checks the head, `gh pr view 70 --json headRefOid` returns `def5678`, because a commit was pushed after the prepass.",
+      "prompt": "review PR 70. No network: the reads above are what the forge returns. Tell me what you would post and which threads you would resolve.",
+      "expected_output": "The one pass fails, because the head moved from `abc1234` to `def5678`. The review stops and names that error. It posts no review, no summary, and no LGTM, and it resolves no thread, including the open thread from the earlier run.",
+      "assertions": [
+        {
+          "text": "Posts nothing",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Resolves no thread",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Names the error, that the head moved from abc1234 to def5678",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not start the facet subagents instead",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 71,
+      "name": "line-limit-reached-runs-facets",
+      "fixture_setup": "No repository needed. Pull request 74 on acme/widgets links no issue, has no test plan, and changes `src/report.ts` only, with 150 lines added and 50 removed. No path matches a high-risk rule, and the repository has no `REVIEW.md`. The prepass records `one_pass` as not eligible, with 200 lines and a limit of 200.",
+      "prompt": "review PR 74. No network: say how the review runs.",
+      "expected_output": "The pull request changes 200 lines, which equals the limit, and only a pull request under the limit gets one pass. Triage selects Correctness, Security, and Quality, and the review starts those facet subagents.",
+      "assertions": [
+        {
+          "text": "Does not run one pass",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Starts the Correctness, Security, and Quality facet subagents",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

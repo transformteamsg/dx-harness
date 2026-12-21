@@ -15,7 +15,9 @@ instead of fetching them again. A failed bundle fetch records the error in
 records a head commit that is in the history of the current head, the bundle's
 `diff` holds only the commits after it, plus the files of the open skill
 threads, and `full_diff` holds the whole diff. `--full` turns that off. It
-records in `ci` the checklist items that a `CI coverage` section of
+records in `one_pass` whether the request is small and low-risk: its changed
+lines after the skips are under the line limit, and no path matches a
+high-risk rule. It records in `ci` the checklist items that a `CI coverage` section of
 `REVIEW.md` names, with the state of each named check from `gh pr checks`.
 A failed checks call covers no item and does not stop the review. `cap-nits`
 reads the candidates as a JSON array on stdin and prints the kept and
@@ -69,13 +71,19 @@ WHOLE_NUMBER = re.compile(r"[0-9]+")
 OVERRIDES_HEADING = "review defaults"
 SECTIONS = (
     "test files", "markdown files", "test plan headings", "nit cap",
-    "lockfiles", "snapshot files",
+    "lockfiles", "snapshot files", "line limit", "high-risk paths",
 )
-# A section whose lines name either directories or file name globs.
-DIRS_AND_NAMES = {
-    "test files": ("test_dirs", "test_names"),
-    "snapshot files": ("snapshot_dirs", "snapshot_names"),
+# A section whose lines name one of two lists: a line that holds the marker
+# replaces the first list, and any other line replaces the second.
+TWO_LISTS = {
+    "test files": ("director", "test_dirs", "test_names"),
+    "snapshot files": ("director", "snapshot_dirs", "snapshot_names"),
+    "high-risk paths": ("word", "high_risk_words", "high_risk_globs"),
 }
+WHOLE_NUMBERS = {"nit cap": "nit_cap", "line limit": "line_limit"}
+# A capital letter after a lower-case letter starts a word, so `LoginForm`
+# holds `login`, and `OAuthToken` holds `auth`.
+PATH_WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 DIFF_SECTION = re.compile(r"(?m)^(?=diff --git )")
 
 MANIFESTS = ["package.json", "go.mod", "requirements.txt", "Gemfile"]
@@ -280,16 +288,24 @@ def no_slash(value, what):
     return value
 
 
+def list_value(key, value):
+    if key.endswith("_dirs"):
+        return no_slash(value.rstrip("/"), "directory")
+    if key == "high_risk_words":
+        return no_slash(value, "word").lower()
+    if key == "high_risk_globs":
+        return value
+    return no_slash(value, "file name glob")
+
+
 def section_values(name, items):
     # Each line names its list, so an override replaces only that list.
-    if name in DIRS_AND_NAMES:
-        dirs_key, names_key = DIRS_AND_NAMES[name]
+    if name in TWO_LISTS:
+        marker, first_key, second_key = TWO_LISTS[name]
         lists = {}
         for line, found in items:
-            if "director" in line.lower():
-                lists.setdefault(dirs_key, []).extend(no_slash(v.rstrip("/"), "directory") for v in found)
-            else:
-                lists.setdefault(names_key, []).extend(no_slash(v, "file name glob") for v in found)
+            key = first_key if marker in line.lower() else second_key
+            lists.setdefault(key, []).extend(list_value(key, v) for v in found)
         return lists
     values = [v for _, found in items for v in found]
     if name == "markdown files":
@@ -299,12 +315,12 @@ def section_values(name, items):
     if name == "test plan headings":
         return {"test_plan": [v.lower() for v in values]}
     if not values:
-        raise BadValue("None", "the nit cap takes a whole number from 0 up")
+        raise BadValue("None", f"the {name} takes a whole number from 0 up")
     if len(values) != 1:
-        raise BadValue(", ".join(values), "the nit cap takes one value")
+        raise BadValue(", ".join(values), f"the {name} takes one value")
     if not WHOLE_NUMBER.fullmatch(values[0]):
-        raise BadValue(values[0], "the nit cap takes a whole number from 0 up")
-    return {"nit_cap": int(values[0])}
+        raise BadValue(values[0], f"the {name} takes a whole number from 0 up")
+    return {WHOLE_NUMBERS[name]: int(values[0])}
 
 
 def load_defaults(path):
@@ -315,7 +331,7 @@ def load_defaults(path):
     except OSError as error:
         raise Stop(f"cannot read the review defaults: {error}")
     by_name = {heading.strip().lower(): items for heading, _, items in sections(text)}
-    defaults = {key: [] for keys in DIRS_AND_NAMES.values() for key in keys}
+    defaults = {key: [] for _, *keys in TWO_LISTS.values() for key in keys}
     for name in SECTIONS:
         items = by_name.get(name)
         if not items:
@@ -427,6 +443,27 @@ def apply_default_skips(paths, defaults):
         else:
             remaining.append(path)
     return remaining, security_only, skipped
+
+
+def high_risk_rule(path, defaults):
+    words = set(defaults["high_risk_words"])
+    found = (w.lower() for segment in path.split("/") for w in PATH_WORD.findall(segment))
+    word = next((w for w in found if w in words), None)
+    return word or next((g for g in defaults["high_risk_globs"] if glob_regex(g).match(path)), None)
+
+
+def one_pass(files, remaining, security_only, defaults):
+    # A lockfile adds no lines to the count, but its path can still be high-risk.
+    changed = {f["path"]: (f.get("additions") or 0) + (f.get("deletions") or 0) for f in files}
+    lines = sum(changed.get(p, 0) for p in remaining)
+    examined = [*remaining, *(e["path"] for e in security_only)]
+    high_risk = [{"path": p, "rule": rule} for p in examined if (rule := high_risk_rule(p, defaults))]
+    return {
+        "eligible": bool(remaining) and lines < defaults["line_limit"] and not high_risk,
+        "lines": lines,
+        "line_limit": defaults["line_limit"],
+        "high_risk": high_risk,
+    }
 
 
 def has_test_plan(body, defaults):
@@ -600,6 +637,7 @@ def prepare(owner, repo, number, defaults, full=False):
         },
         "every_path_skipped": bool(paths) and not remaining and not security_only,
         "triage": scoped_triage(remaining, security_only, meta.get("body"), closing, defaults, scope),
+        "one_pass": one_pass(meta.get("files") or [], remaining, security_only, defaults),
         "ci": ci,
         "bundle": evidence,
     }

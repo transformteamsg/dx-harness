@@ -5,7 +5,8 @@
 `dx-code-review-quality`. A facet run follows every section in order. The
 orchestrator reads Severity levels and Reading repository files for its own steps,
 and Applying `REVIEW.md` and Applying the default skips on GitLab, where its prepass
-script does not run.
+script does not run. Its one pass reads the sections that
+`dx-code-review/references/one-pass.md` names.
 
 The commands below are GitHub's. For GitLab, use the equivalents in the command map
 and the reviewing section of [pr-mechanics.md](pr-mechanics.md).
@@ -134,11 +135,12 @@ The values replace the default list for that section, so restate each default to
 A list item that reads `None`, with no backticks, sets an empty list, as in
 `- None` or `- Directories: None`. Under `Test files` and `Snapshot files`, a line that
 names directories replaces the directories, and any other line replaces the file name
-globs. A list that `REVIEW.md` does not set keeps its default.
+globs. Under `High-risk paths`, a line that names words replaces the words, and any
+other line replaces the globs. A list that `REVIEW.md` does not set keeps its default.
 `scripts/review-prepass.py` applies the same rules for the orchestrator.
 
 - **An override has a name that `review-defaults.md` does not have** → keep the defaults, and name the override on the summary's Not applied line.
-- **An override has no value in backticks and no `None` item, the nit cap is `None`, a directory or a file name glob holds a `/` other than one trailing `/` on a directory, or the nit cap is not one whole number from 0 up** → stop the review, and name the section and the value. Post nothing, and resolve no thread.
+- **An override has no value in backticks and no `None` item, the nit cap or the line limit is `None` or is not one whole number from 0 up, or a directory, a file name glob, or a high-risk word holds a `/` other than one trailing `/` on a directory** → stop the review, and name the section and the value. Post nothing, and resolve no thread.
 
 The orchestrator applies every override. A facet applies only `Test plan headings`, in
 the Contract facet's test plan check.

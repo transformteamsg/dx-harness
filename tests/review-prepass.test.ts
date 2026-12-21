@@ -58,6 +58,8 @@ print(json.dumps({"data": {"repository": out}}))
 
 type Fixture = {
   files?: string[];
+  /* The lines each file adds and removes. A file not listed adds one line. */
+  changes?: Record<string, [number, number]>;
   body?: string;
   closing?: number[];
   threads?: { resolved: boolean; body: string; path?: string; up?: number; down?: number }[];
@@ -95,7 +97,10 @@ function fixture(f: Fixture) {
     title: "A change",
     body: f.body ?? "",
     closingIssuesReferences: (f.closing ?? []).map((number) => ({ number })),
-    files: (f.files ?? ["src/a.ts"]).map((p) => ({ path: p, additions: 1, deletions: 0 })),
+    files: (f.files ?? ["src/a.ts"]).map((p) => {
+      const [additions, deletions] = f.changes?.[p] ?? [1, 0];
+      return { path: p, additions, deletions };
+    }),
   });
   write("threads.json", {
     data: {
@@ -406,6 +411,8 @@ function defaultsFile(overrides: { markdown?: string; cap?: string; omit?: strin
     "Nit cap": `- \`${overrides.cap ?? "2"}\``,
     Lockfiles: "- `deps.lock`",
     "Snapshot files": "- Directories: `__golden__`\n- File names: `*.golden`",
+    "Line limit": "- `200`",
+    "High-risk paths": "- Words: `auth`\n- Globs: `Dockerfile`",
   };
   const body = Object.entries(parts)
     .filter(([name]) => name !== overrides.omit)
@@ -868,5 +875,84 @@ describe("CI coverage skips the checklist items that a passed check covers", () 
     expect(run.written.ci.checks).toBe("unread");
     expect(run.written.ci.error).toContain("(HTTP 403)");
     expect(run.written.ci.covered).toEqual([]);
+  });
+});
+
+/* Issue #634: a small pull request that changes no high-risk path gets one
+   short review pass in place of the facet subagents. */
+describe("the prepass decides whether one pass replaces the facets", () => {
+  const small = (f: Fixture = {}) => prepare({ files: ["src/a.ts"], changes: { "src/a.ts": [120, 30] }, ...f });
+
+  it("a pull request under the line limit with no high-risk path is eligible", () => {
+    const run = small();
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.one_pass).toEqual({ eligible: true, lines: 150, line_limit: 200, high_risk: [] });
+  });
+
+  it("a pull request with changed lines equal to the line limit is not eligible", () => {
+    const run = small({ changes: { "src/a.ts": [150, 50] } });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.one_pass).toMatchObject({ eligible: false, lines: 200, line_limit: 200 });
+  });
+
+  it("counts the lines that remain after the REVIEW.md and the default skips", () => {
+    const run = prepare({
+      files: ["src/a.ts", "vendor/x.js", "pnpm-lock.yaml", "src/__snapshots__/a.snap"],
+      changes: { "src/a.ts": [8, 2], "vendor/x.js": [500, 0], "pnpm-lock.yaml": [900, 40], "src/__snapshots__/a.snap": [300, 0] },
+      reviewMd: "## Skip\n- `vendor/**`\n",
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.one_pass).toMatchObject({ eligible: true, lines: 10 });
+  });
+
+  it.each([
+    ["src/auth/token.ts", "auth"],
+    ["src/components/LoginForm.tsx", "login"],
+    ["src/session_store.go", "session"],
+    ["db/migrations/0001_users.sql", "migrations"],
+    ["src/billing-api.ts", "billing"],
+    [".github/workflows/ci.yml", ".github/workflows/**"],
+    ["Dockerfile", "Dockerfile"],
+    ["infra/main.tf", "*.tf"],
+    ["package.json", "package.json"],
+  ])("a small pull request that changes %s is not eligible, and names the rule", (file, rule) => {
+    const run = prepare({ files: ["src/a.ts", file] });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.one_pass).toMatchObject({ eligible: false, high_risk: [{ path: file, rule }] });
+  });
+
+  it("a word inside a longer word is not a high-risk match", () => {
+    const run = prepare({ files: ["src/author.ts", "src/sessions-view/list.ts"] });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.one_pass).toMatchObject({ eligible: true, high_risk: [] });
+  });
+
+  it("a REVIEW.md line limit of 50 makes a pull request of 80 changed lines not eligible", () => {
+    const run = small({
+      changes: { "src/a.ts": [60, 20] },
+      reviewMd: "## Review defaults\n\n### Line limit\n\n- `50`\n",
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.one_pass).toMatchObject({ eligible: false, lines: 80, line_limit: 50 });
+  });
+
+  it("REVIEW.md can replace the high-risk words and keep the default globs", () => {
+    const run = prepare({
+      files: ["src/tenant/a.ts", "src/auth/b.ts", "Dockerfile"],
+      reviewMd: "## Review defaults\n\n### High-risk paths\n\n- Words: `tenant`\n",
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.one_pass.high_risk).toEqual([
+      { path: "src/tenant/a.ts", rule: "tenant" },
+      { path: "Dockerfile", rule: "Dockerfile" },
+    ]);
+  });
+
+  it("a line limit that is not a whole number stops the script", () => {
+    const run = prepare({ reviewMd: "## Review defaults\n\n### Line limit\n\n- `small`\n" });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain("Line limit");
+    expect(run.stderr).toContain("small");
+    expect(run.written).toBeNull();
   });
 });
