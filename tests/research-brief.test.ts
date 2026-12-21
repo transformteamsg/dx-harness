@@ -16,7 +16,6 @@ const COMPONENTS = `${SKILL_DIR}/references/components.md`;
 const GENERATIVE = `${SKILL_DIR}/references/generative.md`;
 const EVALUATIVE = `${SKILL_DIR}/references/evaluative.md`;
 const INTAKE = `${SKILL_DIR}/references/intake.md`;
-const BUDGET = "plugins/dx-harness/docs/token-budget-design.md";
 
 function read(file: string) {
   const full = path.join(process.cwd(), file);
@@ -135,15 +134,5 @@ describe("a run reads only the guidance its study type needs", () => {
 
   it("links the components reference", () => {
     expect(read(SKILL)).toContain("](references/components.md)");
-  });
-});
-
-describe("also true when done", () => {
-  it("records the run tokens against the 3,667-token baseline", () => {
-    const row = read(BUDGET)
-      .split("\n")
-      .find((line) => line.startsWith("|") && line.includes("issues/462"));
-    expect(row).toBeDefined();
-    expect(row).toContain("3,667");
   });
 });

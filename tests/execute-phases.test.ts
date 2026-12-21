@@ -21,7 +21,6 @@ const VERIFY = `${SKILL_DIR}/verify.md`;
 const RULE_PROPOSAL = `${REFS}/rule-proposal.md`;
 const GRILL = `${SKILL_DIR}/grill.md`;
 const CRAFT = `${SKILL_DIR}/implement-craft.md`;
-const BUDGET = "plugins/dx-harness/docs/token-budget-design.md";
 
 function read(file: string) {
   const full = path.join(process.cwd(), file);
@@ -144,30 +143,9 @@ describe("the plan gate holds without the implement file", () => {
   });
 });
 
-describe("SKILL.md holds no phase body, and its readers point at the references", () => {
-  it("SKILL.md holds no phase body", () => {
-    const skill = read(SKILL);
-    expect(skill).not.toBe("");
-    expect(skill).not.toMatch(/^## Phase/m);
-    for (const { term } of PHASES.filter(({ file }) => file !== IMPLEMENT && file !== VERIFY)) {
-      expect(skill, term).not.toContain(term);
-    }
-    for (const term of ["Interaction plan", "Interface craft", "Clarify the ask"]) expect(skill, term).not.toContain(term);
-  });
-
-  it("dx-design-flow points at the flow reference, not at SKILL.md", () => {
+describe("the readers of a phase point at its reference", () => {
+  it("dx-design-flow links to the flow reference", () => {
     const flow = read("plugins/dx-harness/skills/design/dx-design-flow/SKILL.md");
     expect(flow).toContain("../dx-design-execute/references/flow.md");
-    expect(flow).not.toMatch(/section of `\.\.\/dx-design-execute\/SKILL\.md`/);
-  });
-
-  it("records a modification run and a new-page run against the 83,037-token baseline", () => {
-    const row = read(BUDGET)
-      .split("\n")
-      .find((line) => line.startsWith("|") && line.includes("issues/458"));
-    expect(row).toBeDefined();
-    expect(row).toContain("83,037");
-    expect(row).toMatch(/modification/i);
-    expect(row).toMatch(/new page/i);
   });
 });

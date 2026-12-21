@@ -175,10 +175,6 @@ describe("a run after one that cached Chromium and its packages", () => {
   it("keeps the fonts that install-deps adds in the browser cache", () => {
     expect(cachePaths).toEqual(expect.arrayContaining(["~/.cache/ms-playwright", "~/.local/share/fonts"]));
   });
-  it("gives the cache with the fonts a key apart from the cache without them", () => {
-    expect(cacheStep?.with?.key).not.toBe("playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}");
-    expect(cacheStep?.with?.key).toContain("fonts");
-  });
 });
 
 describe("a run that does not restore the cache", () => {

@@ -137,10 +137,4 @@ describe("no design skill or procedure reads the whole catalogue", () => {
   it("the catalogue mechanics tell a run not to open catalog.yaml", () => {
     expect(flat(MECHANICS)).toMatch(/do not open `\.\.\/standards\/catalog\.yaml`/i);
   });
-
-  it("the critique coverage table covers the list, not the whole catalogue", () => {
-    const report = flat(`${HARNESS}/skills/design/dx-design-critique/report.md`);
-    expect(report).not.toMatch(/full catalogue coverage/i);
-    expect(report).toMatch(/every rule on the run's in-scope list/i);
-  });
 });

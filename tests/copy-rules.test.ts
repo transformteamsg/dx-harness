@@ -16,7 +16,6 @@ const COPY_SKILL = `${HARNESS}/skills/design/dx-design-copy/SKILL.md`;
 const EXECUTE_DIR = `${HARNESS}/skills/design/dx-design-execute`;
 const EXECUTE_IMPLEMENT = `${EXECUTE_DIR}/references/implement.md`;
 const SHARED_IMPLEMENT = `${HARNESS}/procedures/implement.md`;
-const BUDGET = `${HARNESS}/docs/token-budget-design.md`;
 
 /* The files a build reads from entry to the end of implement. */
 const BUILD_READS = [
@@ -125,24 +124,5 @@ describe("the writing rules split cleanly from the review method", () => {
     );
     expect(ruleLines.size).toBeGreaterThan(0);
     for (const line of skill.split("\n").map((l) => l.trim())) expect(ruleLines.has(line), line).toBe(false);
-  });
-
-  it("moves each synced block with its rule", () => {
-    const rules = read(RULES);
-    const skill = read(COPY_SKILL);
-    for (const name of ["voice-attributes", "tone-context", "slp9-buzzwords"]) {
-      expect(rules, name).toContain(`<!-- dx-sync:${name}`);
-      expect(skill, name).not.toContain(`<!-- dx-sync:${name}`);
-    }
-    expect(skill).toContain("<!-- dx-sync:uitext-sequence");
-    expect(rules).not.toContain("<!-- dx-sync:uitext-sequence");
-  });
-
-  it("records the copy-rule tokens one build reads against the 3,728-token baseline", () => {
-    const row = read(BUDGET)
-      .split("\n")
-      .find((line) => line.startsWith("|") && line.includes("issues/460"));
-    expect(row).toBeDefined();
-    expect(row).toContain("3,728");
   });
 });

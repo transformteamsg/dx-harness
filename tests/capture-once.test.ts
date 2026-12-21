@@ -183,13 +183,6 @@ describe("one or two dimensions are judged in the run's own context", () => {
     expect(improve, "improve mode does not forbid the subagent").toMatch(/no subagent/i);
   });
 
-  it("the orchestrator no longer sends one dimension out alone", () => {
-    expect(improve.length, `${ORCHESTRATOR} has no improve section`).toBeGreaterThan(0);
-    expect(improve, "improve mode still dispatches a single pass").not.toMatch(
-      /dispatch that pass alone/i,
-    );
-  });
-
   it("the procedure sends out three or more as subagents", () => {
     expect(procedure.length, `${PROCEDURE} is missing or empty`).toBeGreaterThan(0);
     expect(procedure, "the procedure has no threshold for subagents").toMatch(

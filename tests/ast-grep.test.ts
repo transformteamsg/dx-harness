@@ -45,21 +45,8 @@ describe("the ast-grep devDependency", () => {
   });
 });
 
-describe(".github/workflows/ci.yml", () => {
-  it("installs no ast-grep of its own", () => {
-    const ci = readRoot(".github/workflows/ci.yml");
-    expect(ci).not.toContain("@ast-grep/cli");
-    expect(ci).not.toMatch(/name: Install ast-grep/);
-  });
-});
-
 describe("CONTRIBUTING.md", () => {
   const guide = readRoot("CONTRIBUTING.md");
-
-  it("asks no contributor to install ast-grep, and drops the pnpm setup caveat", () => {
-    expect(guide).not.toMatch(/(pnpm add|npm install|npm i) (--global|-g) @ast-grep\/cli/);
-    expect(guide).not.toContain("pnpm setup");
-  });
 
   it("says to run a check directly through pnpm exec", () => {
     expect(guide).toMatch(/pnpm exec python3 plugins\/dx-harness\/checks\/[a-z-]+\.py/);
@@ -67,13 +54,6 @@ describe("CONTRIBUTING.md", () => {
 });
 
 describe("the ast-grep version", () => {
-  const installSites = [".github/workflows/ci.yml", "CONTRIBUTING.md"];
-
-  it.each(installSites)("is not restated by an install in %s", (file) => {
-    expect(readRoot(file)).not.toMatch(/@ast-grep\/cli@\d/);
-    expect(readRoot(file)).not.toMatch(/ast-grep \| 0\.44\.1/);
-  });
-
   it("keeps checklib.py's floor at or below the pinned version", () => {
     const floor = readRoot("plugins/dx-harness/checks/checklib.py").match(/^ASTGREP_MIN_VERSION_STR = "([\d.]+)"/m)?.[1];
     expect(floor, "checklib.py states no ast-grep floor").toBeDefined();

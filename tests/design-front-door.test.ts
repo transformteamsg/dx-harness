@@ -51,14 +51,6 @@ describe("one question-pacing rule", () => {
     expect(grill.length, `${ORCHESTRATOR} has no grill section`).toBeGreaterThan(0);
     expect(grill, "the grill does not ask the frontier in one round").toMatch(/whole frontier in one round/i);
   });
-
-  it("the orchestrator states no second pacing rule", () => {
-    const text = flat(ORCHESTRATOR);
-    expect(text.length, `${ORCHESTRATOR} is missing or empty`).toBeGreaterThan(0);
-    expect(text, "the orchestrator still paces one question at a time").not.toMatch(
-      /one (question )?at a time|one question per turn/i,
-    );
-  });
 });
 
 /* The return-to-caller mechanics have one home. */

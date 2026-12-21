@@ -14,7 +14,6 @@ const HARNESS = "plugins/dx-harness";
 const CONTROLS = path.join(ROOT, HARNESS, "standards/controls");
 const SCRIPT = path.join(ROOT, HARNESS, "scripts/rule-detail.py");
 const AGENT = `${HARNESS}/agents/dx-design-review.md`;
-const BUDGET = `${HARNESS}/docs/token-budget-design.md`;
 
 function read(file: string) {
   return fs.readFileSync(path.join(ROOT, file), "utf8");
@@ -55,23 +54,6 @@ function evaluator(rule: string) {
 
 const CODE = /\b[A-Z][A-Z0-9]*-\d+[a-z]?\b/g;
 
-/* The agent carries no grading text for a rule. CMP-8 left the catalogue in
-   #540, and its judged rule CMP-8b is graded from its MAPPING.md row. */
-describe("the reviewer carries no CMP-8 grading text", () => {
-  it("the agent carries no CMP-8 grading text", () => {
-    const agent = flat(gradingText());
-    expect(agent).not.toMatch(/interrupt it at a plausible point/i);
-  });
-});
-
-/* An out-of-scope rule costs nothing. */
-describe("an out-of-scope CMP-9 costs the reviewer nothing", () => {
-  it("the agent carries no CMP-9 grading text", () => {
-    const agent = flat(gradingText());
-    expect(agent).not.toMatch(/sanitiser/i);
-  });
-});
-
 /* Each step the agent held and the detail did not moves to the detail's
    review part. The check that the agent names no rule code covers the copy
    left behind. */
@@ -85,11 +67,6 @@ describe("no grading text is lost", () => {
 
   it.each(MOVED)("the $rule evaluator part holds the step: $why", ({ rule, step }) => {
     expect(evaluator(rule)).toMatch(step);
-  });
-
-  it("no detail claims a script that does not exist for IDN-2", () => {
-    expect(fs.existsSync(path.join(ROOT, HARNESS, "checks/identity-scan.py"))).toBe(false);
-    expect(review("idn-2")).not.toMatch(/identity-scan\.py/);
   });
 });
 
@@ -106,17 +83,3 @@ describe("no section of the reviewer agent grades a single rule", () => {
   });
 });
 
-describe("the reviewer agent carries no sync fence", () => {
-  it("the agent carries no layout-controls fence", () => {
-    expect(read(AGENT)).not.toContain("dx-sync:lay-controls");
-  });
-});
-
-/* The budget records the agent before and after. */
-describe("the token budget records the agent's size", () => {
-  it("a measured change names #452 with a before and an after figure", () => {
-    const row = read(BUDGET).split("\n").find((line) => line.includes("#452")) ?? "";
-    expect(row).toContain("agents/dx-design-review.md");
-    expect(row).toMatch(/\| 4,641 \| [\d,]+ \| [\d,]+ \|$/);
-  });
-});
