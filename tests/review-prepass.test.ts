@@ -449,4 +449,15 @@ describe("REVIEW.md overrides the review defaults", () => {
     expect(run.written.triage.selected).toContain("Correctness");
     expect(run.written.triage.selected).not.toContain("Contract");
   });
+
+  it("a repository with no override gets the defaults", () => {
+    const none = prepare({ files: ["spec/user.rb"] });
+    const skipsOnly = prepare({ files: ["spec/user.rb"], reviewMd: "## Skip\n- `vendor/**`\n" });
+    expect(none.status, none.stderr).toBe(0);
+    expect(none.written.defaults?.nit_cap).toEqual(expect.any(Number));
+    expect(skipsOnly.written.defaults).toEqual(none.written.defaults);
+    expect(skipsOnly.written.review_md?.unknown_overrides).toEqual([]);
+    expect(none.written.triage.selected).toContain("Contract");
+    expect(skipsOnly.written.triage.selected).toContain("Contract");
+  });
 });
