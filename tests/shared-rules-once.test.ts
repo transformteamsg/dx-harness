@@ -295,3 +295,61 @@ describe("the pattern skill states one line-length measure", () => {
     expect(text, "the skill keeps LAY-4's 80ch ceiling").not.toMatch(/\b80\s*ch\b/);
   });
 });
+
+/* A writer and a reviewer judge a test by one standard. test-standards.md
+   holds each item once, and the skills on both sides link to it, so the two
+   halves cannot drift apart. Each pattern is the shortest phrase that
+   identifies its item. See issue #649. */
+describe("the test quality standard is stated once, in test-standards.md", () => {
+  const STANDARD = `${HARNESS}/procedures/test-standards.md`;
+  const ENGINEERING = `${HARNESS}/skills/engineering`;
+  const TESTS_README = "tests/README.md";
+
+  /* Every markdown file a skill run can read, across both skill groups, plus
+     the repository's own test rules, which link to the standard. */
+  function standardReaders(): string[] {
+    const out: string[] = [TESTS_README];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+        const rel = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) {
+          if (entry.name !== "evals") walk(rel);
+        } else if (entry.name.endsWith(".md")) {
+          out.push(rel);
+        }
+      }
+    };
+    for (const dir of [`${HARNESS}/skills`, `${HARNESS}/agents`, `${HARNESS}/procedures`]) walk(dir);
+    return out.sort();
+  }
+
+  const ITEMS = [
+    { item: "mock-only assertion", pattern: /\ba spy\b/i },
+    { item: "no behaviour assertion", pattern: /no error was thrown/i },
+    { item: "snapshot only", pattern: /stored snapshot/i },
+    { item: "a missing file throws", pattern: /missing file/i },
+    { item: "a loop has a non-empty guard", pattern: /non-empty guard/i },
+    { item: "a negative assertion has proof of the run", pattern: /negative assertion/i },
+    { item: "a case without its tool skips", pattern: /\bskips?\b[^.]*\bnot pass/i },
+  ];
+
+  it("the readers include the standard", () => {
+    expect(standardReaders(), `${STANDARD} is not a run file`).toContain(STANDARD);
+  });
+
+  it.each(ITEMS)("only the standard states: $item", ({ pattern }) => {
+    expect(flat(STANDARD).length, `${STANDARD} is missing or empty`).toBeGreaterThan(0);
+    const files = standardReaders().filter((file) => pattern.test(flat(file)));
+    expect(files, "the item has a copy outside the standard, or none in it").toEqual([STANDARD]);
+  });
+
+  it.each([
+    `${ENGINEERING}/dx-code-review-contract/references/contract-angles.md`,
+    `${ENGINEERING}/dx-code-review-contract/references/issue-and-test-plan-check.md`,
+    `${ENGINEERING}/dx-write-tests/SKILL.md`,
+    `${ENGINEERING}/dx-implement-issue/SKILL.md`,
+    TESTS_README,
+  ])("%s links to the standard", (file) => {
+    expect(flat(file), `${file} does not name test-standards.md`).toContain("test-standards.md");
+  });
+});
