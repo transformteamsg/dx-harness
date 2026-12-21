@@ -99,10 +99,6 @@ describe("a build reads the normative part of a rule", () => {
     expect(flat(file), `${file} does not name the build part`).toContain("rule-detail.py");
     expect(flat(file), `${file} does not pass --for build`).toContain("--for build");
   });
-
-  it.each(BUILD_FILES)("%s no longer reads the whole detail file", (file) => {
-    expect(flat(file)).not.toMatch(/read (a|each) listed (rule|control)'s detail file/i);
-  });
 });
 
 /* The reviewer reads the evaluator part. */

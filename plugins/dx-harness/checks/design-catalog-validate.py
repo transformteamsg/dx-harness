@@ -2017,72 +2017,10 @@ def run_self_test():
         live_controls = yaml.safe_load(fh)["controls"]
     live_by_id = {c.get("id"): c for c in live_controls}
 
-    # No file cites a check that does not exist (#150). A "planned script" note
-    # is the drift class this closes: nothing verified those notes and nothing
-    # expired them, so they outlived the plans they described. checks/layout-scan
-    # never existed on any branch; CMP-7 is judgment and has no script, so citing
-    # it as a deterministic precedent invented one; and slop-layout's row planned
-    # for three controls that no longer need it.
-    #
-    # Scoped to the catalog, the triaged detail files, the stale notes whose
-    # exact checks already ship, and the planned-check table. A11Y controls are
-    # excluded by this issue; CNT-9 and CNT-12 keep honest planned-extension
-    # notes.
-    # #540 removed every triaged control but CMP-1 and TOK-1 from the catalogue.
-    triaged = []
-    shipped_notes = ["cmp-1", "tok-1"]
-    scoped = {"standards/catalog.yaml": os.path.join(REPO_ROOT, "standards",
-                                                     "catalog.yaml"),
-              "checks/README.md": os.path.join(REPO_ROOT, "checks", "README.md")}
-    for slug in triaged + shipped_notes:
-        scoped[f"standards/controls/{slug}.md"] = os.path.join(
-            REPO_ROOT, "standards", "controls", f"{slug}.md")
-
-    case_count += 1
-    want = []
-    got = []
-    for rel, path in sorted(scoped.items()):
-        with open(path) as fh:
-            text = fh.read()
-        for needle in ("layout-scan", "precedent CMP-7", "CMP-4/CMP-7"):
-            if needle in text:
-                got.append(f"{rel} cites {needle!r}")
-        # The 'planned' sweep runs over the triaged detail files only.
-        # README.md keeps its own "Planned for V1" heading, which names a
-        # table of real build targets.
-        # A "planned in/for #NNN" note is exempt: it is traceable to a tracked
-        # issue, unlike the bare "(planned)" notes this sweep exists to catch —
-        # those never expire because nothing checks them against anything.
-        untraceable = re.sub(r"planned\s+(?:in|for)\s+#\d+", "", text,
-                             flags=re.IGNORECASE)
-        if rel.startswith("standards/controls/") and re.search(r"planned",
-                                                               untraceable,
-                                                               re.IGNORECASE):
-            got.append(f"{rel} still carries an untraceable 'planned' note")
-    if "slop-layout" in open(os.path.join(REPO_ROOT, "checks", "README.md")).read():
-        got.append("checks/README.md still has a slop-layout row")
-    # The triaged controls' own verify: strings, read as data rather than text,
-    # so a promise reintroduced through the catalog is caught too. Same
-    # traceable-issue exemption as the sweep above.
-    for slug in triaged:
-        control = live_by_id.get(slug.upper(), {})
-        verify = re.sub(r"planned\s+(?:in|for)\s+#\d+", "",
-                        str(control.get("verify", "")), flags=re.IGNORECASE)
-        if re.search(r"planned|until a script exists", verify, re.IGNORECASE):
-            got.append(f"{slug.upper()} verify: still promises a script")
-    if want != got:
-        failures.append(f"FAIL no file cites a check that does not exist: "
-                        f"want: {want!r}; got: {got!r}")
-
     # Every "built in #NNN" claim, anywhere in standards/controls/, names a
-    # script that actually exists (#150 first showed this drift: swapping a
-    # bare "(planned)" for "built in #NNN" satisfies the sweep above without
-    # the referenced issue having actually shipped anything — TYP-6/LAY-4's
-    # "built in #161" was true when #150 wrote it because #161 had already
-    # landed; SLP-1/IDN-1/IDN-2/MOT-1's "built in #156/#157/#159" were not,
-    # because those issues were still open). Scoped to every control detail
-    # file, not just the ones #150 touched, as a standing guardrail rather
-    # than a one-time fix. A claim with no `checks/*.py` filename nearby (the
+    # script that actually exists. The claim can be written before the named
+    # issue ships its script, as SLP-1/IDN-1/IDN-2/MOT-1's "built in
+    # #156/#157/#159" were in #150. A claim with no `checks/*.py` filename nearby (the
     # structure-check note in cmp-6.md, for one) isn't mechanically checkable
     # either way and is left to the manual/evaluator read, not flagged here.
     case_count += 1

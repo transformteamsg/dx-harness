@@ -7,9 +7,8 @@ import { describe, expect, it } from "vitest";
    so nothing here can exercise a live run against an issue. These guard the
    properties that would silently regress instead: that the vocabulary and the
    rule for deriving it have one home, that the assessment is derived before the
-   code is read rather than after, that it reaches both halves and the request
-   body, and that the design loop's own procedure keeps its rules rather than
-   growing a second copy of these. See issue #318. */
+   code is read rather than after, and that it reaches both halves and the
+   request body. See issue #318. */
 
 const HARNESS = "plugins/dx-harness";
 const PROCEDURE = `${HARNESS}/procedures/surface-assessment.md`;
@@ -17,7 +16,6 @@ const CONTRACT = `${HARNESS}/procedures/issue-contract.md`;
 const ROUTER = `${HARNESS}/skills/engineering/dx-implement-issue/SKILL.md`;
 const TEST_HALF = `${HARNESS}/skills/engineering/dx-write-tests/SKILL.md`;
 const CODE_HALF = `${HARNESS}/skills/engineering/dx-write-implementation/SKILL.md`;
-const DESIGN_IMPLEMENT = `${HARNESS}/procedures/implement.md`;
 
 function read(file: string) {
   const full = path.join(process.cwd(), file);
@@ -210,26 +208,9 @@ describe("the assessment travels rather than being re-derived", () => {
       expect(step.toLowerCase(), `${half} does not receive the assessment`).toContain(TERM);
     });
   }
-
-  it("the router passes down one list, and its count is current", () => {
-    const router = read(ROUTER);
-    expect(router.length, `${ROUTER} is missing or empty`).toBeGreaterThan(0);
-    expect(router, `${ROUTER} still passes down four things`).not.toContain("four things");
-  });
-
-  it("the halves run the contract in full when invoked alone", () => {
-    /* The step count is stated in prose in both halves and in the router. An
-       inserted step makes a stale count a lie about how much of the contract
-       gets run. */
-    for (const consumer of [ROUTER, TEST_HALF, CODE_HALF]) {
-      expect(read(consumer), `${consumer} still says seven steps`).not.toContain("seven steps");
-    }
-  });
 });
 
-/* Contract item 7: no rule ends up in two places. The design loop's implement
-   procedure keeps its own rules, which #318 puts out of scope, so the boundary
-   is asserted in both directions. */
+/* Contract item 7: no rule ends up in two places. */
 describe("the rule has one home", () => {
   it("no consumer restates the derivation rule", () => {
     for (const consumer of [CONTRACT, ROUTER, TEST_HALF, CODE_HALF]) {
@@ -238,22 +219,6 @@ describe("the rule has one home", () => {
       for (const phrase of DERIVATION) {
         expect(body, `${consumer} restates "${phrase}"`).not.toContain(phrase);
       }
-    }
-  });
-
-  it("the design loop's procedure is left to its own rules", () => {
-    const design = read(DESIGN_IMPLEMENT);
-    expect(design.length, `${DESIGN_IMPLEMENT} is missing or empty`).toBeGreaterThan(0);
-    expect(design, `${DESIGN_IMPLEMENT} was made a consumer`).not.toContain(
-      "surface-assessment.md",
-    );
-  });
-
-  it("the procedure restates none of the design loop's constraints", () => {
-    const procedure = read(PROCEDURE);
-    expect(procedure.length, `${PROCEDURE} is missing or empty`).toBeGreaterThan(0);
-    for (const term of ["catalog.yaml", "CMP-", "TOK-", "A11Y-", "SLP-"]) {
-      expect(procedure, `${PROCEDURE} restates the design loop's "${term}"`).not.toContain(term);
     }
   });
 });

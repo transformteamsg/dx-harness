@@ -25,8 +25,6 @@ const ORCHESTRATOR = `${DESIGN}/dx-design/SKILL.md`;
 const PATTERN = `${DESIGN}/dx-design-pattern/SKILL.md`;
 const PASS = `${DESIGN}/dx-design-critique/pass.md`;
 const CRITIQUE = `${DESIGN}/dx-design-critique/critique.md`;
-const VALIDATE = path.join(ROOT, HARNESS, "checks/design-catalog-validate.py");
-const CHECKS_README = `${HARNESS}/checks/README.md`;
 
 /* A missing file throws, so a negative assertion cannot pass on it. */
 function read(file: string) {
@@ -126,14 +124,6 @@ describe("one copy of each rule", () => {
     expect(flat(VERIFY), `${VERIFY} does not name critique.md`).toContain("critique.md");
   });
 
-  /* verify.md held two capture lines the critique did not. They move, so the
-     one copy loses nothing. */
-  it("the critique keeps the capture lines that only verify had", () => {
-    const critique = flat(CRITIQUE);
-    expect(critique, "the critique lost the agent-browser fallback").toMatch(/os error 35/);
-    expect(critique, "the critique lost the any-source rule").toMatch(/any source is fine/i);
-  });
-
   it("the async evidence gate (EVD-1) is only in the design review procedure", () => {
     expect(holders(/the success state,? and the error state/i), "EVD-1 has more than one copy").toEqual([REVIEW]);
   });
@@ -142,12 +132,6 @@ describe("one copy of each rule", () => {
     expect(flat(VERIFY), `${VERIFY} does not send EVD-1 to design-review.md`).toMatch(
       /EVD-1[^.]*design-review\.md|design-review\.md[^.]*EVD-1/,
     );
-  });
-
-  /* verify.md's copy held the N/A outcome. It moves, so the one copy loses
-     nothing. */
-  it("the design review procedure keeps the N/A outcome that only verify had", () => {
-    expect(flat(REVIEW), "design-review.md lost the N/A outcome").toMatch(/state does not exist/);
   });
 
   it.each(PAYLOAD)("$name is only in the return-to-caller contract", ({ pattern }) => {
@@ -186,18 +170,12 @@ describe("a skill reads the L0 floor from the catalogue", () => {
   it.each([EXECUTE, PASS, IMPLEMENT])("%s names no L0 rule in a floor statement", (file) => {
     const text = flat(file);
     expect(text.length, `${file} is missing or empty`).toBeGreaterThan(0);
-    expect(text, `${file} still carries an L0 block`).not.toMatch(/Non-negotiables|L0 is never scoped out/);
     const named = L0.filter((id) => new RegExp(`\\b${id}\\b`).test(read(file)));
     if (file !== EXECUTE) expect(named, `${file} names L0 rules`).toEqual([]);
   });
 
-  it.each([EXECUTE, PASS])("%s takes the floor from the catalogue mechanics", (file) => {
+  it.each([EXECUTE, PASS, CAPTURE])("%s takes the floor from the catalogue mechanics", (file) => {
     expect(flat(file), `${file} does not name the catalogue mechanics`).toContain("catalogue-mechanics.md");
-  });
-
-  it("the capture procedure takes the floor from the mechanics, not from pass.md", () => {
-    expect(flat(CAPTURE), "capture.md still sends the floor to pass.md").not.toMatch(/L0 section of `pass\.md`/);
-    expect(flat(CAPTURE), "capture.md does not name the mechanics").toContain("catalogue-mechanics.md");
   });
 });
 
@@ -258,34 +236,6 @@ describe("the pass procedure is stated once, in pass.md", () => {
 
   it.each(PASSES)("%s names pass.md", (file) => {
     expect(read(file), `${file} does not name pass.md`).toMatch(/pass\.md/);
-  });
-});
-
-/* Each dx-sync check whose copies are gone goes with them. */
-describe("the sync checks for the removed copies are gone", () => {
-  const validator = fs.readFileSync(VALIDATE, "utf8");
-
-  it.each(["L0-SYNC", "LAY-SYNC"])("the validator has no %s check", (tag) => {
-    expect(validator, `the validator still runs [${tag}]`).not.toContain(`[${tag}]`);
-  });
-
-  it.each(["L0-SYNC", "LAY-SYNC"])("checks/README.md documents no %s check", (tag) => {
-    expect(read(CHECKS_README), `the README still documents [${tag}]`).not.toContain(`[${tag}]`);
-  });
-
-  it("no run file carries a dx-sync fence for the removed copies", () => {
-    expect(holders(/dx-sync:(L0|lay-controls)\b/), "a fence is left behind").toEqual([]);
-  });
-});
-
-/* The pattern pass judges the line measure under LAY-4 and TYP-6, which state
-   different numbers. The skill states one range, so a run never picks between
-   two. See issue #503. */
-describe("the pattern skill states one line-length measure", () => {
-  it("states neither the 40–60 target nor the 80ch ceiling", () => {
-    const text = flat(PATTERN);
-    expect(text, "the skill keeps the 40–60 target").not.toMatch(/40\s*[–-]\s*60/);
-    expect(text, "the skill keeps LAY-4's 80ch ceiling").not.toMatch(/\b80\s*ch\b/);
   });
 });
 

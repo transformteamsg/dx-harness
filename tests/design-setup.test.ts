@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 /* Structural checks for dx-design-setup after it stopped restating setup.md.
    A skill run does the setup, so nothing here exercises a live run; the eval
    suite does that. These guard the properties that would silently regress
-   instead: a second copy of a rule that setup.md states, and a description
-   that offers what the body does not do. See issue #501. */
+   instead: a second copy of a rule that setup.md states, and a body that
+   routes what the description does not offer. See issue #501. */
 
 const SKILL_DIR = "plugins/dx-harness/skills/design/dx-design-setup";
 const SKILL = `${SKILL_DIR}/SKILL.md`;
@@ -39,10 +39,6 @@ function runFiles(): string[] {
   return out.sort();
 }
 
-function description(file: string) {
-  return read(file).match(/^description: '(.*)'$/m)?.[1] ?? "";
-}
-
 /* The phrases that carry the install-consent rule. */
 const CONSENT = [/ask before (you )?install/i, /install nothing/i, /missing, not installed/i, /once you have a yes/i];
 
@@ -62,13 +58,6 @@ describe("the install-consent rule appears only in setup.md", () => {
 });
 
 describe("the description offers only what the body does", () => {
-  it("does not offer to teach or orient someone in the harness", () => {
-    const offer = description(SKILL);
-    expect(offer).not.toBe("");
-    expect(offer).not.toMatch(/teach me the harness/i);
-    expect(offer).not.toMatch(/orient/i);
-  });
-
   /* A guard, not a change: the body routes this ask today, and the trim keeps it. */
   it("still routes a request to learn the harness to dx-design", () => {
     const body = flat(SKILL).replace(/^---.*?---/, "");

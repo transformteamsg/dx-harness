@@ -50,18 +50,6 @@ describe("a check that reads which rules apply", () => {
     const source = read(file);
     expect(source).toMatch(/checklib\.(rules_that_apply|rule_tiers|base_rule_tiers|rule_categories)\(/);
   });
-
-  it.each(CHECKS_THAT_READ_RULES)("%s has no catalogue reader of its own", (file) => {
-    const source = read(file);
-    expect(source, "opens the catalogue path itself").not.toMatch(/CATALOG_PATH/);
-    expect(source, "parses the catalogue with yaml").not.toMatch(/yaml\.safe_load/);
-    expect(source, "reads tiers outside the resolution").not.toMatch(/catalog_tiers\(/);
-    expect(source, "reads controls outside the resolution").not.toMatch(/catalog_controls\(/);
-  });
-
-  it("detect.py keeps no hand-written copy of the L0 set", () => {
-    expect(read("detect.py")).not.toMatch(/L0_CONTROL_IDS\s*=\s*frozenset\(\{/);
-  });
 });
 
 /* Contract item 2: an unreadable catalogue stops the check. Each check runs

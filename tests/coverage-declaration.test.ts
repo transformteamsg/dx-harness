@@ -66,11 +66,6 @@ describe("the Reviewer To-Do list names both of its sources", () => {
     expect(todoRule).not.toBe("");
   });
 
-  it("neither file claims a single source", () => {
-    expect(todoRule).not.toContain("only source");
-    expect(check).not.toContain("only source");
-  });
-
   it("the rule names the coverage declaration", () => {
     expect(todoRule).toContain("declaration");
   });

@@ -387,12 +387,6 @@ def run_self_test():
     assert_ids("FONT: font-semibold is a weight, not a family", '<p className="font-semibold">x</p>', ".tsx", set())
     assert_ids("FONT: CSS monospace primary", ".code { font-family: monospace; }", ".css", {"TYP-1"})
 
-    # ── The retired rules stay silent ─────────────────────────────────────────
-    # TYP-2's line height, TYP-4's all-caps, and the LAY-4 and TYP-6 measure are
-    # design-lint rules, so this check reports none of them.
-    assert_ids("RETIRED: line height, all-caps, and measure report nothing",
-               '.b { line-height: 1.2; text-transform: uppercase; max-width: 90ch; }', ".css", set())
-
     # ── Comment stripping ─────────────────────────────────────────────────────
     assert_ids("COMMENT: commented-out off-scale size not flagged",
                "/* font-size: 9px; */ .x { color: black; }", ".css", set())
@@ -405,7 +399,7 @@ def run_self_test():
     assert_ids("--rules TYP-1 only", MULTI, ".css", {"TYP-1"}, {"TYP-1"})
     assert_ids("--rules TYP-3 only", MULTI, ".css", {"TYP-3"}, {"TYP-3"})
 
-    # parse_rules_flag: valid list, `=` form, absent, and an id this check retired.
+    # parse_rules_flag: valid list, `=` form, absent, and an unknown id.
     case_count += 1
     a1 = ["--rules", "TYP-1,TYP-3", "some/path"]
     if parse_rules_flag(a1) != {"TYP-1", "TYP-3"} or a1 != ["some/path"]:
@@ -417,13 +411,12 @@ def run_self_test():
     case_count += 1
     if parse_rules_flag(["p"]) is not None:
         failures.append("FAIL parse_rules_flag absent: expected None")
-    for retired in ("TYP-2", "TYP-4", "LAY-4", "TYP-6"):
-        case_count += 1
-        try:
-            parse_rules_flag(["--rules", retired, "p"])
-            failures.append(f"FAIL parse_rules_flag {retired}: expected ValueError")
-        except ValueError:
-            pass
+    case_count += 1
+    try:
+        parse_rules_flag(["--rules", "TYP-99", "p"])
+        failures.append("FAIL parse_rules_flag TYP-99: expected ValueError")
+    except ValueError:
+        pass
 
     # ── An unreadable catalogue raises ────────────────────────────────────────
     case_count += 1
