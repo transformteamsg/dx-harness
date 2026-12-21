@@ -59,7 +59,7 @@ Write no test for an item in that group. Record it as manual with the reason, an
 carry it to Step 6.
 
 Where the only test you can write for an item matches an item in
-[../../../procedures/test-standards.md](../../../procedures/test-standards.md),
+[test-standards.md](../../../procedures/test-standards.md),
 record the item as manual instead. That test reports coverage the run does not have.
 
 ## Step 4: Write one failing test per automatable item
@@ -72,7 +72,7 @@ implementation you are imagining. A Given-When-Then scenario translates directly
 the Given is the setup, the When is the call, and the Then is the assertion.
 
 Write no test that matches an item in
-[../../../procedures/test-standards.md](../../../procedures/test-standards.md).
+[test-standards.md](../../../procedures/test-standards.md).
 
 Where the criterion is a bug reproduction, the reproduction is the test. Write it so
 it fails on the current code in the way the bug report describes.

@@ -55,7 +55,7 @@ If the property belongs in one of these, add a case there. Don't add a test that
 
 ### Make sure the test can fail
 
-- Meet [the test standards](../plugins/dx-harness/procedures/test-standards.md), which the harness skills apply when they write or review a test.
+- Meet [test-standards.md](../plugins/dx-harness/procedures/test-standards.md), which the harness skills apply when they write or review a test.
 - Before you commit, break the thing the test protects. Confirm that the test fails with a message that names the cause, then revert the break.
 
 ### Keep the test cheap
