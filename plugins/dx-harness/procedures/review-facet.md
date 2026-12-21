@@ -36,7 +36,7 @@ gh pr view {number} --repo {owner}/{repo} --json headRefOid
 Then get the diff. Check these in order and take the first that fits:
 
 - **The prompt gives `{bundle}`, that index file reads, its `error` is null, and its `head_sha` equals `{head_sha}`** → read the file that its `diff` field names. That is the diff. Read the files per Reading repository files, which takes each file the bundle holds from the bundle.
-- **Otherwise** → the facet has no bundle. Fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`, and read every file at `{head_sha}` per Reading repository files. The command fails → return the failed result, with the command and its error.
+- **Otherwise** → the facet has no bundle. A bundle that does not read, or that has an error, is not a failure. Fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`, and read each file that the run needs at `{head_sha}` per Reading repository files. `gh pr diff` fails → return the failed result, with the command and its error.
 
 ## Severity levels
 

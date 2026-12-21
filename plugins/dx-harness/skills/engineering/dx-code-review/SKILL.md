@@ -127,7 +127,7 @@ The second line goes on an inline finding only, and the summary comment omits it
    ```
    `<harness>` is the plugin root, three levels up from this skill's directory. The script writes one JSON file and prints it, and the `file` field names it. Take `head_sha`, the thread sets, the paths, and the triage from it, and make no `gh` call of your own for them. `head_sha` is `{head_sha}`, which every facet receives.
 
-   The `bundle` field is the evidence bundle: the diff, and `REVIEW.md`, the root manifests, and each remaining path read at `{head_sha}`. Where its `error` is null, `bundle.index` is `{bundle}`, which every facet receives. Where its `error` is set, the review continues with no bundle: send no `{bundle}`, and each facet fetches its own evidence.
+   The `bundle` field is the evidence bundle: the diff, and `REVIEW.md`, the root manifests, and each remaining path read at `{head_sha}`. Where its `error` is null, `bundle.index` is `{bundle}`, which every facet receives. Where its `error` is set, the script still exits 0, and the stop rule below does not apply to that failed call. The review continues with no bundle: send no `{bundle}`, and each facet fetches its own evidence.
 
    **The script exits with an error**, from a failed `gh` call or a `REVIEW.md` that is not a file → stop the review, print the error, post nothing, and resolve no thread. Do not run the script again.
 
@@ -203,7 +203,7 @@ A finding produced by a rule from `REVIEW.md` names that rule.
      **Backfill a kept nit that step 3 drops:** pull in the first nit left in `held_back`, verify it, and repeat until 5 nits stand or `held_back` is empty. Carry the number still in `held_back`, not `held_back_count`, to the summary.
 3. **Verify each surviving candidate in one pass.** Take one candidate, do all three parts below on it, then take the next. Read every file per `review-facet.md` § Reading repository files.
 
-   Before Part 1 of the first candidate, read in one call, one command or several reads in one message, every file that a surviving candidate names in its `file` or `evidence` field. Read each file that the bundle holds from the bundle, and each other file at `{head_sha}`. Where a suggestion names a library or a shell command, add all four manifests that Part 2 lists. Read in a later call only a file that the first read did not hold: one that a part below shows you need, or one that a backfilled nit names.
+   Before Part 1 of the first candidate, read in one call, one command or several reads in one message, every file that a surviving candidate names in its `file` or `evidence` field. Where `bundle.error` is null, read a path in `bundle.files` from the local file it names. A path in `bundle.absent` does not exist at `{head_sha}`, so it takes no read. Read each other file at `{head_sha}`. Where a suggestion names a library or a shell command, add all four manifests that Part 2 lists. Read in a later call only a file that the first read did not hold: one that a part below shows you need, or one that a backfilled nit names.
 
    **Part 1. Label it CONFIRMED, PLAUSIBLE, or REFUTED**, and carry the label into the comment.
    - **CONFIRMED** requires evidence, not inference: for a behaviour claim, hold the `file:line` that establishes it, read at `{head_sha}`. A function named `validateInput` is not evidence that it validates. A candidate's `evidence` field names where to look; read it again rather than trusting it.
