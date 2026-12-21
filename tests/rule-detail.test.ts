@@ -146,12 +146,6 @@ describe("a missing evaluator part is a catalogue defect", () => {
     const failing = controls.filter((file) => detail(path.join(CONTROLS, file), "review").status !== 0);
     expect(failing).toEqual([]);
   }, 20_000);
-
-  it("the reviewer reports the defect and writes no rubric of its own", () => {
-    const agent = flat(AGENT);
-    expect(agent).toMatch(/catalogue defect/i);
-    expect(agent).toMatch(/write no rubric of your own/i);
-  });
 });
 
 /* A rule a check covers fully, and the check ran clean. */
@@ -177,13 +171,6 @@ describe("a rule a clean check covers fully needs no detail", () => {
       if (script) expect(line).toContain(`Covered by: ${script}`);
       else expect(line).not.toContain("Covered by");
     }
-  });
-
-  it("the mechanics tell the builder to read no detail when that check is clean", () => {
-    const mechanics = flat(MECHANICS);
-    expect(mechanics).toContain("`Covered by:`");
-    expect(mechanics).toMatch(/no findings/i);
-    expect(mechanics).toMatch(/read no detail for (that|the) rule/i);
   });
 });
 

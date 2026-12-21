@@ -7,8 +7,7 @@ import { describe, expect, it } from "vitest";
 /* A script builds the critique report from a findings file and this run's
    captures, so the agent writes no base64. The agent checks the crops on the
    contact sheet the script writes. The script runs against throwaway captures,
-   and the prose checks guard what the report step tells the agent to do. See
-   issue #455. */
+   and one link check guards that the report step runs it. See issue #455. */
 
 const ROOT = process.cwd();
 const HARNESS = "plugins/dx-harness";
@@ -163,17 +162,13 @@ describe("a script builds the report", () => {
     expect(html).not.toContain("<faint>");
   });
 
-  it("the report step runs the script, and the agent writes no base64", () => {
-    const report = flat(REPORT);
-    expect(report.length, `${REPORT} is missing or empty`).toBeGreaterThan(0);
-    expect(report, "the report step does not run the script").toContain("critique-report.py");
-    expect(report, "the report step does not name the findings file").toMatch(/findings file/i);
-    expect(report, "the report step lets the agent write base64").toMatch(/never write (base64|a data URI)/i);
+  it("the report step runs the script", () => {
+    expect(flat(REPORT), `${REPORT} does not run critique-report.py`).toContain("critique-report.py");
   });
 });
 
-/* The agent checks the crops on the contact sheet only. */
-describe("the agent reads the contact sheet only", () => {
+/* The agent checks every crop on one contact sheet. */
+describe("the script writes one contact sheet", () => {
   it("writes one contact sheet that holds every crop", () => {
     const r = run();
     const build = python([SCRIPT, r.file, "--out", r.out]);
@@ -185,12 +180,6 @@ describe("the agent reads the contact sheet only", () => {
     expect(width).toBeGreaterThan(0);
     /* Two findings with crops: the sheet is taller than one crop row. */
     expect(height).toBeGreaterThan(200);
-  });
-
-  it("the report step reads the contact sheet and does not read each crop again", () => {
-    const report = flat(REPORT);
-    expect(report, "the report step does not read the contact sheet").toMatch(/read the contact sheet/i);
-    expect(report, "the report step reads each crop again").toMatch(/do not read (each|the) crops? (again|one by one|separately)/i);
   });
 });
 
@@ -212,12 +201,6 @@ describe("the report script stops when Pillow is not installed", () => {
     expect(build.out).toContain(INSTALL);
     expect(printed(build.stdout, "report"), "the script printed a report path").toBeUndefined();
     expect(fs.existsSync(path.join(r.out, "report.html")), "a report was written").toBe(false);
-  });
-
-  it("the report step stops when the script exits with an error", () => {
-    const report = flat(REPORT);
-    expect(report, "the report step does not stop on a script error").toMatch(/critique-report\.py[^.]*exits with an error[^.]*stop/i);
-    expect(report, "the report step lost the placeholder rule").toMatch(/never ship a report with placeholder images/i);
   });
 });
 

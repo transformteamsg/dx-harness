@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 
 /* CI runs the plugin's checks: the Vitest tests, every check script's
    --self-test, and design-catalog-validate.py. The gate runs from `pnpm check`, and the
@@ -18,15 +19,22 @@ describe("pnpm check", () => {
   });
 });
 
-describe(".github/workflows/ci.yml", () => {
-  const ci = readRoot(".github/workflows/ci.yml");
+type Step = { name?: string; run?: string; "continue-on-error"?: unknown };
+type Job = { steps?: Step[]; "continue-on-error"?: unknown };
 
-  it("runs pnpm check as its own named step", () => {
-    expect(ci).toMatch(/- name: [^\n]+\n\s+run: pnpm check\n/);
+/* The step is found by the command it runs, not by its name. */
+describe(".github/workflows/ci.yml", () => {
+  const jobs = Object.values((parse(readRoot(".github/workflows/ci.yml")) as { jobs?: Record<string, Job> }).jobs ?? {});
+  const job = jobs.find((j) => j.steps?.some((step) => step.run?.trim() === "pnpm check"));
+  const step = job?.steps?.find((s) => s.run?.trim() === "pnpm check");
+
+  it("runs pnpm check as its own step", () => {
+    expect(step, "no CI step runs pnpm check").toBeDefined();
   });
 
   it("lets a failing check fail the job", () => {
-    expect(ci).not.toContain("continue-on-error");
+    expect(step?.["continue-on-error"], "the pnpm check step sets continue-on-error").toBeUndefined();
+    expect(job?.["continue-on-error"], "the job that runs pnpm check sets continue-on-error").toBeUndefined();
   });
 });
 

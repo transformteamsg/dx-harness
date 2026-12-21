@@ -85,15 +85,6 @@ function namingAll(ids: string[]) {
   });
 }
 
-/* One bullet of a markdown list, from its bold label to the next bold label. */
-function bullet(file: string, label: string, next: string) {
-  const text = flat(file);
-  const start = text.indexOf(`**${label}**`);
-  if (start === -1) return "";
-  const end = text.indexOf(`**${next}**`, start);
-  return end === -1 ? text.slice(start) : text.slice(start, end);
-}
-
 /* The rule sets come from the rule list and redirects.yaml, not from the files
    under test. The L0 floor is every L0 rule on the list. The layout-controls
    block is the LAY rules that the LAY controls map to. */
@@ -105,12 +96,15 @@ const LAY = Object.entries(codes)
   .filter(([control]) => control.startsWith("LAY-"))
   .flatMap(([, rules]) => rules.filter((rule) => rule.startsWith("LAY-")));
 
-/* A field list that each copy of the return-to-caller payload carried. */
+/* A part of the return-to-caller contract that a copy outside it carried:
+   the payload field lists and the mode token's mechanics. */
 const PAYLOAD = [
   { name: "the build input", pattern: /granted waivers and the L1 approver/i },
   { name: "the review bundle", pattern: /the waivers applied/i },
   { name: "the pass input", pattern: /capture set,? and (its|this pass's|that pass's) subset/i },
   { name: "the pass handoff", pattern: /the mode token, the accepted findings, and the design.ticket reference/i },
+  { name: "the interview suppression", pattern: /same question twice/i },
+  { name: "who spawns the reviewer", pattern: /spawns? the design reviewer once/i },
 ];
 
 describe("the rule sets the tests compare against", () => {
@@ -167,25 +161,6 @@ describe("one copy of each rule", () => {
    names no L0 rule. A file that names one L0 rule for its own
    reason, such as the flow pass naming CMP-2, is not a copy of the floor. */
 describe("a skill reads the L0 floor from the catalogue", () => {
-  const floor = bullet(MECHANICS, "L0", "L1");
-
-  it("the catalogue mechanics put every L0 rule on every list", () => {
-    expect(flat(MECHANICS)).toMatch(/every L0 rule is on every list/i);
-  });
-
-  /* pass.md held the one rule about the floor that the catalogue does not:
-     a pass records an L0 failure outside its dimension. It moves here. */
-  it("the mechanics bind the floor whatever the dimension", () => {
-    expect(floor.length, `${MECHANICS} has no L0 bullet`).toBeGreaterThan(0);
-    expect(floor, "the L0 bullet does not bind every dimension").toMatch(/dimension/i);
-    expect(floor, "the L0 bullet does not forbid a silent drop").toMatch(/record/i);
-  });
-
-  /* execute's block bound the floor before the run had its list. */
-  it("the mechanics bind the floor before the run has its list", () => {
-    expect(floor, "the L0 bullet does not bind before the list").toMatch(/before/i);
-  });
-
   it.each([EXECUTE, PASS, IMPLEMENT])("%s names no L0 rule in a floor statement", (file) => {
     const text = flat(file);
     expect(text.length, `${file} is missing or empty`).toBeGreaterThan(0);
@@ -198,39 +173,67 @@ describe("a skill reads the L0 floor from the catalogue", () => {
   });
 });
 
-/* A payload field a skill needs goes into the contract. */
-describe("a skill that needs a new payload field adds it to the contract", () => {
-  const contract = flat(CONTRACT);
+/* dx-design-setup asks before it installs a tool. setup.md holds that rule,
+   and SKILL.md sends the run there. See issue #501. */
+describe("the install-consent rule is stated once, in setup.md", () => {
+  const SETUP = `${DESIGN}/dx-design-setup/setup.md`;
 
-  it("the contract says a new field goes into it", () => {
-    expect(contract.length, `${CONTRACT} is missing or empty`).toBeGreaterThan(0);
-    expect(contract, "the contract does not own new fields").toMatch(/field[^.]*(add|goes)[^.]*(here|this (file|contract))/i);
+  it.each([/ask before (you )?install/i, /install nothing/i, /missing, not installed/i])("only setup.md holds %s", (phrase) => {
+    expect(holders(phrase), "the consent rule has a copy outside setup.md, or none in it").toEqual([SETUP]);
+  });
+});
+
+/* Each run file that names a section of a run file by its title, or links to
+   one by its anchor, lands on a heading that exists. */
+describe("a section reference lands on a heading", () => {
+  const files = runFiles([`${HARNESS}/skills/engineering`]);
+
+  /* Heading titles, plus bold labels that open a paragraph, which a reference
+     can name in the same way. */
+  function titles(file: string) {
+    const text = read(file);
+    return [
+      ...[...text.matchAll(/^#{1,6} (.+)$/gm)].map((m) => m[1].trim()),
+      ...[...text.matchAll(/^\*\*([^*]+)\*\*/gm)].map((m) => m[1].replace(/[.:]$/, "").trim()),
+    ];
+  }
+
+  /* GitHub's anchor for a heading. */
+  function slug(title: string) {
+    return title.toLowerCase().replace(/[^\w\- ]/g, "").replace(/ /g, "-");
+  }
+
+  /* `"Gates" in \`SKILL.md\``, `"Two ways in"`, and `[text](file.md#anchor)`. */
+  function references(file: string) {
+    const text = read(file).replace(/\s+/g, " ");
+    const dir = path.dirname(file);
+    const out: { target: string; name: string; anchor: boolean }[] = [];
+    for (const m of text.matchAll(/"([A-Z][^"]{2,60})" in `([^`]+\.md)`/g)) {
+      out.push({ target: path.join(dir, m[2]), name: m[1], anchor: false });
+    }
+    for (const m of text.matchAll(/\b(?:from|in|see) "([A-Z][^"]{2,60})"(?! in `)/g)) {
+      out.push({ target: file, name: m[1], anchor: false });
+    }
+    for (const m of text.matchAll(/\]\(([^)#\s]*)#([^)\s]+)\)/g)) {
+      out.push({ target: m[1] ? path.join(dir, m[1]) : file, name: m[2], anchor: true });
+    }
+    return out;
+  }
+
+  const refs = files.flatMap((file) => references(file).map((ref) => ({ file, ...ref })));
+
+  it("the run files hold section references", () => {
+    expect(refs.length, "no run file names a section").toBeGreaterThan(0);
   });
 
-  /* The review bundle that execute returned had seven parts. Each one is in
-     the contract, so no caller depends on execute's own text. */
-  it.each([
-    "built changes", "sprint contract", "approved plan", "component inventory",
-    "judgment and hybrid", "waivers applied", "evidence captured",
-  ])("the contract's review bundle carries %s", (part) => {
-    expect(contract, `the review bundle lost ${part}`).toContain(part);
-  });
-
-  it.each([EXECUTE, ORCHESTRATOR, PASS])("%s defines no payload field of its own", (file) => {
-    const text = flat(file);
-    expect(text.length, `${file} is missing or empty`).toBeGreaterThan(0);
-    for (const { name, pattern } of PAYLOAD) expect(text, `${file} lists ${name}`).not.toMatch(pattern);
-    expect(text, `${file} lists the review bundle`).not.toMatch(/component inventory, the in-scope judgment/i);
-  });
-
-  /* Five references point at execute's "Two ways in" and at pass.md's two
-     entries. They must still land on a section that exists. */
-  it("execute keeps the section its own references name", () => {
-    expect(read(EXECUTE)).toMatch(/^## Two ways in/m);
-  });
-
-  it("pass.md keeps the two entries the pass skills name", () => {
-    expect(read(PASS)).toMatch(/^## Two entries/m);
+  it("every reference names a heading in its target file", () => {
+    const broken = refs
+      .filter(({ target, name, anchor }) => {
+        const found = titles(target);
+        return anchor ? !found.some((t) => slug(t) === name) : !found.some((t) => t.startsWith(name));
+      })
+      .map(({ file, target, name }) => `${file} -> ${target}: "${name}"`);
+    expect(broken, "these references name no heading in their target").toEqual([]);
   });
 });
 

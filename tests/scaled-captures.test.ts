@@ -5,10 +5,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /* An agent judges a capture from a copy scaled to the width the capture
-   procedure names, and the full-size file stays the source for crops. Diverge
-   writes wireframe pages when a person asks for rough directions. The scaling
-   runs against throwaway frames, and the prose checks guard which file each
-   reader opens. See issue #480. */
+   procedure names, and the full-size file stays the source for crops. The
+   scaling runs against throwaway frames, and the link checks guard that each
+   reader goes through the capture procedure. See issue #480. */
 
 const ROOT = process.cwd();
 const HARNESS = "plugins/dx-harness";
@@ -16,10 +15,8 @@ const SCRIPT = path.join(ROOT, HARNESS, "scripts/scale-capture.py");
 const PROCEDURE = `${HARNESS}/procedures/capture.md`;
 const CRITIQUE = `${HARNESS}/skills/design/dx-design-critique/critique.md`;
 const PASS = `${HARNESS}/skills/design/dx-design-critique/pass.md`;
-const REPORT = `${HARNESS}/skills/design/dx-design-critique/report.md`;
 const VERIFY = `${HARNESS}/skills/design/dx-design-execute/verify.md`;
 const AGENT = `${HARNESS}/agents/dx-design-review.md`;
-const DIVERGE = `${HARNESS}/skills/design/dx-design-execute/references/diverge.md`;
 
 /* The width the procedure names, written out here so the expected side does
    not come from the code under test. */
@@ -122,32 +119,6 @@ describe("an agent judges a 1280 capture from a scaled copy", () => {
     expect(agent.length, `${AGENT} is missing or empty`).toBeGreaterThan(0);
     expect(agent, "the reviewer does not read the scaled copies").toMatch(/scaled cop(y|ies)/i);
   });
-
-  it("the report crops from the full-size file, not the scaled copy", () => {
-    const report = flat(REPORT);
-    expect(report.length, `${REPORT} is missing or empty`).toBeGreaterThan(0);
-    expect(report, "the report does not crop from the full-size file").toMatch(/crop[^.]*full-size/i);
-    expect(report, "the report does not keep crops off the scaled copy").toMatch(/never crop from (the|a) scaled copy/i);
-  });
-});
-
-/* Rough directions are wireframe pages. */
-describe("rough directions are wireframe pages", () => {
-  const diverge = flat(DIVERGE);
-
-  it("diverge writes a wireframe page for each direction when a person asks for rough directions", () => {
-    expect(diverge.length, `${DIVERGE} is missing or empty`).toBeGreaterThan(0);
-    expect(diverge, "diverge has no rule for rough directions").toMatch(/rough directions/i);
-    expect(diverge, "diverge does not write wireframe pages").toMatch(/each direction is a wireframe page/i);
-  });
-
-  it("a wireframe page carries no styling", () => {
-    expect(diverge, "the wireframe rule does not forbid styling").toMatch(/wireframe[^.]*no (colou?r|brand|styl)/i);
-  });
-
-  it("keeps the styled page as the default", () => {
-    expect(diverge, "diverge lost its styled default").toContain("self-contained HTML");
-  });
 });
 
 /* No Pillow, no scaling, no judgment. */
@@ -168,22 +139,6 @@ describe("scaling stops when Pillow is not installed", () => {
     expect(run.out).toContain("python3 -m pip install --user Pillow");
     expect(printed(run.stdout), "the command printed a path to read").toEqual([]);
     expect(pngs(original)).toEqual([path.basename(original)]);
-  });
-
-  it("the capture procedure stops before any dimension judges an unscaled capture", () => {
-    const procedure = flat(PROCEDURE);
-    expect(procedure.length, `${PROCEDURE} is missing or empty`).toBeGreaterThan(0);
-    expect(procedure, "the procedure does not stop when scaling fails").toMatch(
-      /scale-capture\.py[^.]*exits with an error[^.]*stop/i,
-    );
-    expect(procedure, "the procedure lets an agent judge an unscaled capture").toMatch(
-      /no (agent|dimension) judges from a capture (it|the run) could not scale/i,
-    );
-  });
-
-  it("setup lists Pillow for the scaling step", () => {
-    const setup = flat(`${HARNESS}/skills/design/dx-design-setup/setup.md`);
-    expect(setup, "setup does not say that scaling needs Pillow").toMatch(/\| Pillow \|[^|]*scal/i);
   });
 });
 

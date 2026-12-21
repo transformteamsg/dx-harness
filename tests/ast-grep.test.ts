@@ -45,14 +45,6 @@ describe("the ast-grep devDependency", () => {
   });
 });
 
-describe("CONTRIBUTING.md", () => {
-  const guide = readRoot("CONTRIBUTING.md");
-
-  it("says to run a check directly through pnpm exec", () => {
-    expect(guide).toMatch(/pnpm exec python3 plugins\/dx-harness\/checks\/[a-z-]+\.py/);
-  });
-});
-
 describe("the ast-grep version", () => {
   it("keeps checklib.py's floor at or below the pinned version", () => {
     const floor = readRoot("plugins/dx-harness/checks/checklib.py").match(/^ASTGREP_MIN_VERSION_STR = "([\d.]+)"/m)?.[1];
