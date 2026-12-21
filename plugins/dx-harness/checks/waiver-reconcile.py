@@ -337,66 +337,58 @@ def run_self_test():
         expect_notes=[],
     )
 
+    def run_main(src_content, record_row):
+        """Run main() on one source file and one record. Returns the exit
+        code and the printed lines."""
+        import contextlib
+        import io
+        import shutil
+
+        src = write_temp(src_content, ".tsx")
+        records = tempfile.mkdtemp(prefix="waiver-reconcile-records-")
+        with open(os.path.join(records, "record.md"), "w", encoding="utf-8") as fh:
+            fh.write(record_template.format(rows=record_row))
+        out = io.StringIO()
+        saved_argv = sys.argv
+        sys.argv = ["waiver-reconcile.py", "--src", src, "--records", records]
+        try:
+            with contextlib.redirect_stdout(out):
+                main()
+            code = 0
+        except SystemExit as exc:
+            code = exc.code
+        finally:
+            sys.argv = saved_argv
+            os.unlink(src)
+            shutil.rmtree(records, ignore_errors=True)
+        return code, out.getvalue().splitlines()
+
     # Case 4: record row for TOK-2 with no inline usage → stale NOTE, exit 0.
     case_count += 1
-    _src = write_temp("<div>no waivers here</div>", ".tsx")
-    _rec = write_temp(
-        record_template.format(
-            rows="| TOK-2 | L1 | reason | Reza Ilmi (user) | this record |"
-        ),
-        ".md",
+    code, lines = run_main(
+        "<div>no waivers here</div>",
+        "| TOK-2 | L1 | reason | Reza Ilmi (user) | this record |",
     )
-    try:
-        inline = find_inline_waivers([_src])
-        recorded = find_recorded_waivers([_rec])
-        errors, notes = reconcile(inline, recorded, tiers)
-        exit_code = 1 if errors else 0
-    finally:
-        os.unlink(_src)
-        os.unlink(_rec)
-    if not any("[TOK-2] recorded waiver has no inline usage" in n for n in notes):
+    if code != 0 or not any(
+        l.startswith("NOTE ") and "[TOK-2] recorded waiver has no inline usage" in l
+        for l in lines
+    ):
         failures.append(
-            f"FAIL stale recorded waiver: expected a TOK-2 NOTE — got "
-            f"errors={errors} notes={notes}"
-        )
-    if errors:
-        failures.append(
-            f"FAIL stale recorded waiver: expected no ERROR — got {errors}"
-        )
-    if exit_code != 0:
-        failures.append(
-            f"FAIL stale recorded waiver: expected exit 0 (NOTE alone) — "
-            f"got exit {exit_code}"
+            f"FAIL stale recorded waiver: expected exit 0 with a TOK-2 NOTE — "
+            f"got exit {code}, output {lines}"
         )
 
     # Case 5: inline dx-waive ZZZ-9 (unknown id) → unknown-id ERROR; exit 1.
     case_count += 1
-    _src = write_temp(
-        '<div>{/* dx-waive ZZZ-9 reason="x" */}</div>', ".tsx"
+    code, lines = run_main(
+        '<div>{/* dx-waive ZZZ-9 reason="x" */}</div>', "| | | | | placeholder |"
     )
-    _rec = write_temp(
-        record_template.format(rows="| | | | | placeholder |"), ".md"
-    )
-    try:
-        inline = find_inline_waivers([_src])
-        recorded = find_recorded_waivers([_rec])
-        errors, notes = reconcile(inline, recorded, tiers)
-        exit_code = 1 if errors else 0
-    finally:
-        os.unlink(_src)
-        os.unlink(_rec)
-    if not any(
-        "[ZZZ-9] dx-waive references an unknown control id" in e
-        for e in errors
+    if code != 1 or not any(
+        "[ZZZ-9] dx-waive references an unknown control id" in l for l in lines
     ):
         failures.append(
-            f"FAIL unknown-id: expected a ZZZ-9 unknown-id ERROR — got "
-            f"errors={errors}"
-        )
-    if exit_code != 1:
-        failures.append(
-            f"FAIL unknown-id: expected exit 1 (any ERROR ⇒ exit 1) — "
-            f"got exit {exit_code}"
+            f"FAIL unknown-id: expected exit 1 with a ZZZ-9 unknown-id ERROR — "
+            f"got exit {code}, output {lines}"
         )
 
     # Case 6: placeholder/empty record row → ignored (no false stale NOTE).

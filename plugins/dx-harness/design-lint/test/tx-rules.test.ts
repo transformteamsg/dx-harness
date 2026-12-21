@@ -46,7 +46,7 @@ describe("TX rules that do not apply", () => {
 
   it("TX-8a skips a product that stores no payment details", async () => {
     const r = await run(dir, "TX-8a", { product: { storesPaymentDetails: false }, rules: { "TX-8a": selectors } });
-    expect([r.findings, r.notes]).toEqual([[], []]);
+    expect([r.ran, r.findings, r.notes]).toEqual([["TX-8a"], [], []]);
   });
 
   it("TX-8a fails when the manage page is missing", async () => {
@@ -56,7 +56,8 @@ describe("TX rules that do not apply", () => {
 
   it("TX-15a skips an immediate outcome and fails a missing tracking page", async () => {
     const rule = { trackingPage: "/none.html", statusSelector: "[data-a]", statusDescriptionSelector: "[data-b]" };
-    expect((await run(dir, "TX-15a", { product: { outcomeImmediate: true }, rules: { "TX-15a": rule } })).findings).toEqual([]);
+    const immediate = await run(dir, "TX-15a", { product: { outcomeImmediate: true }, rules: { "TX-15a": rule } });
+    expect([immediate.ran, immediate.findings, immediate.notes]).toEqual([["TX-15a"], [], []]);
     expect((await run(dir, "TX-15a", { product: { outcomeImmediate: false }, rules: { "TX-15a": rule } })).findings).toHaveLength(1);
   });
 

@@ -40,6 +40,7 @@ const OWNED_BY_CONTRIBUTING = ["pnpm", "npm run", "yarn", "draft"];
    which applies the procedure there. */
 const ROUTER = `${HARNESS}/skills/engineering/dx-implement-issue/SKILL.md`;
 const PULL_REQUEST = `${HARNESS}/skills/engineering/dx-create-pr/SKILL.md`;
+const CONTRACT = `${HARNESS}/procedures/issue-contract.md`;
 
 /* A phrase from each item of the procedure, from the in-scope list in #310.
    The consumers must not restate any of them. */
@@ -140,14 +141,15 @@ describe("the skills that consume the definition of done reference it", () => {
   });
 });
 
-/* A renumbered step sequence breaks the step references silently. */
-describe("the router numbers its steps", () => {
-  it("in one unbroken sequence", () => {
+/* A renumbered step sequence breaks the step references silently. The router
+   runs the issue contract by its step count, so both are held here. */
+describe("the router and the issue contract number their steps", () => {
+  it.each([ROUTER, CONTRACT])("%s numbers its steps in one unbroken sequence", (file) => {
     /* Only the count comes from the file. The expected values are generated,
        so a duplicated or skipped number fails this. */
-    const numbers = [...read(ROUTER).matchAll(/^## Step (\d+):/gm)].map((match) => Number(match[1]));
-    expect(numbers.length, "the router has no numbered steps").toBeGreaterThan(0);
-    expect(numbers).toEqual(numbers.map((_, index) => index + 1));
+    const numbers = [...read(file).matchAll(/^#{2,3} Step (\d+):/gm)].map((match) => Number(match[1]));
+    expect(numbers.length, `${file} has no numbered steps`).toBeGreaterThan(0);
+    expect(numbers, `${file} has a duplicated or skipped step number`).toEqual(numbers.map((_, index) => index + 1));
   });
 });
 

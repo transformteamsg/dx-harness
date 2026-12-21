@@ -283,8 +283,8 @@ describe("dx-design-language states each rule once", () => {
     expect(holders(/never write (product |the )?code/i), "the no-code rule has another copy").toEqual([LANGUAGE]);
   });
 
-  it("only walkthrough.md carries the ten-section pass and the rejected-line rule", () => {
-    expect(holders(/ten sections/i), "the ten-section pass has another copy").toEqual([WALKTHROUGH]);
+  it("only walkthrough.md carries the first-run and re-run passes and the rejected-line rule", () => {
+    expect(holders(/single-section edit/i), "the re-run pass has another copy").toEqual([WALKTHROUGH]);
     expect(holders(/past a rejected line/i), "the rejected-line rule has another copy").toEqual([WALKTHROUGH]);
   });
 });

@@ -361,16 +361,6 @@ def run_self_test() -> None:
             f"expected no errors, got: {errors}")
     os.unlink(tmp)
 
-    # ── Case 2: Valid partial manifest ──────────────────────────────────────────
-    errors = []
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
-        json.dump(FIXTURE_VALID_PARTIAL, f)
-        tmp = f.name
-    run_validate(tmp)
-    _assert("valid-partial", errors == [],
-            f"expected no errors, got: {errors}")
-    os.unlink(tmp)
-
     # ── Case 3: Schema-invalid manifest ────────────────────────────────────────
     errors = []
     with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:

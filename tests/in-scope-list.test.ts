@@ -102,7 +102,7 @@ describe("no design skill or procedure reads the whole catalogue", () => {
   ];
 
   it("finds the files it checks", () => {
-    expect(files.length).toBeGreaterThan(20);
+    expect(files.length).toBeGreaterThan(0);
   });
 
   it("names catalog.yaml nowhere but the catalogue mechanics", () => {

@@ -22,8 +22,8 @@ const AGENT = `${HARNESS}/agents/dx-design-review.md`;
    not come from the code under test. */
 const WIDTH = 1280;
 
-/* A tolerant read, because the implementation half writes some of this
-   prose. A missing file reads as empty and fails an assertion. */
+/* Whitespace is flattened so that a rewrapped line still matches. A missing
+   file throws, so no negative assertion passes on an empty read. */
 function flat(file: string) {
   const full = path.join(ROOT, file);
   return fs.readFileSync(full, "utf8").replace(/\s+/g, " ");

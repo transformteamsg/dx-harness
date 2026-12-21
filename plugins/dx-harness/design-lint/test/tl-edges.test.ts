@@ -54,7 +54,7 @@ describe("TL-1a", () => {
     const bad = await run("TL-1a", "pass", { product: { productUrl: "https://example.com" } });
     expect(bad.findings.map((f) => f.message).join()).toMatch(/example\.com/);
     const edu = { product: { productUrl: "https://school.edu.sg", institutionType: "education" } };
-    expect((await run("TL-1a", "pass", edu)).findings).toEqual([]);
+    await expectRanClean("TL-1a", "pass", edu);
     const eduOnly = { product: { productUrl: "https://school.edu.sg", institutionType: "agency" } };
     expect((await run("TL-1a", "pass", eduOnly)).findings.length).toBeGreaterThan(0);
   });
@@ -134,7 +134,8 @@ describe("TL-4d external links", () => {
         surfaces: ["project"], select: ["TL-4d"], ignore: [], ci: false,
       });
     try {
-      expect((await go(false)).findings).toEqual([]);
+      const internalOnly = await go(false);
+      expect([internalOnly.ran, internalOnly.findings, internalOnly.notes]).toEqual([["TL-4d"], [], []]);
       const found = (await go(true)).findings;
       expect(found.length).toBe(1);
       expect(found[0].message).toMatch(/404/);
