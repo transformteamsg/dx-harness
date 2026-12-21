@@ -442,4 +442,11 @@ describe("REVIEW.md overrides the review defaults", () => {
     expect(run.written.triage.reasons.Contract).toBe("a path is a test file");
     expect(run.written.triage.selected).toContain("Contract");
   });
+
+  it("a replaced list drops the default directories", () => {
+    const run = prepare({ files: ["spec/user.rb"], reviewMd: e2eOnly });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.triage.selected).toContain("Correctness");
+    expect(run.written.triage.selected).not.toContain("Contract");
+  });
 });
