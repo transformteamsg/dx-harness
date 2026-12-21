@@ -51,3 +51,24 @@ file name matches one of these globs. No facet examines it.
 
 - Directories: `__snapshots__`
 - File names: `*.snap`
+
+## Line limit
+
+A pull request is small when its changed lines, added plus removed, are fewer than
+this number. The count takes only the paths that remain after the `REVIEW.md` skip
+rules and the default skips, so a lockfile adds no line. A whole number from 0 up. A
+small pull request that changes no high-risk path gets one pass in place of the
+facets.
+
+- `200`
+
+## High-risk paths
+
+A path is high-risk when a word in a directory name or the file name is one of these
+words, in any case, or when the path matches one of these globs. A word is a run of
+letters or a run of digits, and a capital letter that follows a lower-case letter
+starts a new word, so `LoginForm.tsx` holds `login`. A glob follows the rules of a
+`REVIEW.md` skip rule, so a glob that holds a `/` matches from the repository root.
+
+- Words: `auth`, `login`, `session`, `permission`, `payment`, `billing`, `crypto`, `secret`, `migration`, `migrations`
+- Globs: `.github/workflows/**`, `Dockerfile`, `*.tf`, `package.json`, `go.mod`, `requirements.txt`, `Gemfile`
