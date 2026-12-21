@@ -22,7 +22,7 @@ Write each commit as its first seven characters in backticks, except in the head
 
 - **`scope.mode` is `unchanged`**: post nothing and resolve no thread. Print `Nothing changed since <base_sha>: the head commit is the one that the last review examined. Nothing posted.`
 - **Every changed path was skipped by `REVIEW.md` or a default skip, or no facet is left to run**: a lockfile is not skipped, because the Security facet examines it. Post no review and no LGTM. Print `Review skipped — every changed path matched a skip rule in REVIEW.md or a default skip in review-defaults.md.` and name the rules and the default sections that matched. A review that looked at nothing is not a review that found nothing, and LGTM would say it was.
-- **No new findings and no open skill threads remaining** (all were resolved in step 9): post the following as a PR comment, then print `Review complete — LGTM posted to PR #{number}.` Put the Scope and Models lines below under `LGTM 👍`, and the Skipped or Not applied line too where it would be non-empty.
+- **No new findings and no open skill threads remaining** (all were resolved in step 9): post the following as a PR comment, then print `Review complete — LGTM posted to PR #{number}.` Put the Scope and Models lines below under `LGTM 👍`, and the Skipped, Not applied, or CI line too where it would be non-empty.
   ```
   LGTM 👍
 
@@ -42,7 +42,7 @@ Write each commit as its first seven characters in backticks, except in the head
 
   Always include the **Scope** and **Models** lines. It names each facet that ran and the model ID from that facet's `Model` line. Its second sentence appears only for a facet that step 7 started again on the session model, and names the model that the session cannot use.
 
-  Include the **Held back**, **Truncated**, **Skipped**, **Not applied**, **Declared manual**, **Registry**, **Suppressed**, and **Feedback** lines only when they are non-empty. Never print an empty one. The Feedback line is empty on a first review. The Skipped line carries only those of its sentences that apply. Where the Security facet did not run, the lockfile sentence reads `The lockfile(s) <paths> were not reviewed.` The Registry and Suppressed lines are empty when the overlay fetch returned 404. The Registry line counts posted findings only, and a suppressed drop counts on the Suppressed line alone.
+  Include the **Held back**, **Truncated**, **Skipped**, **Not applied**, **CI**, **Declared manual**, **Registry**, **Suppressed**, and **Feedback** lines only when they are non-empty. Never print an empty one. The Feedback line is empty on a first review. The Skipped line carries only those of its sentences that apply. Where the Security facet did not run, the lockfile sentence reads `The lockfile(s) <paths> were not reviewed.` The Registry and Suppressed lines are empty when the overlay fetch returned 404. The Registry line counts posted findings only, and a suppressed drop counts on the Suppressed line alone. The CI line carries one sentence for each check in `ci.failed`, `ci.pending`, and `ci.not_run`, or the sentence for `ci.checks` where it is `none` or `unread`. A failed check appears on the CI line only, so the Skipped line does not repeat its items.
   ```
   ## Code Review Summary
 
@@ -62,9 +62,11 @@ Write each commit as its first seven characters in backticks, except in the head
 
   **Truncated:** the <angle> angle reached its 6-candidate ceiling with N more outstanding.
 
-  **Skipped:** N path(s) matched a skip rule in `REVIEW.md` and were not reviewed. <paths> are snapshot files under `review-defaults.md` and were not reviewed. The lockfile(s) <paths> went to the Security facet only. The requirements were not checked, because <no issue is linked | #NNN carries no checkable contract>. The searches did not run, because the repository could not be cloned or fetched.
+  **Skipped:** N path(s) matched a skip rule in `REVIEW.md` and were not reviewed. <paths> are snapshot files under `review-defaults.md` and were not reviewed. The lockfile(s) <paths> went to the Security facet only. The requirements were not checked, because <no issue is linked | #NNN carries no checkable contract>. The searches did not run, because the repository could not be cloned or fetched. The checklist item(s) <items> did not run, because the `<check>` check passed at `f0e9d8c`.
 
-  **Not applied:** the `REVIEW.md` override section(s) <names> match no section in `review-defaults.md`, so the review used the defaults.
+  **Not applied:** the `REVIEW.md` override section(s) <names> match no section in `review-defaults.md`, so the review used the defaults. The `CI coverage` item name(s) <names> match no checklist item, so those items ran.
+
+  **CI:** The `<check>` check failed at `f0e9d8c`, so the item(s) <items> did not run. The `<check>` check was pending at `f0e9d8c`, so the items it covers ran. The `<check>` check did not run on this pull request, so the items it covers ran. This pull request has no CI checks, so every checklist item ran: run `/dx-harness:dx-lint-setup` and `/dx-harness:dx-git-hooks-setup` to add checks. The CI checks could not be read, so every checklist item ran: <ci.error>.
 
   **Declared manual:** N scenario(s) had no automated test and were not reported, because the branch's coverage declaration records them as manual and the request body names them.
 

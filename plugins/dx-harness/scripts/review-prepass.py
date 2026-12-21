@@ -14,7 +14,10 @@ instead of fetching them again. A failed bundle fetch records the error in
 `bundle.error` and does not stop the review. Where the newest summary comment
 records a head commit that is in the history of the current head, the bundle's
 `diff` holds only the commits after it, plus the files of the open skill
-threads, and `full_diff` holds the whole diff. `--full` turns that off. `cap-nits`
+threads, and `full_diff` holds the whole diff. `--full` turns that off. It
+records in `ci` the checklist items that a `CI coverage` section of
+`REVIEW.md` names, with the state of each named check from `gh pr checks`.
+A failed checks call covers no item and does not stop the review. `cap-nits`
 reads the candidates as a JSON array on stdin and prints the kept and
 held-back nits in rank order, under the nit cap that `prepare` recorded. The
 rules come from `procedures/review-defaults.md`.
@@ -35,6 +38,7 @@ Exit codes:
 import argparse
 import base64
 import fnmatch
+import glob
 import json
 import os
 import re
@@ -42,7 +46,13 @@ import subprocess
 import sys
 import tempfile
 
-DEFAULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "procedures", "review-defaults.md")
+HARNESS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+DEFAULTS = os.path.join(HARNESS, "procedures", "review-defaults.md")
+ANGLE_REFERENCES = os.path.join(HARNESS, "skills", "engineering", "dx-code-review-*", "references", "*-angle*.md")
+ANGLE_HEADING = re.compile(r"^###\s+(.+?)\s*$")
+CHECKLIST_ITEM = re.compile(r"^- \*\*(.+?):\*\*")
+CI_HEADING = "ci coverage"
+NO_CHECKS = "no checks reported"
 SKILL_MARKER = "code-review"
 SUMMARY_MARKER = "dx-code-review ·"
 # The line anchor leaves out a marker that a reply quotes with "> ".
@@ -154,17 +164,108 @@ def sections(text):
     return found
 
 
-def skip_rules(text):
-    # A subsection of a skip section holds skip rules too.
-    rules, depth = [], None
+def items_under(text, opens):
+    # A subsection of a matching section belongs to it.
+    found, depth = [], None
     for heading, level, items in sections(text):
         if depth is not None and level <= depth:
             depth = None
-        if depth is None and "skip" in heading.lower():
+        if depth is None and opens(heading.strip().lower()):
             depth = level
         if depth is not None:
-            rules.extend(v for _, values in items for v in values)
-    return rules
+            found.extend(values for _, values in items)
+    return found
+
+
+def skip_rules(text):
+    return [v for values in items_under(text, lambda h: "skip" in h) for v in values]
+
+
+def checklist_items(pattern=ANGLE_REFERENCES):
+    found = {}
+    for path in sorted(glob.glob(pattern)):
+        facet = os.path.basename(os.path.dirname(os.path.dirname(path))).removeprefix("dx-code-review-").capitalize()
+        angle = None
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                heading = ANGLE_HEADING.match(line)
+                if heading:
+                    angle = heading.group(1)
+                    continue
+                item = CHECKLIST_ITEM.match(line)
+                if item and angle:
+                    found[item.group(1).lower()] = {"item": item.group(1), "facet": facet, "angle": angle}
+    return found
+
+
+def read_checks(owner, repo, number):
+    # gh exits 1 with "no checks reported" on a request that has no checks, and
+    # can exit 1 or 8 on a failed or pending check with the list still printed.
+    command = ["gh", "pr", "checks", str(number), "--repo", f"{owner}/{repo}", "--json", "name,bucket"]
+    try:
+        run = subprocess.run(command, capture_output=True, text=True)
+    except FileNotFoundError:
+        return "unread", [], "command not found: gh"
+    try:
+        listed = json.loads(run.stdout)
+    except json.JSONDecodeError:
+        listed = None
+    if isinstance(listed, list):
+        return ("listed" if listed else "none"), listed, None
+    output = (run.stderr or run.stdout).strip()
+    if NO_CHECKS in output:
+        return "none", [], None
+    return "unread", [], f"command failed: {' '.join(command)}\n{output}"
+
+
+def check_status(buckets):
+    # A check that ran more than once counts as failed if any run failed, and
+    # waits on any run still pending. Skipped and cancelled runs checked nothing.
+    if not buckets:
+        return "not_run"
+    for bucket, status in (("fail", "failed"), ("pending", "pending"), ("pass", "passed")):
+        if bucket in buckets:
+            return status
+    return "not_run"
+
+
+def ci_coverage(review_md, checks_state, listed, error, known):
+    result = {
+        "checks": checks_state, "error": error,
+        "covered": [], "failed": [], "pending": [], "not_run": [], "unknown_items": [],
+    }
+    declared = {}
+    for values in items_under(review_md or "", lambda h: h == CI_HEADING):
+        if len(values) < 2:
+            continue
+        check, names = values[0], values[1:]
+        for name in names:
+            item = known.get(name.lower())
+            if item is None:
+                result["unknown_items"].append({"check": check, "item": name})
+            elif item not in declared.setdefault(check, []):
+                declared[check].append(item)
+    if checks_state != "listed":
+        return result
+    buckets = {}
+    for entry in listed:
+        buckets.setdefault(entry.get("name"), set()).add(entry.get("bucket"))
+    statuses = {check: check_status(buckets.get(check, set())) for check in declared}
+    covered = set()
+    for check, items in declared.items():
+        if statuses[check] != "passed":
+            continue
+        for item in items:
+            if item["item"] not in covered:
+                covered.add(item["item"])
+                result["covered"].append({**item, "check": check})
+    for check, items in declared.items():
+        status = statuses[check]
+        if status == "failed":
+            result["failed"].append({"check": check, "items": [i for i in items if i["item"] not in covered]})
+        elif status in ("pending", "not_run"):
+            result[status].append(check)
+    return result
 
 
 class BadValue(Exception):
@@ -465,6 +566,7 @@ def prepare(owner, repo, number, defaults, full=False):
     closing = [i["number"] for i in meta.get("closingIssuesReferences") or []]
     sets = thread_sets(nodes)
     scope, new_diff = review_scope(owner, repo, head_sha, bodies, full)
+    ci = ci_coverage(review_md, *read_checks(owner, repo, number), checklist_items())
     if scope["mode"] == "unchanged":
         evidence = {"error": f"not written: nothing changed since {scope['base_sha']}"}
     else:
@@ -498,6 +600,7 @@ def prepare(owner, repo, number, defaults, full=False):
         },
         "every_path_skipped": bool(paths) and not remaining and not security_only,
         "triage": scoped_triage(remaining, security_only, meta.get("body"), closing, defaults, scope),
+        "ci": ci,
         "bundle": evidence,
     }
 

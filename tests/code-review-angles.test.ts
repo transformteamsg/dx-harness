@@ -157,3 +157,17 @@ describe("the issue and test plan check takes what counts as a test from Test qu
     expect(read(`${CONTRACT}/references/issue-and-test-plan-check.md`)).toContain("Test quality");
   });
 });
+
+/* A `CI coverage` section in REVIEW.md names a checklist item by its bold
+   label alone, so a label that two angles share would let one declaration
+   skip both items. See issue #633. */
+describe("each checklist item has a name no other item has", () => {
+  it("no bold item label appears in two angle references, or twice in one", () => {
+    const labels = reviewFiles()
+      .filter((file) => /-angles?\.md$/.test(file))
+      .flatMap((file) => [...read(file).matchAll(/^- \*\*(.+?):\*\*/gm)].map((match) => match[1].toLowerCase()));
+    expect(labels.length, "no checklist item was found").toBeGreaterThan(0);
+    const repeated = labels.filter((label, i) => labels.indexOf(label) !== i);
+    expect(repeated, `item names used twice: ${repeated.join(", ")}`).toEqual([]);
+  });
+});
