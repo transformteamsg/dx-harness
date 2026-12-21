@@ -42,9 +42,3 @@ code does not show:
 Never write a comment that narrates the change or the session, such as "now uses
 the cache", "changed to", or "added for this pull request". That text goes in the
 commit message.
-
-## Path resolution
-
-This procedure ships with the harness plugin. From a skill directory,
-`skills/engineering/<dir>/SKILL.md`, it sits three levels up at
-`../../../procedures/code-comments.md`.
