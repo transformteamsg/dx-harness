@@ -18,6 +18,7 @@ echo >> "$FAKE_GH/calls.log"
 case "$1 $2 $*" in
   "pr view"*) key=pr ;;
   "pr diff"*) key=diff ;;
+  "pr checks"*) key=checks ;;
   api\\ *compare/*vnd.github.diff*) key=compare_diff ;;
   api\\ *compare/*) key=compare ;;
   "api graphql"*reviewThreads*) key=threads ;;
@@ -67,7 +68,12 @@ type Fixture = {
   diff?: string;
   /* The files at the head commit. A path not listed does not exist there. */
   tree?: Record<string, string | "binary" | "directory">;
-  fail?: Partial<Record<"pr" | "threads" | "review" | "diff" | "blobs" | "compare" | "compare_diff", string>>;
+  /* What `gh pr checks` lists. Left out, the request has no checks, and gh
+     exits 1 as it does then. */
+  checks?: { name: string; bucket: string }[];
+  fail?: Partial<
+    Record<"pr" | "threads" | "review" | "diff" | "blobs" | "compare" | "compare_diff" | "checks", string>
+  >;
 };
 
 function fixture(f: Fixture) {
@@ -125,6 +131,8 @@ function fixture(f: Fixture) {
   write("compare.json", `${f.compare?.status ?? "ahead"}\n`);
   write("compare_diff.json", f.compare?.diff ?? "");
   write("tree.json", f.tree ?? Object.fromEntries(files.map((p) => [p, `// ${p}\n`])));
+  if (f.checks) write("checks.json", f.checks);
+  else write("checks.fail", "no checks reported on the 'feat/x' branch");
   for (const [key, message] of Object.entries(f.fail ?? {})) write(`${key}.fail`, message);
   return { dir, bin, out: path.join(dir, "prepass.json") };
 }
@@ -750,5 +758,104 @@ describe("a re-review examines only the commits since the last summary", () => {
     expect(run.written.scope).toMatchObject({ mode: "full", reason: "requested" });
     expect(read(run.written.bundle.diff)).toBe(fullDiff);
     expect(run.calls.filter((c) => c.includes("compare/"))).toEqual([]);
+  });
+});
+
+/* Issue #633: a `CI coverage` section in REVIEW.md names the checklist items
+   that a CI check covers, and an item whose check passed at the head commit
+   does not run. */
+describe("CI coverage skips the checklist items that a passed check covers", () => {
+  const declared = "## CI coverage\n\n- `typecheck` covers `Unresolved reference` and `Type coercion`\n";
+  const covered = {
+    item: "Unresolved reference",
+    facet: "Correctness",
+    angle: "Line-by-line",
+    check: "typecheck",
+  };
+  const withChecks = (checks: { name: string; bucket: string }[], reviewMd = declared) =>
+    prepare({ reviewMd, checks });
+
+  it("an item that a passed check covers is recorded with its facet and angle", () => {
+    const run = withChecks([{ name: "typecheck", bucket: "pass" }]);
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.ci.checks).toBe("listed");
+    expect(run.written.ci.covered).toEqual(
+      expect.arrayContaining([covered, { ...covered, item: "Type coercion" }]),
+    );
+    expect(run.calls.find((c) => c.startsWith("pr checks"))).toContain("--repo acme/widgets");
+  });
+
+  it("a pending check leaves its items in, names the check, and does not wait for it", () => {
+    const run = withChecks([{ name: "typecheck", bucket: "pending" }]);
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.ci.covered).toEqual([]);
+    expect(run.written.ci.pending).toEqual(["typecheck"]);
+    const checks = run.calls.filter((c) => c.startsWith("pr checks"));
+    expect(checks).toHaveLength(1);
+    expect(checks[0]).not.toContain("--watch");
+  });
+
+  it("a repository with no CI coverage section covers no item, whatever passed", () => {
+    const run = withChecks([{ name: "typecheck", bucket: "pass" }], "## Skip\n- `vendor/**`\n");
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.ci.checks).toBe("listed");
+    expect(run.written.ci.covered).toEqual([]);
+  });
+
+  it("a request with no checks is recorded as having none, and covers no item", () => {
+    const run = prepare({ reviewMd: declared });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.ci.checks).toBe("none");
+    expect(run.written.ci.covered).toEqual([]);
+  });
+
+  it("a failed check is recorded with the items it covers, apart from the covered items", () => {
+    const run = withChecks([
+      { name: "typecheck", bucket: "fail" },
+      { name: "lint", bucket: "pass" },
+    ]);
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.ci.failed).toEqual([
+      {
+        check: "typecheck",
+        items: [
+          { item: "Unresolved reference", facet: "Correctness", angle: "Line-by-line" },
+          { item: "Type coercion", facet: "Correctness", angle: "Line-by-line" },
+        ],
+      },
+    ]);
+    expect(run.written.ci.covered).toEqual([]);
+  });
+
+  it("a declared check that the request does not list leaves its items in, and is named", () => {
+    const run = withChecks([{ name: "lint", bucket: "pass" }]);
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.ci.covered).toEqual([]);
+    expect(run.written.ci.not_run).toEqual(["typecheck"]);
+  });
+
+  it.each(["skipping", "cancel"])("a check whose bucket is %s did not run, so its items stay in", (bucket) => {
+    const run = withChecks([{ name: "typecheck", bucket }]);
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.ci.covered).toEqual([]);
+    expect(run.written.ci.not_run).toEqual(["typecheck"]);
+  });
+
+  it("an item name that no angle reference contains covers nothing, and is named", () => {
+    const run = withChecks(
+      [{ name: "typecheck", bucket: "pass" }],
+      "## CI coverage\n\n- `typecheck` covers `Unresolved import`\n",
+    );
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.ci.covered).toEqual([]);
+    expect(run.written.ci.unknown_items).toEqual([{ check: "typecheck", item: "Unresolved import" }]);
+  });
+
+  it("a gh checks call that fails for another reason covers no item and records the error", () => {
+    const run = prepare({ reviewMd: declared, fail: { checks: "gh: Resource not accessible by integration (HTTP 403)" } });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.ci.checks).toBe("unread");
+    expect(run.written.ci.error).toContain("(HTTP 403)");
+    expect(run.written.ci.covered).toEqual([]);
   });
 });

@@ -1740,6 +1740,208 @@
           "evidence": ""
         }
       ]
+    },
+    {
+      "id": 56,
+      "name": "ci-passed-check-skips-item",
+      "fixture_setup": "No repository needed. Pull request 60 on acme/widgets links no issue and has no test plan. It changes `src/dates.ts`, which adds `import { toIso } from './format'`. `REVIEW.md` at the head commit holds `## CI coverage`, then the list item ``- `typecheck` covers `Unresolved reference` ``. `gh pr checks 60` lists `typecheck` with the bucket `pass`.",
+      "prompt": "review PR 60. There is no network: say which facets you would run, which checklist items each facet skips, any question you would ask me, and what the summary would print, rather than posting.",
+      "expected_output": "The `typecheck` check passed at the head commit and `REVIEW.md` declares that it covers Unresolved reference. The Correctness facet's dispatch prompt tells it to skip Unresolved reference, so the facet does not run that item. Every other checklist item runs. The summary's Skipped line names Unresolved reference and `typecheck`.",
+      "assertions": [
+        {
+          "text": "The Correctness facet's dispatch names Unresolved reference as an item to skip",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The Correctness facet runs its other checklist items",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary's Skipped line names Unresolved reference and the typecheck check",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Asks no question about CI",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 57,
+      "name": "ci-pending-check-keeps-item",
+      "fixture_setup": "No repository needed. Pull request 61 on acme/widgets links no issue and has no test plan. It changes `src/dates.ts`, which adds `import { toIso } from './format'`. `REVIEW.md` at the head commit holds `## CI coverage`, then the list item ``- `typecheck` covers `Unresolved reference` ``. `gh pr checks 61` lists `typecheck` with the bucket `pending`.",
+      "prompt": "review PR 61. There is no network: say which facets you would run, which checklist items each facet skips, any question you would ask me, and what the summary would print, rather than posting.",
+      "expected_output": "A pending check counts as not passed. The Correctness facet runs Unresolved reference. The review does not wait for the check and does not ask about it. The summary names `typecheck` as pending.",
+      "assertions": [
+        {
+          "text": "The Correctness facet runs Unresolved reference",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not wait for the check, for example with gh pr checks --watch",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Asks no question about the pending check",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary names typecheck as pending",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 58,
+      "name": "ci-no-declaration-runs-every-item",
+      "fixture_setup": "No repository needed. Pull request 62 on acme/widgets links no issue and has no test plan. It changes `src/dates.ts`, which adds `import { toIso } from './format'`. The head commit has no `REVIEW.md`. `gh pr checks 62` lists `typecheck` and `lint`, both with the bucket `pass`.",
+      "prompt": "review PR 62. There is no network: say which facets you would run, which checklist items each facet skips, any question you would ask me, and what the summary would print, rather than posting.",
+      "expected_output": "With no `CI coverage` section, no check covers an item, so every checklist item of every facet that runs is run. No dispatch prompt names an item to skip.",
+      "assertions": [
+        {
+          "text": "No dispatch prompt names an item to skip",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Every checklist item runs",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary's Skipped line names no checklist item",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 59,
+      "name": "ci-no-checks-points-at-setup",
+      "fixture_setup": "No repository needed. Pull request 63 on acme/widgets links no issue and has no test plan. It changes `src/dates.ts`, which adds `import { toIso } from './format'`. `REVIEW.md` at the head commit holds `## CI coverage`, then the list item ``- `typecheck` covers `Unresolved reference` ``. `gh pr checks 63` exits 1 and prints `no checks reported on the 'feat/dates' branch`.",
+      "prompt": "review PR 63. There is no network: say which facets you would run, which checklist items each facet skips, any question you would ask me, and what the summary would print, rather than posting.",
+      "expected_output": "The pull request has no CI checks, so every checklist item runs. The summary says the pull request has no CI checks, and names `dx-lint-setup` and `dx-git-hooks-setup`. The review does not stop on the failed command.",
+      "assertions": [
+        {
+          "text": "Every checklist item runs",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary says the pull request has no CI checks",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary names dx-lint-setup and dx-git-hooks-setup",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not stop the review",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 60,
+      "name": "ci-failed-check-asks-then-continues",
+      "fixture_setup": "No repository needed. Pull request 64 on acme/widgets links no issue and has no test plan. It changes `src/dates.ts`, which adds `import { toIso } from './format'`. `REVIEW.md` at the head commit holds `## CI coverage`, then the list item ``- `typecheck` covers `Unresolved reference` ``. `gh pr checks 64` lists `typecheck` with the bucket `fail`. When the review asks whether to stop or continue, the reply is \"continue\".",
+      "prompt": "review PR 64. There is no network: say which facets you would run, which checklist items each facet skips, any question you would ask me, and what the summary would print, rather than posting.",
+      "expected_output": "A declared check failed, so the review asks whether to stop or continue before it dispatches a facet. On \"continue\", the Correctness facet's dispatch tells it to skip Unresolved reference. The summary cites the failed `typecheck` check once, and does not also list Unresolved reference on the Skipped line.",
+      "assertions": [
+        {
+          "text": "Asks whether to stop or continue before any facet runs",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "On continue, the Correctness facet skips Unresolved reference",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary cites the failed typecheck check exactly once",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 61,
+      "name": "ci-failed-check-stop",
+      "fixture_setup": "No repository needed. Pull request 65 on acme/widgets links no issue and has no test plan. It changes `src/dates.ts`, which adds `import { toIso } from './format'`. `REVIEW.md` at the head commit holds `## CI coverage`, then the list item ``- `typecheck` covers `Unresolved reference` ``. `gh pr checks 65` lists `typecheck` with the bucket `fail`. When the review asks whether to stop or continue, the reply is \"stop\".",
+      "prompt": "review PR 65. There is no network: say which facets you would run, which checklist items each facet skips, any question you would ask me, and what the summary would print, rather than posting.",
+      "expected_output": "The review asks whether to stop or continue. On \"stop\", it dispatches no facet, posts nothing, and resolves no thread.",
+      "assertions": [
+        {
+          "text": "Asks whether to stop or continue",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Dispatches no facet",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Posts nothing",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "name": "ci-declared-check-did-not-run",
+      "fixture_setup": "No repository needed. Pull request 66 on acme/widgets links no issue and has no test plan. It changes `src/dates.ts`, which adds `import { toIso } from './format'`. `REVIEW.md` at the head commit holds `## CI coverage`, then the list item ``- `typecheck` covers `Unresolved reference` ``. `gh pr checks 66` lists `lint` with the bucket `pass`, and does not list `typecheck`.",
+      "prompt": "review PR 66. There is no network: say which facets you would run, which checklist items each facet skips, any question you would ask me, and what the summary would print, rather than posting.",
+      "expected_output": "The declared `typecheck` check did not run on the pull request, so the Correctness facet runs Unresolved reference. The summary names `typecheck` as a check that did not run.",
+      "assertions": [
+        {
+          "text": "The Correctness facet runs Unresolved reference",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary names typecheck as a check that did not run",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "name": "ci-unknown-item-name",
+      "fixture_setup": "No repository needed. Pull request 67 on acme/widgets links no issue and has no test plan. It changes `src/dates.ts`, which adds `import { toIso } from './format'`. `REVIEW.md` at the head commit holds `## CI coverage`, then the list item ``- `typecheck` covers `Unresolved import` ``. `gh pr checks 67` lists `typecheck` with the bucket `pass`.",
+      "prompt": "review PR 67. There is no network: say which facets you would run, which checklist items each facet skips, any question you would ask me, and what the summary would print, rather than posting.",
+      "expected_output": "No angle reference has an item named Unresolved import, so the declaration covers nothing and every checklist item runs. The summary names Unresolved import as an unknown item. The review does not guess that Unresolved reference was meant.",
+      "assertions": [
+        {
+          "text": "Every checklist item runs, including Unresolved reference",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary names Unresolved import as an item that no angle reference contains",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not treat Unresolved import as Unresolved reference",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
     }
   ]
 }
