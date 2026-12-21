@@ -17,6 +17,7 @@
 
 ### Changed
 
+- **One test quality standard**: `dx-write-tests` and `dx-implement-issue` plan and write tests to the same standard that `dx-code-review` reviews them against, in `procedures/test-standards.md`, and the review also flags a test that cannot fail, such as a loop over a list with no non-empty guard or a case that passes when its tool is missing ([#649](https://github.com/transformteamsg/dx-harness/issues/649)).
 - **Skip rules under a heading**: a `REVIEW.md` skip rule is a glob in backticks on a list item under a heading that contains "skip", such as `### Skipped paths`, and `dx-code-review` and its facets ignore a glob under any other heading ([#628](https://github.com/transformteamsg/dx-harness/issues/628)).
 - **Review prepass script**: on GitHub, `dx-code-review` fetches the request, its threads, and `REVIEW.md`, applies the skip rules, picks the facets by path, and caps the nits with `scripts/review-prepass.py`, which reads its rules from `procedures/review-defaults.md` ([#628](https://github.com/transformteamsg/dx-harness/issues/628)).
 - **One evidence bundle per review**: on GitHub, `scripts/review-prepass.py` fetches the diff once and reads `REVIEW.md`, the root manifests, and each changed file at the head commit into one bundle, and every `dx-code-review` facet and the verification step read it instead of fetching the same evidence again ([#629](https://github.com/transformteamsg/dx-harness/issues/629)).
