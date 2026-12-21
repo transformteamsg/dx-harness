@@ -31,11 +31,11 @@ function page(main: string) {
 
 /* A rendered rule with no browser finds nothing, so a case that expects no
    finding would pass without a run. Each rendered case stops here instead. */
-async function run(code: string, main: string, params: Record<string, unknown> = {}) {
+async function lintPage(code: string, main: string, params: Record<string, unknown>) {
   if (shared === null) throw new Error("no browser started, so the rendered case cannot run");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cnt-"));
   fs.writeFileSync(path.join(dir, "index.html"), page(main));
-  const result = await lint({
+  return lint({
     rules,
     config: { render: { waitUntil: "load" }, pages: { all: ["/"] }, rules: { [code]: params } },
     configDir: dir,
@@ -46,6 +46,14 @@ async function run(code: string, main: string, params: Record<string, unknown> =
     ci: false,
     browser: shared,
   });
+}
+
+/* A rule that is not configured also finds nothing, so each case first proves
+   that the rule ran. */
+async function run(code: string, main: string, params: Record<string, unknown> = {}) {
+  const result = await lintPage(code, main, params);
+  expect(result.notes, code).toEqual([]);
+  expect(result.ran, code).toContain(code);
   return result.findings.map((f) => f.message);
 }
 

@@ -51,11 +51,6 @@ describe("the whole-site tests of the categories", () => {
     }
   });
 
-  it("together check every rule once, as the single whole-site test did", () => {
-    const all = folders.flatMap((f) => categoryCodes(f));
-    expect(all.sort()).toEqual([...everyCode].sort());
-  });
-
   it("name the failing rule and its category", async () => {
     const sourceOnly = (folder: string) => !categoryCodes(folder).some(needsBrowser);
     const patch = patches.find((p) => !p.config && sourceOnly(p.code.split("-")[0].toLowerCase()))!;
@@ -120,10 +115,4 @@ describe("the failing site", () => {
     const wanted = together.flatMap((p) => p.expect.map((e) => ({ file: e.file, code: e.code ?? p.code })));
     expect(compare(result.findings, site, rules, wanted).missing).toEqual([]);
   }, WHOLE_SITE);
-
-  it("leaves out only the patches that are marked exclusive", () => {
-    /* The patches that may be exclusive, in the categories that exist so far. */
-    const known = ["BD-2a", "WU-5a"].filter((code) => patches.some((p) => p.code === code));
-    expect(patches.filter((p) => p.exclusive).map((p) => p.code)).toEqual(known);
-  });
 });

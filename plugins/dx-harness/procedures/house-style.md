@@ -28,7 +28,8 @@ This file does not govern:
   `copy-rules.md` carries it.
 - **Published technical documents.** `docs/`, `CONTEXT.md`, and READMEs take Google's
   mechanics without this concision bar.
-- **Code and code comments.** `CLAUDE.md` already sets the default to no comments.
+- **Code and code comments.** [Code comments](code-comments.md) sets the default for a
+  comment, and a repository's own comment rule replaces it.
 
 ## Word choice
 

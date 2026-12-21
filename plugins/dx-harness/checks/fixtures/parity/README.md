@@ -12,16 +12,17 @@ known-negative/   files both engines must stay silent on
 expected/         <fixture>.<check>.txt, the recorded PRE-SWAP output
 ```
 
-Each `expected/*.txt` holds the exact lines the **pre-swap** engine printed for
-that fixture and that check, in emission order, with the fixture's own basename
-in place of the relative path. Every line's file, line number and control id is
-therefore asserted, which the older `"fail" in filename` convention never did.
-A `known-negative` record is empty.
+Each `expected/*.txt` holds the lines the **pre-swap** engine printed for that
+fixture and that check, in emission order, with the fixture's own basename in
+place of the relative path. A `known-negative` record is empty.
 
 `token-audit.py --self-test` and `type-scan.py --self-test` compare the whole
-corpus line by line on every run.
+corpus on every run, by the file, the line, and the control ID of each finding.
+The control ID includes a `[waiver-claimed]` tag where the line has one. The
+message and its `suggest:` text are not compared. A lost finding fails its case,
+and the failure names the fixture, the line, and the control ID.
 
-## The records are pre-swap and must stay that way
+## The decisions in the records are pre-swap and must stay that way
 
 The records were produced by the engine as it stood on `origin/main`, exported
 with `git show`, before either script's matching layer changed. That is what
@@ -31,8 +32,12 @@ makes them a gate rather than a snapshot.
 `--record` flag: regenerating would turn a real regression into a green run, and
 the two CLI signatures are frozen anyway. To re-record after a *fixture* changes,
 export the pre-swap scripts from git history and run them over the corpus, the way
-the swap commit did. A diff to `expected/` in review means either a fixture
-changed or the swap changed a decision, and the second is not allowed.
+the swap commit did. A change to the file, line, or control ID of a record in
+review means either a fixture changed or the swap changed a decision, and the
+second is not allowed.
+
+A change to a message or a suggestion needs no change to a record, because the
+comparison does not read the message text.
 
 ## What each fixture is for
 
@@ -46,13 +51,13 @@ changed or the swap changed a decision, and the second is not allowed.
 | `known-positive/inline-style.html` | a `style="…"` attribute |
 | `known-positive/attribute.vue` | `.vue`, which is not an ast-grep language at 0.44.1 and is reached only through `languageGlobs` |
 | `known-positive/type-assertion.ts` | `.ts` is matched by `language: ts` rules; aliased to tsx this file measurably returns zero findings at exit 0 |
-| `known-positive/heading-scope.css` | sizes inside an `h1` rule, a `.lead` rule, and a mixed `.lead, h2` group all reach TYP-3 |
 | `known-positive/dx-tokens-region.css` | the comment-delimited exemption, which stays a Python line filter |
 | `known-positive/waiver-claimed.css` | the L1 `[waiver-claimed]` downgrade, read from the raw source line |
 | `known-positive/line-boundary-first.css` | ast-grep's 0-based line converted exactly once: the only finding is on line 1 |
 | `known-positive/line-boundary-last.css` | the same at the other boundary, on a file with no trailing newline |
 | `known-negative/tokens-only.css` | every value through `var(…)` or on scale |
 | `known-negative/semantic-classes.tsx` | every colour through a semantic class |
+| `known-negative/heading-scope.css` | unitless line-heights in `h1`, `.lead`, and mixed `.lead, h2` rules, which neither check reports since TYP-2 was retired |
 
 ## The weak evidence, labelled as such
 

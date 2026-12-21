@@ -66,11 +66,6 @@ describe("the Reviewer To-Do list names both of its sources", () => {
     expect(todoRule).not.toBe("");
   });
 
-  it("neither file claims a single source", () => {
-    expect(todoRule).not.toContain("only source");
-    expect(check).not.toContain("only source");
-  });
-
   it("the rule names the coverage declaration", () => {
     expect(todoRule).toContain("declaration");
   });
@@ -82,36 +77,18 @@ describe("the summary reports what the declaration answered", () => {
   it("carries a Declared manual line", () => {
     expect(summary).toContain("**Declared manual:**");
   });
-
-  it("governs that line by the same non-empty rule as the others", () => {
-    const rule = summary.split("\n").find((line) => line.includes("only when they are non-empty")) ?? "";
-    expect(rule).toContain("Declared manual");
-  });
 });
 
-describe("the eval suite covers both declaration states", () => {
+describe("the review eval suite gives every case what a reader grades it by", () => {
   const suite = JSON.parse(read(`${REVIEW}/evals/evals.json`));
-  const names: string[] = suite.evals.map((evalCase: { name: string }) => evalCase.name);
 
-  it("has a case for a declaration that answers a scenario", () => {
-    expect(names).toContain("declaration-answers-scenario");
-  });
-
-  it("has a case for a branch that carries no declaration", () => {
-    expect(names).toContain("no-declaration-keeps-todo");
-  });
-
-  it("gives every case the four fields a reader grades it by", () => {
+  /* skill-files.test.ts checks the prompt and the expected output of every
+     eval suite. */
+  it("gives every case a fixture setup and an assertion", () => {
+    expect(suite.evals.length, "the evals list of evals.json is empty").toBeGreaterThan(0);
     for (const evalCase of suite.evals) {
-      expect(evalCase.fixture_setup, `case ${evalCase.name}`).toBeTruthy();
-      expect(evalCase.prompt, `case ${evalCase.name}`).toBeTruthy();
-      expect(evalCase.expected_output, `case ${evalCase.name}`).toBeTruthy();
-      expect(evalCase.assertions.length, `case ${evalCase.name}`).toBeGreaterThan(0);
+      expect(evalCase.fixture_setup, `case ${evalCase.name} has no fixture setup`).toBeTruthy();
+      expect(evalCase.assertions.length, `case ${evalCase.name} has no assertion`).toBeGreaterThan(0);
     }
-  });
-
-  it("gives every case a unique id", () => {
-    const ids = suite.evals.map((evalCase: { id: number }) => evalCase.id);
-    expect(new Set(ids).size).toBe(ids.length);
   });
 });

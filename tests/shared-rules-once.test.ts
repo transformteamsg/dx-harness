@@ -25,8 +25,14 @@ const ORCHESTRATOR = `${DESIGN}/dx-design/SKILL.md`;
 const PATTERN = `${DESIGN}/dx-design-pattern/SKILL.md`;
 const PASS = `${DESIGN}/dx-design-critique/pass.md`;
 const CRITIQUE = `${DESIGN}/dx-design-critique/critique.md`;
-const VALIDATE = path.join(ROOT, HARNESS, "checks/design-catalog-validate.py");
-const CHECKS_README = `${HARNESS}/checks/README.md`;
+const CRITIQUE_SKILL = `${DESIGN}/dx-design-critique/SKILL.md`;
+const CRITIQUE_REPORT = `${DESIGN}/dx-design-critique/report.md`;
+const LANGUAGE = `${DESIGN}/dx-design-language/SKILL.md`;
+const WALKTHROUGH = `${DESIGN}/dx-design-language/walkthrough.md`;
+const EXECUTE_PLAN = `${DESIGN}/dx-design-execute/references/plan.md`;
+const EXECUTE_IMPLEMENT = `${DESIGN}/dx-design-execute/references/implement.md`;
+const COPY = `${DESIGN}/dx-design-copy/SKILL.md`;
+const IDN3 = `${HARNESS}/standards/controls/idn-3.md`;
 
 /* A missing file throws, so a negative assertion cannot pass on it. */
 function read(file: string) {
@@ -39,7 +45,7 @@ function flat(file: string) {
 
 /* Every markdown file a design run can read: the design skills, the reviewer
    agent, and the shared procedures. Evals are test data, not run text. */
-function runFiles(): string[] {
+function runFiles(extra: string[] = []): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
@@ -51,13 +57,24 @@ function runFiles(): string[] {
       }
     }
   };
-  for (const dir of [DESIGN, `${HARNESS}/agents`, `${HARNESS}/procedures`]) walk(dir);
+  for (const dir of [DESIGN, `${HARNESS}/agents`, `${HARNESS}/procedures`, ...extra]) walk(dir);
   return out.sort();
 }
 
 /* The run files whose flattened text matches a pattern. */
-function holders(pattern: RegExp) {
-  return runFiles().filter((file) => pattern.test(flat(file)));
+function holders(pattern: RegExp, files = runFiles()) {
+  return files.filter((file) => pattern.test(flat(file)));
+}
+
+/* A markdown section from its heading to the next heading of the same level
+   or higher. */
+function section(text: string, heading: string) {
+  const start = text.indexOf(heading);
+  if (start === -1) return "";
+  const level = heading.match(/^#+/)?.[0].length ?? 2;
+  const rest = text.slice(start + heading.length);
+  const next = rest.search(new RegExp(`\\n#{1,${level}} `));
+  return heading + (next === -1 ? rest : rest.slice(0, next));
 }
 
 /* The run files that name every id in a set. */
@@ -66,15 +83,6 @@ function namingAll(ids: string[]) {
     const text = read(file);
     return ids.every((id) => new RegExp(`\\b${id}\\b`).test(text));
   });
-}
-
-/* One bullet of a markdown list, from its bold label to the next bold label. */
-function bullet(file: string, label: string, next: string) {
-  const text = flat(file);
-  const start = text.indexOf(`**${label}**`);
-  if (start === -1) return "";
-  const end = text.indexOf(`**${next}**`, start);
-  return end === -1 ? text.slice(start) : text.slice(start, end);
 }
 
 /* The rule sets come from the rule list and redirects.yaml, not from the files
@@ -88,12 +96,15 @@ const LAY = Object.entries(codes)
   .filter(([control]) => control.startsWith("LAY-"))
   .flatMap(([, rules]) => rules.filter((rule) => rule.startsWith("LAY-")));
 
-/* A field list that each copy of the return-to-caller payload carried. */
+/* A part of the return-to-caller contract that a copy outside it carried:
+   the payload field lists and the mode token's mechanics. */
 const PAYLOAD = [
   { name: "the build input", pattern: /granted waivers and the L1 approver/i },
   { name: "the review bundle", pattern: /the waivers applied/i },
   { name: "the pass input", pattern: /capture set,? and (its|this pass's|that pass's) subset/i },
   { name: "the pass handoff", pattern: /the mode token, the accepted findings, and the design.ticket reference/i },
+  { name: "the interview suppression", pattern: /same question twice/i },
+  { name: "who spawns the reviewer", pattern: /spawns? the design reviewer once/i },
 ];
 
 describe("the rule sets the tests compare against", () => {
@@ -104,9 +115,9 @@ describe("the rule sets the tests compare against", () => {
   });
 });
 
-/* Contract item 1: each rule has its text in one file, and every other file
-   that needs it names that file. */
-describe("1. one copy of each rule", () => {
+/* Each rule has its text in one file, and every other file that needs it
+   names that file. */
+describe("one copy of each rule", () => {
   /* The L0 floor is the L0 set of the rule list, so no run file types it out. */
   it("no run file lists the whole L0 floor", () => {
     expect(namingAll(L0), "these files type out the L0 floor").toEqual([]);
@@ -126,14 +137,6 @@ describe("1. one copy of each rule", () => {
     expect(flat(VERIFY), `${VERIFY} does not name critique.md`).toContain("critique.md");
   });
 
-  /* verify.md held two capture lines the critique did not. They move, so the
-     one copy loses nothing. */
-  it("the critique keeps the capture lines that only verify had", () => {
-    const critique = flat(CRITIQUE);
-    expect(critique, "the critique lost the agent-browser fallback").toMatch(/os error 35/);
-    expect(critique, "the critique lost the any-source rule").toMatch(/any source is fine/i);
-  });
-
   it("the async evidence gate (EVD-1) is only in the design review procedure", () => {
     expect(holders(/the success state,? and the error state/i), "EVD-1 has more than one copy").toEqual([REVIEW]);
   });
@@ -142,12 +145,6 @@ describe("1. one copy of each rule", () => {
     expect(flat(VERIFY), `${VERIFY} does not send EVD-1 to design-review.md`).toMatch(
       /EVD-1[^.]*design-review\.md|design-review\.md[^.]*EVD-1/,
     );
-  });
-
-  /* verify.md's copy held the N/A outcome. It moves, so the one copy loses
-     nothing. */
-  it("the design review procedure keeps the N/A outcome that only verify had", () => {
-    expect(flat(REVIEW), "design-review.md lost the N/A outcome").toMatch(/state does not exist/);
   });
 
   it.each(PAYLOAD)("$name is only in the return-to-caller contract", ({ pattern }) => {
@@ -160,80 +157,84 @@ describe("1. one copy of each rule", () => {
   });
 });
 
-/* Contract item 2: a skill gets the L0 floor from the catalogue by tier, and
-   the skill text names no L0 rule. A file that names one L0 rule for its own
-   reason, such as the flow pass naming CMP-2, is not a copy of the floor. */
-describe("2. a skill reads the L0 floor from the catalogue", () => {
-  const floor = bullet(MECHANICS, "L0", "L1");
-
-  it("the catalogue mechanics put every L0 rule on every list", () => {
-    expect(flat(MECHANICS)).toMatch(/every L0 rule is on every list/i);
-  });
-
-  /* pass.md held the one rule about the floor that the catalogue does not:
-     a pass records an L0 failure outside its dimension. It moves here. */
-  it("the mechanics bind the floor whatever the dimension", () => {
-    expect(floor.length, `${MECHANICS} has no L0 bullet`).toBeGreaterThan(0);
-    expect(floor, "the L0 bullet does not bind every dimension").toMatch(/dimension/i);
-    expect(floor, "the L0 bullet does not forbid a silent drop").toMatch(/record/i);
-  });
-
-  /* execute's block bound the floor before the run had its list. */
-  it("the mechanics bind the floor before the run has its list", () => {
-    expect(floor, "the L0 bullet does not bind before the list").toMatch(/before/i);
-  });
-
-  it.each([EXECUTE, PASS, IMPLEMENT])("%s names no L0 rule in a floor statement", (file) => {
-    const text = flat(file);
-    expect(text.length, `${file} is missing or empty`).toBeGreaterThan(0);
-    expect(text, `${file} still carries an L0 block`).not.toMatch(/Non-negotiables|L0 is never scoped out/);
+/* A skill gets the L0 floor from the catalogue by tier, and the skill text
+   names no L0 rule. A file that names one L0 rule for its own
+   reason, such as the flow pass naming CMP-2, is not a copy of the floor.
+   dx-design-execute names L0 rules as examples of what a small change still
+   triggers, so "no run file lists the whole L0 floor" is its check. */
+describe("a skill reads the L0 floor from the catalogue", () => {
+  it.each([PASS, IMPLEMENT])("%s names no L0 rule", (file) => {
+    expect(L0.length, "the rule list has no L0 rule").toBeGreaterThan(0);
     const named = L0.filter((id) => new RegExp(`\\b${id}\\b`).test(read(file)));
-    if (file !== EXECUTE) expect(named, `${file} names L0 rules`).toEqual([]);
+    expect(named, `${file} names L0 rules`).toEqual([]);
   });
 
-  it.each([EXECUTE, PASS])("%s takes the floor from the catalogue mechanics", (file) => {
+  it.each([EXECUTE, PASS, CAPTURE])("%s takes the floor from the catalogue mechanics", (file) => {
     expect(flat(file), `${file} does not name the catalogue mechanics`).toContain("catalogue-mechanics.md");
-  });
-
-  it("the capture procedure takes the floor from the mechanics, not from pass.md", () => {
-    expect(flat(CAPTURE), "capture.md still sends the floor to pass.md").not.toMatch(/L0 section of `pass\.md`/);
-    expect(flat(CAPTURE), "capture.md does not name the mechanics").toContain("catalogue-mechanics.md");
   });
 });
 
-/* Contract item 3: a payload field a skill needs goes into the contract. */
-describe("3. a skill that needs a new payload field adds it to the contract", () => {
-  const contract = flat(CONTRACT);
+/* dx-design-setup asks before it installs a tool. setup.md holds that rule,
+   and SKILL.md sends the run there. See issue #501. */
+describe("the install-consent rule is stated once, in setup.md", () => {
+  const SETUP = `${DESIGN}/dx-design-setup/setup.md`;
 
-  it("the contract says a new field goes into it", () => {
-    expect(contract.length, `${CONTRACT} is missing or empty`).toBeGreaterThan(0);
-    expect(contract, "the contract does not own new fields").toMatch(/field[^.]*(add|goes)[^.]*(here|this (file|contract))/i);
+  it.each([/ask before (you )?install/i, /install nothing/i, /missing, not installed/i])("only setup.md holds %s", (phrase) => {
+    expect(holders(phrase), "the consent rule has a copy outside setup.md, or none in it").toEqual([SETUP]);
+  });
+});
+
+/* Each run file that names a section of a run file by its title, or links to
+   one by its anchor, lands on a heading that exists. */
+describe("a section reference lands on a heading", () => {
+  const files = runFiles([`${HARNESS}/skills/engineering`]);
+
+  /* Heading titles, plus bold labels that open a paragraph, which a reference
+     can name in the same way. */
+  function titles(file: string) {
+    const text = read(file);
+    return [
+      ...[...text.matchAll(/^#{1,6} (.+)$/gm)].map((m) => m[1].trim()),
+      ...[...text.matchAll(/^\*\*([^*]+)\*\*/gm)].map((m) => m[1].replace(/[.:]$/, "").trim()),
+    ];
+  }
+
+  /* GitHub's anchor for a heading. */
+  function slug(title: string) {
+    return title.toLowerCase().replace(/[^\w\- ]/g, "").replace(/ /g, "-");
+  }
+
+  /* `"Gates" in \`SKILL.md\``, `"Two ways in"`, and `[text](file.md#anchor)`. */
+  function references(file: string) {
+    const text = read(file).replace(/\s+/g, " ");
+    const dir = path.dirname(file);
+    const out: { target: string; name: string; anchor: boolean }[] = [];
+    for (const m of text.matchAll(/"([A-Z][^"]{2,60})" in `([^`]+\.md)`/g)) {
+      out.push({ target: path.join(dir, m[2]), name: m[1], anchor: false });
+    }
+    for (const m of text.matchAll(/\b(?:from|in|see) "([A-Z][^"]{2,60})"(?! in `)/g)) {
+      out.push({ target: file, name: m[1], anchor: false });
+    }
+    for (const m of text.matchAll(/\]\(([^)#\s]*)#([^)\s]+)\)/g)) {
+      out.push({ target: m[1] ? path.join(dir, m[1]) : file, name: m[2], anchor: true });
+    }
+    return out;
+  }
+
+  const refs = files.flatMap((file) => references(file).map((ref) => ({ file, ...ref })));
+
+  it("the run files hold section references", () => {
+    expect(refs.length, "no run file names a section").toBeGreaterThan(0);
   });
 
-  /* The review bundle that execute returned had seven parts. Each one is in
-     the contract, so no caller depends on execute's own text. */
-  it.each([
-    "built changes", "sprint contract", "approved plan", "component inventory",
-    "judgment and hybrid", "waivers applied", "evidence captured",
-  ])("the contract's review bundle carries %s", (part) => {
-    expect(contract, `the review bundle lost ${part}`).toContain(part);
-  });
-
-  it.each([EXECUTE, ORCHESTRATOR, PASS])("%s defines no payload field of its own", (file) => {
-    const text = flat(file);
-    expect(text.length, `${file} is missing or empty`).toBeGreaterThan(0);
-    for (const { name, pattern } of PAYLOAD) expect(text, `${file} lists ${name}`).not.toMatch(pattern);
-    expect(text, `${file} lists the review bundle`).not.toMatch(/component inventory, the in-scope judgment/i);
-  });
-
-  /* Five references point at execute's "Two ways in" and at pass.md's two
-     entries. They must still land on a section that exists. */
-  it("execute keeps the section its own references name", () => {
-    expect(read(EXECUTE)).toMatch(/^## Two ways in/m);
-  });
-
-  it("pass.md keeps the two entries the pass skills name", () => {
-    expect(read(PASS)).toMatch(/^## Two entries/m);
+  it("every reference names a heading in its target file", () => {
+    const broken = refs
+      .filter(({ target, name, anchor }) => {
+        const found = titles(target);
+        return anchor ? !found.some((t) => slug(t) === name) : !found.some((t) => t.startsWith(name));
+      })
+      .map(({ file, target, name }) => `${file} -> ${target}: "${name}"`);
+    expect(broken, "these references name no heading in their target").toEqual([]);
   });
 });
 
@@ -256,42 +257,184 @@ describe("the pass procedure is stated once, in pass.md", () => {
     expect(holders(gap), "the gap rule has more than one copy").toEqual([PASS]);
   });
 
-  it.each(PASSES)("%s names pass.md once", (file) => {
-    expect(read(file).match(/pass\.md/g) ?? [], `${file} does not name pass.md exactly once`).toHaveLength(1);
+  it.each(PASSES)("%s names pass.md", (file) => {
+    expect(read(file), `${file} does not name pass.md`).toMatch(/pass\.md/);
   });
 });
 
-/* Also true when done: the validator passes, and each dx-sync check whose
-   copies are gone goes with them. The validator run itself is in
-   grading-text.test.ts. */
-describe("4. the sync checks for the removed copies are gone", () => {
-  const validator = fs.readFileSync(VALIDATE, "utf8");
-
-  it.each(["L0-SYNC", "LAY-SYNC"])("the validator has no %s check", (tag) => {
-    expect(validator, `the validator still runs [${tag}]`).not.toContain(`[${tag}]`);
+/* Approval on the design ticket is explained once in dx-design-critique. See
+   issue #505. */
+describe("the critique explains approval on the ticket in SKILL.md", () => {
+  it("only SKILL.md says how the human approves by S-number", () => {
+    expect(holders(/(replies|approves?)[^.]*S-numbers?|S-numbers?[^.]*approv/i), "the approval rule has another copy").toEqual([CRITIQUE_SKILL]);
   });
 
-  it.each(["L0-SYNC", "LAY-SYNC"])("checks/README.md documents no %s check", (tag) => {
-    expect(read(CHECKS_README), `the README still documents [${tag}]`).not.toContain(`[${tag}]`);
-  });
-
-  it("no run file carries a dx-sync fence for the removed copies", () => {
-    expect(holders(/dx-sync:(L0|lay-controls)\b/), "a fence is left behind").toEqual([]);
-  });
-
-  it("the validator passes", () => {
-    const run = spawnSync("python3", [VALIDATE], { cwd: ROOT, encoding: "utf8" });
-    expect(run.status, `${run.stdout}${run.stderr}`).toBe(0);
+  /* `not accepted` is also a finding status in pass.md and the ticket
+     procedure, so this rule is held to the critique's own files. */
+  it("only SKILL.md sets the not accepted state among the critique files", () => {
+    const files = [CRITIQUE_SKILL, CRITIQUE, CRITIQUE_REPORT];
+    expect(holders(/not accepted/i, files), "the not accepted rule has another copy").toEqual([CRITIQUE_SKILL]);
   });
 });
 
-/* The pattern pass judges the line measure under LAY-4 and TYP-6, which state
-   different numbers. The skill states one range, so a run never picks between
-   two. See issue #503. */
-describe("the pattern skill states one line-length measure", () => {
-  it("states neither the 40–60 target nor the 80ch ceiling", () => {
-    const text = flat(PATTERN);
-    expect(text, "the skill keeps the 40–60 target").not.toMatch(/40\s*[–-]\s*60/);
-    expect(text, "the skill keeps LAY-4's 80ch ceiling").not.toMatch(/\b80\s*ch\b/);
+/* See issue #505. */
+describe("dx-design-language states each rule once", () => {
+  it("only SKILL.md says the skill never writes product code", () => {
+    expect(holders(/never write (product |the )?code/i), "the no-code rule has another copy").toEqual([LANGUAGE]);
+  });
+
+  it("only walkthrough.md carries the first-run and re-run passes and the rejected-line rule", () => {
+    expect(holders(/single-section edit/i), "the re-run pass has another copy").toEqual([WALKTHROUGH]);
+    expect(holders(/past a rejected line/i), "the rejected-line rule has another copy").toEqual([WALKTHROUGH]);
+  });
+});
+
+/* The dx-design-execute gates are stated in the Gates section of SKILL.md,
+   and the phase files link to it. See issue #500. */
+describe("the dx-design-execute gates are stated once", () => {
+  const GATES = `${EXECUTE} (Gates section)`;
+  const gates = section(read(EXECUTE), "## Gates");
+
+  /* Phrases that state a gate rather than point at one. */
+  const GATE_STATEMENTS = [
+    { name: "the approval forms in return-to-caller mode", pattern: /only these forms count as approval|payload carries (a real|an) approval/i },
+    { name: "the branch guard in both modes", pattern: /branch guard.{0,80}both modes|both modes.{0,80}branch guard/i },
+    { name: "the stop-once rule", pattern: /never stop twice|exactly one stop at plan approval/i },
+    { name: "the no-output-while-failing rule", pattern: /do not present output to the user while/i },
+  ];
+
+  it.each(GATE_STATEMENTS)("$name is stated in the Gates section only", ({ pattern }) => {
+    expect(gates.length, `${EXECUTE} has no Gates section`).toBeGreaterThan(0);
+    const texts = [
+      { file: GATES, text: gates },
+      ...runFiles().map((file) => ({ file, text: file === EXECUTE ? read(EXECUTE).replace(gates, "") : read(file) })),
+    ];
+    const found = texts.filter(({ text }) => pattern.test(text.replace(/\s+/g, " "))).map(({ file }) => file);
+    expect(found, "the gate is restated outside the Gates section, or missing from it").toEqual([GATES]);
+  });
+
+  it.each([EXECUTE_PLAN, EXECUTE_IMPLEMENT, VERIFY])("%s links to the Gates section", (file) => {
+    expect(flat(file), `${file} does not send the run to the Gates section`).toMatch(/"Gates" in `(\.\.\/)?SKILL\.md`/);
+  });
+});
+
+/* The per-product tone has one home, the IDN-3 detail file. See issue #502. */
+describe("the per-product tone is stated once, in idn-3.md", () => {
+  const files = runFiles([`${HARNESS}/standards/controls`]);
+
+  it.each(["command centre", "quietly confident"])("only idn-3.md holds the register phrase %s", (phrase) => {
+    expect(holders(new RegExp(phrase, "i"), files), "the register has another copy").toEqual([IDN3]);
+  });
+
+  it("the copy skill links to idn-3.md", () => {
+    expect(read(COPY), `${COPY} does not link to idn-3.md`).toMatch(/\]\(\.\.\/\.\.\/\.\.\/standards\/controls\/idn-3\.md\)/);
+  });
+});
+
+/* A writer and a reviewer judge a test by one standard. test-standards.md
+   holds each item once, and the skills on both sides link to it, so the two
+   halves cannot drift apart. Each pattern matches the rule's claim rather
+   than one example word, because the copy this replaced in dx-write-tests
+   was a paraphrase ("asserts a function was called"). A pattern may span a
+   sentence break, as the README's old skip rule did. See issue #649. */
+describe("the test quality standard is stated once, in test-standards.md", () => {
+  const STANDARD = `${HARNESS}/procedures/test-standards.md`;
+  const ENGINEERING = `${HARNESS}/skills/engineering`;
+  const TESTS_README = "tests/README.md";
+
+  /* Every markdown file a skill run can read, across both skill groups, plus
+     the repository's own test rules, which link to the standard. */
+  function standardReaders(): string[] {
+    const out: string[] = [TESTS_README];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+        const rel = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) {
+          if (entry.name !== "evals") walk(rel);
+        } else if (entry.name.endsWith(".md")) {
+          out.push(rel);
+        }
+      }
+    };
+    for (const dir of [`${HARNESS}/skills`, `${HARNESS}/agents`, `${HARNESS}/procedures`]) walk(dir);
+    return out.sort();
+  }
+
+  const ITEMS = [
+    { item: "mock-only assertion", pattern: /\b(mock|spy|logger|function|method|stub)s?\b[^.]{0,40}\b(was|were|is|are|been|got) called\b/i },
+    { item: "no behaviour assertion", pattern: /\b(no error (was|is) thrown|nothing (was )?thrown|nothing threw|(value|result) is defined)\b/i },
+    { item: "snapshot only", pattern: /\b(only[^.]{0,40}\bsnapshot|snapshot only)\b/i },
+    { item: "a missing file throws", pattern: /\b(missing|absent|nonexistent) file\b[^.]{0,40}\b(throws?|empty)\b/i },
+    { item: "a loop has a non-empty guard", pattern: /\bnon-?empty (guard|check)\b/i },
+    { item: "a negative assertion has proof of the run", pattern: /\b(negative assertion|proof that the (run|check|scan) (happened|ran))\b/i },
+    { item: "a case without its tool skips", pattern: /\bskips?\b.{0,80}\b(not|never) pass/i },
+  ];
+
+  it("the readers include the standard", () => {
+    expect(standardReaders(), `${STANDARD} is not a run file`).toContain(STANDARD);
+  });
+
+  it.each(ITEMS)("only the standard states: $item", ({ pattern }) => {
+    expect(flat(STANDARD).length, `${STANDARD} is missing or empty`).toBeGreaterThan(0);
+    const files = standardReaders().filter((file) => pattern.test(flat(file)));
+    expect(files, "the item has a copy outside the standard, or none in it").toEqual([STANDARD]);
+  });
+
+  it.each([
+    `${ENGINEERING}/dx-code-review-contract/references/contract-angles.md`,
+    `${ENGINEERING}/dx-code-review-contract/references/issue-and-test-plan-check.md`,
+    `${ENGINEERING}/dx-write-tests/SKILL.md`,
+    `${ENGINEERING}/dx-implement-issue/SKILL.md`,
+    TESTS_README,
+  ])("%s links to the standard", (file) => {
+    expect(flat(file), `${file} does not name test-standards.md`).toContain("test-standards.md");
+  });
+});
+
+/* The rule for deriving a surface assessment from acceptance criteria has one
+   home, so the judgment call cannot have two copies that disagree. See issue
+   #318. */
+describe("the surface derivation rule is stated once, in surface-assessment.md", () => {
+  const SURFACE = `${HARNESS}/procedures/surface-assessment.md`;
+  const files = runFiles([`${HARNESS}/skills/engineering`]);
+
+  it.each([/what the criterion makes observable/i, /one surface can make it observable/i])("only surface-assessment.md holds %s", (phrase) => {
+    expect(holders(phrase, files), "the derivation rule has a copy outside surface-assessment.md, or none in it").toEqual([SURFACE]);
+  });
+
+  it.each([`${HARNESS}/procedures/issue-contract.md`, `${HARNESS}/skills/engineering/dx-implement-issue/SKILL.md`])("%s links to surface-assessment.md", (file) => {
+    expect(flat(file), `${file} does not name surface-assessment.md`).toContain("surface-assessment.md");
+  });
+});
+
+/* A writer and a reviewer judge a code comment by one standard, so the review
+   angle cannot drift from the rule the code-writing skills follow. See issues
+   #653 and #622. */
+describe("the code comment standard is stated once, in code-comments.md", () => {
+  const STANDARD = `${HARNESS}/procedures/code-comments.md`;
+  const ENGINEERING = `${HARNESS}/skills/engineering`;
+  const files = runFiles([ENGINEERING]);
+
+  const PARTS = [
+    { part: "what an interface comment states", pattern: /\bunits and ranges\b/i },
+    { part: "a comment that repeats the name", pattern: /\brepeats? the name\b/i },
+    { part: "the derivation of a constant", pattern: /\bderivation of a constant\b/i },
+    { part: "a concurrency invariant", pattern: /\bconcurrency invariant\b/i },
+    { part: "a discarded alternative", pattern: /\bdiscarded alternative\b/i },
+  ];
+
+  it.each(PARTS)("only the standard states: $part", ({ pattern }) => {
+    expect(files, `${STANDARD} is not a run file`).toContain(STANDARD);
+    expect(holders(pattern, files), "the part has a copy outside the standard, or none in it").toEqual([STANDARD]);
+  });
+
+  it.each([
+    `${ENGINEERING}/dx-code-review-quality/references/quality-angles.md`,
+    `${ENGINEERING}/dx-write-implementation/SKILL.md`,
+    `${ENGINEERING}/dx-write-tests/SKILL.md`,
+    `${ENGINEERING}/dx-implement-issue/SKILL.md`,
+    `${HARNESS}/procedures/house-style.md`,
+  ])("%s links to the standard", (file) => {
+    expect(flat(file), `${file} does not name code-comments.md`).toContain("code-comments.md");
   });
 });

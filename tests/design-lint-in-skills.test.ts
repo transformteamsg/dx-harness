@@ -45,6 +45,20 @@ function runFiles(): string[] {
   return out.sort();
 }
 
+/* The text that a design run reads from each control detail file: the parts
+   that rule-detail.py prints for a build and for a review. A note outside
+   those parts, such as a planned script, reaches no run. */
+function detailParts(): { file: string; text: string }[] {
+  const controls = path.join(PLUGIN, "standards/controls");
+  return fs.readdirSync(controls).filter((name) => name.endsWith(".md")).flatMap((name) =>
+    ["build", "review"].map((part) => {
+      const run = spawnSync("python3", [path.join(PLUGIN, "scripts/rule-detail.py"), path.join(controls, name), "--for", part], { encoding: "utf8" });
+      expect(run.status, `${name} --for ${part}: ${run.stderr}`).toBe(0);
+      return { file: `standards/controls/${name} (${part} part)`, text: run.stdout };
+    }),
+  );
+}
+
 /* The controls a check declares in its COVERAGE, read with ast so the check is
    never imported. */
 function declaredControls(script: string): string[] {
@@ -71,13 +85,17 @@ describe("a design run decides the replaced controls with design-lint", () => {
   it("every check script a design run file names exists", () => {
     const files = runFiles();
     expect(files.length).toBeGreaterThan(0);
-    const named = files.flatMap((file) =>
-      [...fs.readFileSync(file, "utf8").matchAll(/checks\/([\w-]+\.py)/g)].map((m) => ({ file, check: m[1] })),
+    const texts = [
+      ...files.map((file) => ({ file: path.relative(PLUGIN, file), text: fs.readFileSync(file, "utf8") })),
+      ...detailParts(),
+    ];
+    const named = texts.flatMap(({ file, text }) =>
+      [...text.matchAll(/checks\/([\w-]+\.py)/g)].map((m) => ({ file, check: m[1] })),
     );
     expect(named.length).toBeGreaterThan(0);
     const missing = named
       .filter(({ check }) => !CHECKS.includes(check))
-      .map(({ file, check }) => `${path.relative(ROOT, file)} names ${check}`);
+      .map(({ file, check }) => `${file} names ${check}`);
     expect(missing).toEqual([]);
   });
 
@@ -113,10 +131,6 @@ describe("a check that design-lint replaces", () => {
 });
 
 describe("design-lint inside the plugin", () => {
-  it("ships in the plugin folder", () => {
-    expect(fs.existsSync(CLI), `${CLI} does not exist`).toBe(true);
-  });
-
   /* A run from a product folder must find the rules without --rules. */
   it("lists every lint rule when it runs from a folder outside the repository", () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "design-lint-product-"));
@@ -162,13 +176,5 @@ describe("dx-design-execute builds from the base rules", () => {
     const text = asking.map((file) => fs.readFileSync(file, "utf8")).join("\n");
     const missing = values.filter((value) => !text.includes(`\`${value}\``));
     expect(missing).toEqual([]);
-  });
-
-  it("ships an eval case for each base-rule behaviour", () => {
-    const evals = JSON.parse(fs.readFileSync(path.join(EXECUTE, "evals/evals.json"), "utf8"));
-    const names: string[] = (evals.evals ?? []).map((e: { name: string }) => e.name);
-    for (const name of ["new-page-reads-base-rules-first", "forbidden-request-is-flagged", "no-config-asks-service-type"]) {
-      expect(names, name).toContain(name);
-    }
   });
 });

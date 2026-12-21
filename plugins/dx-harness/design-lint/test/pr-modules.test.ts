@@ -4,12 +4,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { familiesOf } from "../src/modules/pr/browsers.ts";
 import { maxAge } from "../src/modules/pr/cache.ts";
-import { pr6b, launchEngine } from "../src/modules/pr/engines.ts";
+import { launchEngine } from "../src/modules/pr/engines.ts";
 import { reviewProblem } from "../src/modules/pr/review.ts";
 import { pr7b } from "../src/modules/pr/vitals.ts";
 import { pr1b } from "../src/modules/pr/review.ts";
 import { pr6a } from "../src/modules/pr/browsers.ts";
-import { startSession } from "../src/rendered.ts";
 
 describe("PR-1b", () => {
   const today = new Date("2026-10-26");
@@ -64,30 +63,8 @@ describe("PR-7b", () => {
   });
 });
 
-/* PR-6b must report "not run" for an engine that does not start, and never pass. */
+/* pr-6b.test.ts runs the engine that does not start. */
 describe("PR-6b", () => {
-  it("reports an engine that did not start as not run", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pr6b-"));
-    fs.writeFileSync(path.join(dir, "index.html"), "<!doctype html><title>x</title><p>x</p>");
-    let session;
-    try {
-      session = await startSession(dir, "load");
-    } catch {
-      return;
-    }
-    const previous = process.env.DESIGN_LINT_FIREFOX;
-    process.env.DESIGN_LINT_FIREFOX = path.join(dir, "no-such-firefox");
-    try {
-      const params = { engines: ["firefox"], smokeChecks: ["loads-without-errors"], viewports: [320], pages: ["/"] };
-      const found = await pr6b.locate({ files: [], root: dir, params, rendered: session });
-      expect(found).toHaveLength(1);
-      expect(pr6b.decide(found[0], params)).toMatch(/^Not run: the engine firefox did not start/);
-    } finally {
-      if (previous === undefined) delete process.env.DESIGN_LINT_FIREFOX;
-      else process.env.DESIGN_LINT_FIREFOX = previous;
-      await session.close();
-    }
-  });
   it("rejects an unknown engine", async () => {
     await expect(launchEngine("netscape")).rejects.toThrow(/unknown engine/);
   });

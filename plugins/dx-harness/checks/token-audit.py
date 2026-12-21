@@ -796,17 +796,6 @@ def run_self_test():
         ".css"
     )
 
-    # ── Case 19: theme-defined palette name passes COL-2 ──────────────────────
-    # When --color-amber-11 is defined in scanned CSS, text-amber-11 is not a bypass.
-    case_count += 1
-    with tempfile.NamedTemporaryFile(suffix=".tsx", mode="w", delete=False, encoding="utf-8") as tf:
-        tf.write('<p className="text-amber-11">hello</p>')
-        tf.flush()
-        errs = check_file(tf.name, theme_names={"amber-11"})
-    os.unlink(tf.name)
-    if errs:
-        failures.append(f"FAIL theme-defined name passes: expected no COL-2 — got: {errs}")
-
     # ── Case 20: undefined palette class still fails COL-2 ────────────────────
     case_count += 1
     with tempfile.NamedTemporaryFile(suffix=".tsx", mode="w", delete=False, encoding="utf-8") as tf:
@@ -829,38 +818,35 @@ def run_self_test():
     if not col2s:
         failures.append(f"FAIL single-digit step: expected COL-2 for text-amber-3 — got: {errs}")
 
-    # ── Case 22: raw colour inside arbitrary value fails (TOK-1) ──────────────
-    case_count += 1
-    with tempfile.NamedTemporaryFile(suffix=".tsx", mode="w", delete=False, encoding="utf-8") as tf:
-        tf.write('className="hover:bg-[color-mix(in_oklab,var(--tw-blue)_88%,black)]"')
-        tf.flush()
-        errs = check_file(tf.name, theme_names=set())
-    os.unlink(tf.name)
-    tok1s = [e for e in errs if "[TOK-1]" in e]
-    if not tok1s:
-        failures.append(f"FAIL arbitrary value raw colour: expected TOK-1 for black in color-mix — got: {errs}")
-
-    # ── Case 23: var() in arbitrary value passes ───────────────────────────────
-    case_count += 1
-    with tempfile.NamedTemporaryFile(suffix=".tsx", mode="w", delete=False, encoding="utf-8") as tf:
-        tf.write('className="bg-[var(--surface)]"')
-        tf.flush()
-        errs = check_file(tf.name, theme_names=set())
-    os.unlink(tf.name)
-    if errs:
-        failures.append(f"FAIL var() in arbitrary value: expected clean — got: {errs}")
-
     # ── Fixtures ───────────────────────────────────────────────────────────────
     fixtures_dir = os.path.join(_CHECKS_DIR, "fixtures", "token-audit")
     theme_names_by_fixture = {"pass-theme-defined.tsx": {"amber-11", "lime-3"}}
-    for fname in sorted(os.listdir(fixtures_dir)):
+    # A fail fixture states its controls in an "Expected violations" list or an
+    # "expected: <ID>" comment, so a lost detection fails the fixture that states it.
+    stated_id = re.compile(r"(?:expected:\s*|^[\s*]*)([A-Z]+-\d+)\s", re.MULTILINE)
+    fixture_names = sorted(n for n in os.listdir(fixtures_dir) if not n.startswith("."))
+    if not fixture_names:
+        failures.append(f"FAIL fixtures: {fixtures_dir} holds no fixture")
+    for fname in fixture_names:
         case_count += 1
         fpath = os.path.join(fixtures_dir, fname)
         errs = check_file(fpath, theme_names_by_fixture.get(fname, set()))
-        if "fail" in fname and not errs:
-            failures.append(f"FAIL fixture {fname}: expected >=1 ERROR — got none")
-        elif "pass" in fname and errs:
-            failures.append(f"FAIL fixture {fname}: expected 0 ERRORs — got: {errs}")
+        if fname.startswith("fail"):
+            with open(fpath, encoding="utf-8") as fh:
+                stated = set(stated_id.findall(fh.read()))
+            found = set(re.findall(r"\[([A-Z]+-\d+)\]", " ".join(errs)))
+            if not stated:
+                failures.append(f"FAIL fixture {fname}: its comments state no expected control")
+            elif stated != found:
+                failures.append(
+                    f"FAIL fixture {fname}: missing {sorted(stated - found)}, "
+                    f"unexpected {sorted(found - stated)} — got: {errs}"
+                )
+        elif fname.startswith("pass"):
+            if errs:
+                failures.append(f"FAIL fixture {fname}: expected 0 ERRORs — got: {errs}")
+        else:
+            failures.append(f"FAIL fixture {fname}: name it pass* or fail* so the self-test checks it")
 
     # ── Parity corpus ──────────────────────────────────────────────────────────
     # Every record in fixtures/parity/expected/ was produced by the pre-swap

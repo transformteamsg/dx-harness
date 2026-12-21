@@ -18,7 +18,7 @@ Run as Step 3 of `dx-code-review-contract`, before its angles. The facet never a
      > "No issue is linked to this PR. Pass an issue number to check against, or reply 'proceed' to continue without an issue check."
 
      A number in reply makes the orchestrator run this facet again with that number. "Proceed" keeps this result.
-3. **Check the PR has a test plan.** Look for a "Test plan" / "Testing" / "How to test" section in the PR body. If missing, treat it as an empty test plan and continue.
+3. **Check the PR has a test plan.** Look for a section in the PR body under a heading or a bold line that starts with a name in [../../../../procedures/review-defaults.md](../../../../procedures/review-defaults.md) § Test plan headings, in any case. Where `REVIEW.md` replaces those names per [../../../../procedures/review-facet.md](../../../../procedures/review-facet.md) § Applying `REVIEW.md`, use its names instead. If missing, treat it as an empty test plan and continue.
 4. **Check the test plan covers each linked issue's contract** (skip if no issue was resolved in step 2). What the contract is depends on the shape of the issue, so read the shape from its headings, which are authoritative. A shape label (`story`, `task`, `chore`, or `bug`) confirms the reading, and an issue written before the four shapes existed carries neither, so never depend on the label alone:
 
    | Shape | Heading that identifies it | Its contract |
@@ -38,7 +38,7 @@ Run as Step 3 of `dx-code-review-contract`, before its angles. The facet never a
 5. **Read the coverage declaration.** Read it from the request, because this review checks out no branch. The command, the shape, and the rule for which commit wins are in [../../../../procedures/commit-discipline.md](../../../../procedures/commit-discipline.md) § Reading the declaration back.
    - **No commit carries one** → record that this branch has no declaration and continue to step 6. A branch that no harness skill produced carries none, so the absence is normal and never a finding.
    - **A commit carries one** → record every item it lists as manual, with the reason it gives.
-6. **Check automated tests correspond to the test plan.** Look at the diff for test files added or modified. For each scenario from the test plan (plus any uncovered contract items carried from step 4), check whether an automated test exercises it. A test that matches an item of the Test quality angle in [contract-angles.md](contract-angles.md) does not exercise it.
+6. **Check automated tests correspond to the test plan.** Look at the diff for test files added or modified. For each scenario from the test plan (plus any uncovered contract items carried from step 4), check whether an automated test exercises it. A test that matches an item in [test-standards.md](../../../../procedures/test-standards.md), the standard the Test quality angle in [contract-angles.md](contract-angles.md) checks, does not exercise it.
    - All covered → done, continue to the facet's angles.
    - Any scenario with no automated test: the declaration from step 5 decides what happens next.
      - **Answered**: the declaration records the scenario as manual, and the request body names that scenario where a reviewer reads it, such as its test plan or its Manual verification section. File no finding, add no Reviewer To-Do bullet, and count the scenario on the result's `Declared manual` line.

@@ -680,7 +680,10 @@ def run_self_test():
     # 1. Profile selection — curated set + membership.
     curated = build_check_specs(False)
     names_c = [s["name"] for s in curated]
-    check("curated runs token-audit and type-scan", names_c == ["token-audit", "type-scan"])
+    check("curated runs token-audit", "token-audit" in names_c)
+    check("curated runs type-scan", "type-scan" in names_c)
+    check("curated is a subset of --all",
+          set(names_c) <= {s["name"] for s in build_check_specs(True)})
 
     # 1b. Every spec names a check script that exists, so a retired check cannot
     # stay in a profile.
@@ -845,7 +848,8 @@ def run_self_test():
         check("ignoreFiles keeps app/page.tsx", "app/page.tsx" in rels)
         got2 = expand_targets([td], ["*.css"], td)
         rels2 = {os.path.relpath(f, td) for f in got2}
-        check("ignoreFiles *.css glob drops the css", "legacy/old.css" not in rels2)
+        check("ignoreFiles *.css glob drops the css and keeps the rest",
+              "legacy/old.css" not in rels2 and "app/page.tsx" in rels2)
 
     # 10b. Vendor dirs (PRUNE_DIRS) are never walked even for scan extensions.
     with tempfile.TemporaryDirectory() as td:

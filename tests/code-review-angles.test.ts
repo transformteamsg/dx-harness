@@ -121,6 +121,29 @@ describe("every agent pattern names an angle that exists", () => {
   );
 });
 
+/* Where the overlay and the standard carry the same ID, the overlay's row
+   wins, so an ID that names two patterns hides the shipped one in this
+   repository. See issue #622. */
+describe("a shipped pattern ID names the same pattern in this repository's overlay", () => {
+  function names(file: string) {
+    const rows = read(file)
+      .split("\n")
+      .filter((line) => line.startsWith("| AP-"))
+      .map((line) => line.split("|").map((cell) => cell.trim()));
+    expect(rows.length, `${file} has no pattern rows`).toBeGreaterThan(0);
+    return new Map(rows.map((cells) => [cells[1], cells[3].toLowerCase()]));
+  }
+
+  it("every ID in both files carries one pattern name", () => {
+    const overlay = names("review/agent-patterns.md");
+    const shared = [...names(`${REVIEW}/references/agent-pattern-standard.md`)].filter(([id]) => overlay.has(id));
+    expect(shared.length, "the overlay shares no ID with the standard").toBeGreaterThan(0);
+    for (const [id, name] of shared) {
+      expect(overlay.get(id), `${id} names two patterns`).toBe(name);
+    }
+  });
+});
+
 /* A test that asserts only on a mock, a snapshot, or nothing does not exercise
    a contract scenario. Test quality defines that, and the issue and test plan
    check runs before any angle, so it must link to the definition rather than
@@ -135,15 +158,16 @@ describe("the issue and test plan check takes what counts as a test from Test qu
   });
 });
 
-describe("the eval suite covers the failure modes of AI-generated code", () => {
-  const suite = JSON.parse(read(`${REVIEW}/evals/evals.json`));
-  const names: string[] = suite.evals.map((evalCase: { name: string }) => evalCase.name);
-
-  it.each([
-    ["a contract mismatch", "contract-mismatch-is-important"],
-    ["invented behaviour", "invented-behaviour-severity"],
-    ["a mock-only test", "mock-only-test-counts-as-missing"],
-  ])("has a case for %s", (_, name) => {
-    expect(names).toContain(name);
+/* A `CI coverage` section in REVIEW.md names a checklist item by its bold
+   label alone, so a label that two angles share would let one declaration
+   skip both items. See issue #633. */
+describe("each checklist item has a name no other item has", () => {
+  it("no bold item label appears in two angle references, or twice in one", () => {
+    const labels = reviewFiles()
+      .filter((file) => /-angles?\.md$/.test(file))
+      .flatMap((file) => [...read(file).matchAll(/^- \*\*(.+?):\*\*/gm)].map((match) => match[1].toLowerCase()));
+    expect(labels.length, "no checklist item was found").toBeGreaterThan(0);
+    const repeated = labels.filter((label, i) => labels.indexOf(label) !== i);
+    expect(repeated, `item names used twice: ${repeated.join(", ")}`).toEqual([]);
   });
 });

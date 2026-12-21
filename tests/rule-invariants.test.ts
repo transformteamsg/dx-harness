@@ -86,20 +86,42 @@ const label = (file: RuleFile) => `${file.category}/${file.name}`;
 const catalogueFiles = files.filter((file) => catalogueCategories.includes(file.category));
 const withRemainder = files.filter((file) => remainderOf(file).length > 0);
 const catalogueJudged = rows.filter((row) => catalogueCategories.includes(row.category) && row.check === "judged");
+const hybridLint = catalogueFiles.filter((file) =>
+  rows.some((row) => row.check === "judged" && row.control === controlOf(file)),
+);
 
 const redirects = parse(read(path.join(RULES, "redirects.yaml"))) as {
+  files?: Record<string, string>;
   codes?: Record<string, string[]>;
   notMoved?: Record<string, string>;
 };
+const fileRedirects = Object.entries(redirects.files ?? {});
 const codes = redirects.codes ?? {};
 const notMoved = Object.keys(redirects.notMoved ?? {});
 
+/* standards/rules.md is the base-layer README. Its relative links, less any
+   anchor. */
+const RULES_README = path.join(RULES, "..", "rules.md");
+const readmeLinks = [...read(RULES_README).matchAll(/\]\(([^)\s]+)\)/g)]
+  .map((match) => match[1])
+  .filter((link) => !/^[a-z]+:/i.test(link) && !link.startsWith("#"))
+  .map((link) => link.split("#")[0]);
+
 describe("the rules to check", () => {
-  it("finds rule files, MAPPING.md rows, and both kinds of category", () => {
+  it("finds an entry in each list that a later case loops over", () => {
     expect(files.length).toBeGreaterThan(0);
     expect(rows.length).toBeGreaterThan(0);
     expect(catalogueCategories.length).toBeGreaterThan(0);
     expect(categories.length).toBeGreaterThan(catalogueCategories.length);
+    const lists = {
+      "rule files with a judgedRemainder": withRemainder,
+      "catalogue lint rules whose control also has a judged rule": hybridLint,
+      "judged rules of a catalogue category": catalogueJudged,
+      "controls under notMoved in redirects.yaml": notMoved,
+      "file names under files in redirects.yaml": fileRedirects,
+      "relative links in standards/rules.md": readmeLinks,
+    };
+    expect(Object.keys(lists).filter((name) => lists[name as keyof typeof lists].length === 0), "empty lists").toEqual([]);
   });
 
   it("reads a code from every MAPPING.md row, and no code twice", () => {
@@ -141,9 +163,6 @@ describe("judgedRemainder names a rule that a judge or a human settles", () => {
     }
   });
 
-  const hybridLint = catalogueFiles.filter((file) =>
-    rows.some((row) => row.check === "judged" && row.control === controlOf(file)),
-  );
   it.each(hybridLint.map((file) => [label(file), file] as const))(
     "%s has a judgedRemainder, because its control also has a judged rule",
     (_, file) => {
@@ -165,19 +184,25 @@ describe("redirects.yaml lists each catalogue rule under its control", () => {
 
   it.each(notMoved)("names %s, which does not move, in the README of its category", (control) => {
     const readme = path.join(RULES, control.split("-")[0].toLowerCase(), "README.md");
-    expect(fs.existsSync(readme) ? read(readme) : "", readme).toContain(control);
+    expect(read(readme), readme).toContain(control);
   });
 });
 
-describe("no catalogue rule names a teacher where it means any user", () => {
-  const docs = catalogueCategories.flatMap((category) =>
-    fs
-      .readdirSync(path.join(RULES, category))
-      .filter((name) => name.endsWith(".md"))
-      .map((name) => `${category}/${name}`),
-  );
+/* A reference by an old file name resolves through redirects.yaml.
+   design-catalog-validate.py checks that each target exists; this checks that
+   it is the right rule. */
+describe("each old file name in redirects.yaml resolves to the rule with that code", () => {
+  it.each(fileRedirects)("%s", (old, target) => {
+    const file = path.join(RULES, target);
+    expect(fs.existsSync(file), `${old} redirects to ${target}, which does not exist`).toBe(true);
+    expect(frontmatter(read(file)).code, `${old} redirects to ${target}, which carries another code`).toBe(
+      old.replace(/\.md$/, ""),
+    );
+  });
+});
 
-  it.each(docs)("%s", (doc) => {
-    expect(read(path.join(RULES, doc))).not.toMatch(/\bteachers?\b/i);
+describe("every relative link in standards/rules.md resolves", () => {
+  it.each(readmeLinks)("%s", (link) => {
+    expect(fs.existsSync(path.resolve(path.dirname(RULES_README), link)), `standards/rules.md links to ${link}, which does not exist`).toBe(true);
   });
 });

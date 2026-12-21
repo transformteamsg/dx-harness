@@ -1,0 +1,15 @@
+{
+  "comment": "A frozen copy of standards/schema.json for the design-catalog-validate.py self-test, so a change to the live schema cannot fail a case. Do not keep it in step with the live schema.",
+  "required_fields": ["id", "source", "title", "tier", "check", "phase", "applies_to", "verify", "waiver"],
+  "optional_fields": ["products", "audiences", "detail", "enforced", "script", "status", "gap", "fails_when", "refs"],
+  "tier_waiver": { "L0": "none", "L1": "documented", "L2": "rationale" },
+  "gap_forbidden_tiers": ["L0"],
+  "checks": ["deterministic", "judgment", "hybrid"],
+  "phases": ["intent", "plan", "implement", "verify"],
+  "applies_to": ["page", "component", "flow", "content"],
+  "products": ["tw", "casesync", "glow", "other"],
+  "audiences": ["teachers", "students-primary", "students-secondary", "parents"],
+  "enforced": ["script", "partial", "manual", "evaluator"],
+  "status": ["proposed"],
+  "id_prefixes": ["A11Y", "TOK", "TYP", "COL", "CMP", "CNT", "MOT", "IDN", "SLP", "LAY"]
+}

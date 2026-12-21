@@ -74,7 +74,7 @@ Three more tests cover the whole site:
 
 - The demo site passes every rule that exists. This is the guard against a page of one category breaking a rule of another.
 - The failing site holds the patches that share no file with another patch, and leaves out the patches marked exclusive. It expects each finding of those patches to be present. It compares the file and the rule only, because patches shift each other's lines, and it does not check for extra findings, because patches that interact change each other's results. Fourteen patches qualify.
-- The patches that are marked exclusive are the ones that the test names: `BD-2a` removes the search form that other rules need, and `WU-5a` makes a page submit when a field gets focus.
+- Two patches are marked exclusive: `BD-2a` removes the search form that other rules need, and `WU-5a` makes a page submit when a field gets focus.
 
 The demo site is a small public service. It grew to about 37 pages as each category added the pages that its rules need.
 

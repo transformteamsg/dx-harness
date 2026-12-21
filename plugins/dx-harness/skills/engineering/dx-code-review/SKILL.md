@@ -5,8 +5,9 @@ description: 'Use when asked to review a pull request or merge request, posting 
 
 # Code review
 
-Reviews a pull request by running the facets it needs in parallel subagents, then
-posts their findings as one review of inline comments. Works on GitHub pull requests
+Reviews a pull request by running the facets it needs in parallel subagents, or in
+one pass for a small low-risk request, then posts the findings as one review of
+inline comments. Works on GitHub pull requests
 and GitLab merge requests.
 
 Reads and reports only. Never edits a file, never commits, never issues a merge verdict.
@@ -42,15 +43,20 @@ The severity levels, and how every file of the reviewed repository is read at
 
 ## Facets
 
-Each facet is its own skill. It fetches its own evidence, runs its angles, and
-returns candidates. It never posts.
+Each facet is its own skill. It reads the evidence bundle, or fetches its own
+evidence where it has none, runs its angles, and returns candidates. It never posts.
 
 | Facet | Skill | Angles | A request names it with |
 | --- | --- | --- | --- |
 | Contract | `dx-code-review-contract` | The issue and test plan check, Requirement match, Test quality | the issue, ticket, or story it closes; the test plan; whether the tests test anything; mocks |
 | Correctness | `dx-code-review-correctness` | Line-by-line, Removed behaviour, Cross-file | correctness; bugs; logic; regressions; deleted guards, checks, or error handling; callers or other files it breaks |
 | Security | `dx-code-review-security` | Security | security; vulnerabilities; secrets, keys, or tokens; injection; auth; personal or customer data; path traversal or SSRF |
-| Quality | `dx-code-review-quality` | Reuse, Simplification, Efficiency, Altitude | quality; duplication; helpers or utils; simpler or hard to read; performance, speed, or queries in loops; the wrong layer |
+| Quality | `dx-code-review-quality` | Reuse, Simplification, Efficiency, Altitude, Comments | quality; duplication; helpers or utils; simpler or hard to read; performance, speed, or queries in loops; the wrong layer; code comments |
+
+Each facet has an agent definition of the same name in
+[../../../agents/](../../../agents/). Its `model` field is the model that the facet
+runs on, and `inherit` is the session model: the model of the session that received
+the request.
 
 Design is not among them. Send a design question to the design skills.
 
@@ -58,9 +64,10 @@ Design is not among them. Send a design question to the design skills.
 
 Check these in order and take the first that fits:
 
-- The request asks for a full review ("full review", "every facet", "all angles") → every facet.
+- The request asks for a full review ("full review", "every facet", "all angles") → every facet, on the full diff.
 - The request asks only about named facets ("security review of PR 12", "only check the tests", "just look for bugs", "did this leak a token") → those facets, and no triage.
 - The request asks for a review and adds a facet ("review PR 12 with security", "review it, including quality") → triage below, plus each facet it names.
+- Anything else, where `one_pass.eligible` is true → the one pass below, with the facets that triage selects.
 - Anything else → triage below.
 
 A request names a facet when it uses the facet's name, one of its angles, or any
@@ -77,15 +84,37 @@ that facet.
 A request that excludes a facet ("skip security", "nothing about bugs") leaves that
 facet out, whichever bullet above fired.
 
-Triage reads the paths that remain after `REVIEW.md`, and picks each facet whose
-condition holds:
+Where `paths.remaining` is empty and `paths.security_only` is not, leave out every
+facet except Security, whichever bullet above fired.
 
-- **Contract** → the request links an issue, its body has a "Test plan", "Testing", or "How to test" section, or a path is a test file. A test file sits under a `test`, `tests`, `__tests__`, or `spec` directory, or is named `*.test.*`, `*.spec.*`, `*_test.*`, or `test_*`.
+Triage reads the paths that remain after `REVIEW.md` and the default skips in
+`review-facet.md` § Applying the default skips, and picks each facet whose condition
+holds. A lockfile in `paths.security_only` counts for Security only. The prepass
+applies these conditions and records the result in `triage`. The test-file,
+Markdown, test-plan, lockfile, and snapshot patterns are in
+[`review-defaults.md`](../../../procedures/review-defaults.md), and `REVIEW.md` can
+replace them per `review-facet.md` § Applying `REVIEW.md`. The prepass records the
+values it used in `defaults`.
+
+- **Contract** → a path remains, and the pull request's body or closing references link an issue, its body has a test plan section, or a path is a test file.
 - **Correctness** → any path remains.
-- **Security** → a path is not Markdown (`.md` or `.mdx`).
-- **Quality** → a path is not Markdown (`.md` or `.mdx`).
+- **Security** → a path is not Markdown, or a path is a lockfile.
+- **Quality** → a path is not Markdown.
+
+Where `scope.mode` is `incremental`, triage takes Contract's condition from every path that remains, and each other facet's condition from the paths in `scope.paths` only.
 
 A facet that triage leaves out does not run. The summary does not mention it.
+
+### The one pass
+
+`one_pass.eligible` is true where the request's changed lines after the skips are
+under the line limit, and no path matches a high-risk rule. The limit and the rules
+are in `review-defaults.md` § Line limit and § High-risk paths, and `REVIEW.md` can
+replace them per `review-facet.md` § Applying `REVIEW.md`.
+
+The one pass runs in this session, per
+[references/one-pass.md](references/one-pass.md), and starts no facet subagent. Of
+each selected facet, it runs only the checklist items that the reference lists.
 
 ---
 
@@ -99,7 +128,11 @@ type takes is fixed by the references below; house style governs the prose
 inside it. Run the lint that its Before you post it section names over each
 comment body before you post it.
 
-Every posted comment ends with this footer, `{model}` replaced by the current model ID (for example `claude-sonnet-4-6`):
+Read House style and `references/inline-comment-format.md` at step 10, and
+`references/summary-format.md` at step 11, not at the start of the run. Where every
+path is skipped, or nothing changed, read House style and the summary format at step 4 instead.
+
+Every posted comment ends with this footer, `{model}` replaced by the session model ID (for example `claude-sonnet-4-6`):
 
 ```
 ---
@@ -107,7 +140,7 @@ Every posted comment ends with this footer, `{model}` replaced by the current mo
 👍 helpful / 👎 not helpful
 ```
 
-The marker line identifies the comment as this skill's on a later run, which is how a re-review is detected.
+The marker line identifies the comment as this skill's on a later run, which is how a re-review is detected. The summary comment also carries the head marker in `references/summary-format.md`, which sets the scope of the next review.
 
 The second line goes on an inline finding only, and the summary comment omits it: a summary is not a finding, so there is nothing there to judge. A 👍 or 👎 on the comment is the author's verdict on whether that finding was worth raising, and step 3 of a later run reads it back.
 
@@ -115,51 +148,50 @@ The second line goes on an inline finding only, and the summary comment omits it
 
    The commands below are GitHub's. For GitLab, use the equivalents in that procedure's command map and its reviewing section; everything else in this sequence is identical. Report in the platform's own vocabulary.
 
-2. Fetch request metadata. `headRefOid` is `{head_sha}`, which every facet receives:
+2. **Run the prepass.** On GitHub, one call fetches the request metadata and the review threads, applies `REVIEW.md` at the head commit, and runs the path triage:
    ```bash
-   gh pr view {number} --repo {owner}/{repo} --json number,headRefName,headRefOid,baseRefName,title,body,closingIssuesReferences,files
+   python3 <harness>/scripts/review-prepass.py prepare --repo {owner}/{repo} --number {number}
    ```
-3. Fetch every existing review thread, for deduplication (analysis step 1) and resolution (step 9):
-   ```bash
-   gh api graphql -f query='
-   query($owner: String!, $repo: String!, $number: Int!) {
-     repository(owner: $owner, name: $repo) {
-       pullRequest(number: $number) {
-         reviewThreads(first: 100) {
-           nodes {
-             id
-             isResolved
-             comments(first: 1) {
-               nodes {
-                 body path originalLine
-                 reactionGroups { content users { totalCount } }
-               }
-             }
-           }
-         }
-       }
-     }
-   }' -f owner="{owner}" -f repo="{repo}" -F number={number}
-   ```
-   Derive these sets:
-   - **All open threads** — `isResolved` is false. Used for deduplication in analysis step 1.
-   - **Open skill threads** — of those, `comments[0].body` contains `code-review`. Used for resolution in step 9.
-   - **Any skill thread** — every thread whose `comments[0].body` contains `code-review`, resolved or not. Non-empty means this is a re-review. Resolved threads count. Used for the re-review rule in analysis step 2.
-   - **Helpfulness verdicts** — for each skill thread, the `THUMBS_UP` and `THUMBS_DOWN` counts from its first comment's `reactionGroups`. This is the author's verdict on findings this skill posted before. Carry the totals to the summary.
+   `<harness>` is the plugin root, three levels up from this skill's directory. Add `--full` where the request asks for a full review per the first bullet of Choosing the facets, or asks to review the whole request again rather than the new commits ("from scratch", "all of it, not just the new commits"). The script writes one JSON file and prints it, and the `file` field names it. Take `head_sha`, the thread sets, the paths, the scope, and the triage from it, and make no `gh` call of your own for them. `head_sha` is `{head_sha}`, which every facet receives.
+
+   The `scope` field says which diff the facets examine. Where `scope.mode` is `incremental`, the newest summary from this skill recorded `scope.base_sha`, and that commit is in the history of `{head_sha}`. The bundle's `diff` then holds the commits from `scope.base_sha` to `{head_sha}`, plus the files of the open skill threads, and its `full_diff` holds the whole diff. Otherwise `diff` holds the whole diff, and `scope.reason` says why.
+
+   The `ci` field applies the CI coverage declaration per `review-facet.md` § Declaring CI coverage. `ci.covered` holds each item whose check passed, with its facet and the check. `ci.failed` holds each failed check with the items it covers. `ci.pending` and `ci.not_run` name checks whose items run. `ci.unknown_items` holds each declared name that no angle reference contains. `ci.checks` is `none` where the request has no checks, and `unread` where `gh pr checks` failed, with the error in `ci.error`.
+
+   The `one_pass` field says whether the one pass can replace the facets, per Choosing the facets. `one_pass.lines` is the changed line count after the skips, `one_pass.line_limit` is the limit, and `one_pass.high_risk` holds each path that matches a high-risk rule, with the rule.
+
+   The `bundle` field is the evidence bundle: the diff of the remaining paths, the diff of the lockfiles in `lockfile_diff`, and `REVIEW.md`, the root manifests, and each remaining path read at `{head_sha}`. Where its `error` is null, `bundle.index` is `{bundle}`, which every facet receives. Where its `error` is set, the script still exits 0, and the stop rule below does not apply to that failed call. The review continues with no bundle: send no `{bundle}`, and each facet fetches its own evidence.
+
+   **The script exits with an error**, from a failed `gh` call, a `REVIEW.md` that is not a file, or a `REVIEW.md` override with a value that is not valid → stop the review, print the error, post nothing, and resolve no thread. Do not run the script again.
+
+   On GitLab, the script does not run, and there is no bundle. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, including its overrides of `review-defaults.md`. Apply the default skips per `review-facet.md` § Applying the default skips. Take `one_pass.eligible` as true where the added and removed lines of the paths that remain are fewer than the line limit in `review-defaults.md` after `REVIEW.md`, and no path that a facet examines matches its high-risk paths. Pick the facets per Choosing the facets with the values that result. Every GitLab review examines the full diff: take `scope.mode` as `full` with no reason. Apply no CI coverage: every checklist item runs, and the summary has no CI line. A failed `glab` call, or an override with a value that is not valid, stops the review the same way.
+3. Read the thread sets from `threads`, for deduplication (analysis step 1) and resolution (step 9):
+   - **`all_open`**: every thread whose `isResolved` is false. Used for deduplication in analysis step 1.
+   - **`open_skill`**: of those, each thread whose first comment contains `code-review`. Used for resolution in step 9.
+   - **`re_review`**: true where any thread's first comment contains `code-review`, resolved or not. Resolved threads count. Used for the re-review rule in analysis step 2.
+   - **`feedback`**: the `THUMBS_UP` and `THUMBS_DOWN` totals on the first comment of every skill thread. This is the author's verdict on findings this skill posted before. Carry the totals to the summary.
 
      **Report the verdicts and nothing more.** One 👎 silences no pattern and drops no finding. Suppression is the registry's, and it has a threshold.
-4. Apply `REVIEW.md` to the paths from step 2, per `review-facet.md` § Applying `REVIEW.md`. Check these in order and take the first that fits:
-   - **The read fails** → stop the review, name the file and the error, post nothing.
-   - **Every path matches a skip rule** → print the every-path-skipped outcome in [references/summary-format.md](references/summary-format.md), and stop.
+4. Check the scope and the paths in order and take the first that fits:
+   - **`scope.mode` is `unchanged`** → print the nothing-changed outcome in [references/summary-format.md](references/summary-format.md) and stop. Start no facet, post nothing, and resolve no thread.
+   - **`every_path_skipped` is true** → print the every-path-skipped outcome in [references/summary-format.md](references/summary-format.md), name the rules in `review_md.skip_rules` and the `section` of each entry in `paths.default_skipped`, and stop.
+   - **`ci.failed` is not empty** → ask, then wait:
+
+     > "The CI check(s) <checks> failed at <head_sha>. Stop the review, or continue without the checklist items they cover?"
+
+     "Stop" → stop the review, post nothing, and resolve no thread. "Continue" → step 5.
    - **Otherwise** → step 5.
-5. Choose the facets per Choosing the facets.
-6. **Dispatch the facets in parallel.** Start one subagent for each chosen facet, all in one message, so that they run at the same time. Give each one this prompt and nothing else:
 
-   > "Facet run dispatched by dx-code-review. Run `<path to the facet's SKILL.md>` on {forge} {owner}/{repo} request {number} at head commit {head_sha}."
+   Carry `paths.skipped`, `paths.default_skipped`, `paths.security_only`, and `ci.covered` to the summary's Skipped line, `review_md.unknown_overrides` and `ci.unknown_items` to its Not applied line, and the rest of `ci` to its CI line. Never wait for a pending check, and never ask about one.
+5. Choose the facets, and whether the one pass runs, per Choosing the facets. `triage.selected` holds the facets that triage picks. Where no facet is left, print the every-path-skipped outcome and stop.
+6. **Dispatch the facets in parallel.** Where step 5 chose the one pass, run [references/one-pass.md](references/one-pass.md) in this session instead, with the values below that a facet would receive, and start no subagent. Otherwise, start one subagent for each chosen facet from the facet's agent definition, all in one message, so that they run at the same time. Set no model on the dispatch, so the definition's `model` field applies. Give each one this prompt and nothing else:
 
-   Add the issue number where the reviewer gave one in step 7. Wait until every subagent has returned.
+   > "Facet run dispatched by dx-code-review. Run `<path to the facet's SKILL.md>` on {forge} {owner}/{repo} request {number} at head commit {head_sha}, with the evidence bundle at {bundle}."
+
+   Where there is no `{bundle}`, leave out the bundle clause and add "Leave these paths out of the diff: <paths>." With a bundle, add no such sentence. Its paths are the `path` of each entry in `paths.default_skipped`, and for every facet except Security, the `path` of each entry in `paths.security_only`. Leave out that sentence where it names no path. Add "Skip these checklist items, which a CI check covers: <items>." Its items are the facet's entries in `ci.covered`, and after "continue" in step 4, its entries in each `ci.failed` check. Leave out that sentence where it names no item. Add the issue number where the reviewer gave one in step 7. Wait until every subagent has returned, and start no wake-up, monitor, or polling call while they run.
 7. **Collect the results.** Check these in order and take the first that fits:
-   - **A subagent fails, returns no result, or returns `Status: failed`** → stop the review. Post nothing and resolve no thread. Name each facet that failed and its error.
+   - **A subagent does not start, and its error names the model that the facet's agent definition sets** ("unknown model: claude-mini-2", "you do not have access to this model") → start that facet again from the same agent definition, with the dispatch's model set to the session model. Where the dispatch takes only a model family alias, give the session model's family (`opus` for `claude-opus-5-5`). Record the facet and the model that the session cannot use for the summary's Models line, and repeat this step. A second failure of that facet takes the next bullet.
+   - **A subagent or the one pass fails, returns no result, or returns `Status: failed`** → stop the review. Post nothing and resolve no thread. Name each facet that failed, or the one pass, and its error. Do not start the facets in place of a failed one pass.
    - **The Contract result has the no-issue question** → ask it. A number in reply → dispatch the Contract facet again with that number, and repeat this step. "Proceed" → keep the result.
    - **The Contract result has the uncovered-items question** → ask it. "No" → stop the review, post nothing, and resolve no thread, including where other facets already returned candidates. "Yes" → step 8.
    - **Otherwise** → step 8.
@@ -175,7 +207,7 @@ The second line goes on an inline finding only, and the summary comment omits it
    **Never read `review/agent-patterns.md` from disk.**
 
    Then run the analysis (below) on every candidate the facets returned.
-9. Resolve addressed conversations. Where Open skill threads is non-empty, fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`. For each open skill thread the current diff has addressed:
+9. Resolve addressed conversations. Where `open_skill` is non-empty, read the diff from the files that `bundle.full_diff` and `bundle.lockfile_diff` name. With no bundle, fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`. For each open skill thread the current diff has addressed:
     ```bash
     gh api graphql -f query='
     mutation($threadId: ID!) {
@@ -185,7 +217,7 @@ The second line goes on an inline finding only, and the summary comment omits it
     }' -f threadId="{thread_id}"
     ```
 10. **Post once.** Post every finding that no analysis step dropped, including a missing-test candidate from the Contract facet. Post them as a **single review**, not one comment per finding and not one review per facet: [references/inline-comment-format.md](references/inline-comment-format.md) for the `gh api` invocation and its fallback.
-11. Print the outcome and summary per [references/summary-format.md](references/summary-format.md), chosen once for the whole review. Merge each facet's `Truncated`, `Skipped`, `Declared manual`, and `Reviewer To-Do` lines into the one summary.
+11. Print the outcome and summary per [references/summary-format.md](references/summary-format.md), chosen once for the whole review. Merge each facet's `Model`, `Truncated`, `Skipped`, `Declared manual`, and `Reviewer To-Do` lines into the one summary, take its Scope line and its head marker from `scope`, its CI line from `ci`, and, where the one pass ran, its One pass line from `one_pass`.
 
 ---
 
@@ -197,15 +229,23 @@ A finding produced by a rule from `REVIEW.md` names that rule.
 
 1. Deduplicate:
    - **Within the candidate list** — same defect at the same location, keep one, whichever facet raised it. A missing-test candidate from the Contract facet skips this bullet.
-   - **Against the All open threads set** from sequence step 3 — where a thread already covers the same issue at the same `path` and `originalLine`, or the same concern in substance whoever posted it, drop the candidate.
+   - **Against the `all_open` set** from sequence step 3 — where a thread already covers the same issue at the same `path` and `originalLine`, or the same concern in substance whoever posted it, drop the candidate.
 2. **Decide how many findings can post, before verification.** No candidate reaches step 3 unless it can still post. A missing-test candidate from the Contract facet skips this step and step 3.
    - **Never cap Important or Pre-existing.**
    - **With an overlay, drop every candidate whose pattern it suppresses:** not tagged, not verified, not posted. Count the drops for the summary. Only an overlay row whose `Status` starts with `suppressed` suppresses a pattern. With no overlay, skip this bullet.
-   - **On a re-review (Any skill thread non-empty), hold back every nit, unverified.** Carry the count to the summary.
-   - **Otherwise cap nits at 5.** The cap covers the whole review, across every facet and every angle, so one angle may use all 5. Rank a candidate that already cites a `file:line` above one that does not, then diff order; keep the first 5 and carry the number held back to the summary.
+   - **On a re-review (`re_review` is true), hold back every nit, unverified.** Run no script. Carry the count to the summary.
+   - **Otherwise cap nits at `{nit_cap}`**: `defaults.nit_cap` in the prepass, or on GitLab the nit cap per `review-defaults.md` after `REVIEW.md`. The cap covers the whole review, across every facet and every angle, so one angle may use all of it. With `{nit_cap}` nits or fewer, keep them all: none is held back, and a nit that step 3 drops has no backfill. With more, the script ranks them; do not rank them yourself. Give it every remaining candidate as a JSON array with its `severity`, `file`, `line`, and `evidence`:
+     ```bash
+     python3 <harness>/scripts/review-prepass.py cap-nits --prepass <file> <<'EOF'
+     [<candidates>]
+     EOF
+     ```
+     It ranks a nit whose `evidence` cites a `file:line` above one that does not, then by diff order. It prints `kept`, the first `{nit_cap}`, and `held_back`, the rest, as positions in that array, counted from 0, in rank order.
 
-     **Backfill a kept nit that step 3 drops:** pull the next ranked nit in, verify it, and repeat until 5 nits stand or the ranked list is empty.
-3. **Verify each surviving candidate in one pass.** Take one candidate, do all three parts below on it, then take the next. Read every file per `review-facet.md` § Reading repository files.
+     **Backfill a kept nit that step 3 drops:** pull in the first nit left in `held_back`, verify it, and repeat until `{nit_cap}` nits stand or `held_back` is empty. Carry the number still in `held_back`, not `held_back_count`, to the summary.
+3. **Verify each surviving candidate in one pass.** Verify in this session, on the session model, never in a subagent, also where the facet that raised a candidate ran on another model. Take one candidate, do all three parts below on it, then take the next. Read every file per `review-facet.md` § Reading repository files.
+
+   Before Part 1 of the first candidate, read in one call, one command or several reads in one message, every file that a surviving candidate names in its `file` or `evidence` field. Where `bundle.error` is null, read a path in `bundle.files` from the local file it names. A path in `bundle.absent` does not exist at `{head_sha}`, so it takes no read. Read each other file at `{head_sha}`. Where a suggestion names a library or a shell command, add all four manifests that Part 2 lists. Read in a later call only a file that the first read did not hold: one that a part below shows you need, or one that a backfilled nit names.
 
    **Part 1. Label it CONFIRMED, PLAUSIBLE, or REFUTED**, and carry the label into the comment.
    - **CONFIRMED** requires evidence, not inference: for a behaviour claim, hold the `file:line` that establishes it, read at `{head_sha}`. A function named `validateInput` is not evidence that it validates. A candidate's `evidence` field names where to look; read it again rather than trusting it.
@@ -217,11 +257,11 @@ A finding produced by a rule from `REVIEW.md` names that rule.
    - **Drop a REFUTED candidate here**, and run neither part below on it.
    - **A CONFIRMED Security candidate is Important**, whatever severity the facet gave it.
 
-   Citations are required for behaviour claims only. For Simplification, Reuse, Test quality, and Altitude, the diff is the evidence. For Requirement match, the contract item and the diff line are the evidence: a Requirement match finding whose diff line contradicts the quoted item, or adds what the item does not ask for, is CONFIRMED.
+   Citations are required for behaviour claims only. For Simplification, Reuse, Test quality, Altitude, and every Comments item except Stale comment, the diff is the evidence. For Requirement match, the contract item and the diff line are the evidence: a Requirement match finding whose diff line contradicts the quoted item, or adds what the item does not ask for, is CONFIRMED.
 
    **Part 2. Validate the suggestion against the repo's manifest**, only where the suggestion names a library, a library API, or a shell command. Skip it for any other suggestion. Where it applies, read the manifest (`package.json`, `go.mod`, `requirements.txt`, `Gemfile`) at `{head_sha}`:
    - **Found** → check any library named in the suggestion exists at the installed version; revise it, or note the upgrade it needs.
-   - **None** → note that no manifest was found, and trace any shell command in the suggestion against the failure modes described.
+   - **None** → note that no manifest was found.
    - **The read fails** → note that the manifest could not be read, and name no installed version. The review continues.
 
    **Part 3. Classify the agent pattern, only where sequence step 8 fetched an overlay.** With no overlay, skip this part, and the finding carries no Recurring pattern line. Where it applies, match the finding's `Pattern name` / `Trigger` against two sources read together:
@@ -236,7 +276,7 @@ A finding produced by a rule from `REVIEW.md` names that rule.
 
 ## Rules
 
-**Code excerpts:** 5–15 lines of context · correct language fence identifier · mark the problem line with `// ←`
+**Code excerpts:** 5–10 lines of context · correct language fence identifier · mark the problem line with `// ←`
 
 **Address the code, never the author:** rewrite any candidate phrased at the developer ("why did you", "you forgot to") before posting. Never submit the original phrasing
 

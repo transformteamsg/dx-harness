@@ -32,7 +32,7 @@ item sits on which surface. Then, for each numbered contract item, state:
 
 - What code needs to change or be created
 - Which files are affected
-- What the corresponding test will assert
+- What the corresponding test will assert, in a form that matches no item in [test-standards.md](../../../procedures/test-standards.md)
 
 Plan only what the assessment's value permits, per
 [../../../procedures/surface-assessment.md](../../../procedures/surface-assessment.md).
@@ -76,7 +76,8 @@ git checkout -b <branch-name>
 
 Run [../dx-write-tests/SKILL.md](../dx-write-tests/SKILL.md) and pass it the
 numbered contract items, the shape, the surface assessment, the bound agent
-patterns, and the test stack, so it does not repeat Step 1.
+patterns, and the test stack, so it does not repeat Step 1. It writes the comments
+in its tests to [code-comments.md](../../../procedures/code-comments.md).
 
 It returns a branch whose tests fail on their assertions, and a coverage declaration
 in its final commit body naming which items it covered and which it recorded as
@@ -88,7 +89,8 @@ manual.
 ## Step 5: Run the implementation half
 
 Run [../dx-write-implementation/SKILL.md](../dx-write-implementation/SKILL.md) and
-pass it the same five things.
+pass it the same five things. It writes the comments in its code to
+[code-comments.md](../../../procedures/code-comments.md).
 
 It reads the declaration, implements against the named tests, adds tests for the
 paths its own code introduced, and runs the repository's checks.

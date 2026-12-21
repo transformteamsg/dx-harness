@@ -14,15 +14,10 @@ function read(file: string) {
   return fs.readFileSync(path.join(process.cwd(), file), "utf8");
 }
 
-/* The rows of the router's handoff table: issue type and skill name. */
+/* The rows of the router's handoff table, found by their shape: an issue
+   type, then a skill name. */
 function handoffRows() {
-  const body = read(ROUTER);
-  const start = body.indexOf("## 5. Load skills for execution");
-  expect(start, `${ROUTER} has no handoff step`).toBeGreaterThan(-1);
-  const rest = body.slice(start);
-  const end = rest.indexOf("\n## ", 4);
-  const step = end === -1 ? rest : rest.slice(0, end);
-  return [...step.matchAll(/^\|\s*([A-Za-z]+)\s*\|\s*(dx-[a-z-]+)\s*\|$/gm)].map((m) => ({
+  return [...read(ROUTER).matchAll(/^\|\s*([A-Za-z]+)\s*\|\s*(dx-[a-z-]+)\s*\|$/gm)].map((m) => ({
     type: m[1],
     skill: m[2],
   }));

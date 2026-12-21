@@ -238,23 +238,15 @@ def render_report(label, category, result, rel=None):
 def run_self_test():
     """Embedded self-test. Prints SELF-TEST OK (N cases) and exits 0 on
     success; prints failures and exits 1. Builds temp records (synthetic
-    `## Controls in scope` sections) in a temp dir; reads the REAL
-    catalogue's category map through checklib.rule_categories() (read-only)."""
+    `## Controls in scope` sections) in a temp dir; reads the category map
+    of checklib's self-test catalogue, which holds COL-1 and COL-2 in one
+    category, so a change to standards/catalog.yaml cannot fail a case."""
     import tempfile
 
     failures = []
     case_count = 0
 
-    id_to_category, prefix_to_category = checklib.rule_categories()
-
-    # Sanity: the real categories we lean on in the cases must exist. (If the
-    # catalog ever drops these, the self-test should fail loudly, not pass.)
-    for prefix in ("COL", "A11Y", "TOK"):
-        if prefix not in prefix_to_category:
-            failures.append(
-                f"FAIL setup: expected catalog prefix {prefix!r} in "
-                f"meta.categories — got {sorted(prefix_to_category)}"
-            )
+    checklib.use_self_test_catalog()
 
     def make_records(spec):
         """spec: {filename: in_scope_text}. Returns a temp dir with one
@@ -320,12 +312,13 @@ def run_self_test():
     d = make_records({"r.md": "COL-2"})
     try:
         recs = record_controls(d)
-        keyed = {os.path.basename(p) for p in recs}
+        keyed = {os.path.basename(p): ids for p, ids in recs.items()}
     finally:
         cleanup(d)
-    if "TEMPLATE.md" in keyed:
+    if keyed != {"r.md": {"COL-2"}}:
         failures.append(
-            f"FAIL TEMPLATE excluded from record_controls — keyed {keyed}"
+            f"FAIL record_controls keys r.md with COL-2 and leaves out "
+            f"TEMPLATE.md: expected {{'r.md': {{'COL-2'}}}} — got {keyed}"
         )
 
     # ── Case 3: --category mode returns ALL records touching that category
@@ -411,6 +404,12 @@ def run_self_test():
         result = affected_records(target_ids, category, recs)
     finally:
         cleanup(d)
+    keyed = {os.path.basename(p): ids for p, ids in recs.items()}
+    if keyed != {"unrelated.md": {"A11Y-1", "TOK-1"}}:
+        failures.append(
+            "FAIL empty result: setup expected unrelated.md keyed to A11Y-1 "
+            f"and TOK-1 — got {keyed}"
+        )
     if result["direct"] or result["same_category"]:
         failures.append(
             f"FAIL empty result: expected no matches — got {result}"

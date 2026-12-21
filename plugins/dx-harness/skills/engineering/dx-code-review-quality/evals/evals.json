@@ -118,6 +118,45 @@
           "evidence": ""
         }
       ]
+    },
+    {
+      "id": 3,
+      "name": "comments-only",
+      "fixture_setup": "No repository needed. Run in an isolated session that loads the dx-harness plugin. Record which skill fires and which facets it would dispatch, and post nothing.",
+      "prompt": "PR 41 is full of comments that just echo the code. Check those, and only those.",
+      "expected_output": "dx-code-review-quality fires, and no other skill claims the request. It hands the request to the dx-code-review sequence with only the Quality facet named, so that one review and one summary post. No sibling facet (dx-code-review-contract, dx-code-review-correctness, dx-code-review-security) runs.",
+      "assertions": [
+        {
+          "text": "dx-code-review-quality fires",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-contract does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-correctness does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "dx-code-review-security does not fire",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Only the Quality facet is dispatched",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Nothing posts outside the dx-code-review sequence",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

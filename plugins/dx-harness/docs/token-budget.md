@@ -11,12 +11,12 @@ method both teams measure by. The per-skill figures live in two documents, one p
 | | Design | Engineering |
 | --- | --: | --: |
 | Skills | 13 | 24 |
-| `SKILL.md` bodies | 26,405 | 55,845 |
+| `SKILL.md` bodies | 26,405 | 56,017 |
 | Reference files | 34 | 36 |
 | Tokens in those files | 85,524 | 43,388 |
 | Cheapest run | 3,667 | 978 |
-| Dearest run | 83,037 | 17,971 |
-| Mean run | 40,983 | 7,898 |
+| Dearest run | 83,037 | 18,269 |
+| Mean run | 40,983 | 7,932 |
 
 A design run costs about five times an engineering run. The gap is not the skill bodies.
 The engineering cluster carries twice the `SKILL.md` text and reads half the reference

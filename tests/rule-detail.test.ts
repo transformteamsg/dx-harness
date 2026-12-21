@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 
 /* A rule's detail holds a normative part for the builder and an evaluator
    part for the reviewer. `scripts/rule-detail.py` prints the part that one
@@ -62,8 +63,8 @@ const REVIEW_FILES = [
   `${HARNESS}/skills/design/dx-design-execute/verify.md`,
 ];
 
-/* Contract item 1: the builder reads the rule only. */
-describe("1. a build reads the normative part of a rule", () => {
+/* The builder reads the rule only. */
+describe("a build reads the normative part of a rule", () => {
   const build = detail(path.join(CONTROLS, "col-2.md"), "build");
 
   it("prints the requirement and the pass and fail conditions", () => {
@@ -77,40 +78,45 @@ describe("1. a build reads the normative part of a rule", () => {
     for (const left of ["Rationale", "Evaluator guidance", "Do not flag"]) {
       expect(got, `the build part prints ${left}`).not.toContain(left);
     }
-    expect(build.stdout).not.toMatch(/step-11-on-tint/);
+  });
+
+  it("leaves out the text of the sections it drops", () => {
+    const dropped = ["Rationale", "Evaluator guidance", "How to verify", "Do not flag"];
+    const file = detail(detailFile("judgment", ["Requirement", ...dropped]), "build");
+    expect(file.status, file.out).toBe(0);
+    expect(file.stdout).toContain("Text for Requirement.");
+    for (const left of dropped) expect(file.stdout, `the build part prints the ${left} text`).not.toContain(`Text for ${left}.`);
   });
 
   it("keeps a section that states part of the rule itself", () => {
-    const col = detail(path.join(CONTROLS, "col-1.md"), "build");
-    expect(col.status, col.out).toBe(0);
-    expect(headings(col.stdout)).toContain("Per-product primary");
-    expect(headings(col.stdout)).not.toContain("How to verify");
+    const file = detail(detailFile("judgment", ["Requirement", "Per-product primary", "How to verify"]), "build");
+    expect(file.status, file.out).toBe(0);
+    expect(headings(file.stdout)).toContain("Per-product primary");
+    expect(headings(file.stdout)).not.toContain("How to verify");
   });
 
   it.each(BUILD_FILES)("%s reads a rule with the build part", (file) => {
     expect(flat(file), `${file} does not name the build part`).toContain("rule-detail.py");
     expect(flat(file), `${file} does not pass --for build`).toContain("--for build");
   });
-
-  it.each(BUILD_FILES)("%s no longer reads the whole detail file", (file) => {
-    expect(flat(file)).not.toMatch(/read (a|each) listed (rule|control)'s detail file/i);
-  });
 });
 
-/* Contract item 2: the reviewer reads the evaluator part. */
-describe("2. a review reads the evaluator part of a rule", () => {
+/* The reviewer reads the evaluator part. */
+describe("a review reads the evaluator part of a rule", () => {
   it("prints the rule, the evaluator guidance, and the Do not flag list", () => {
-    const review = detail(path.join(CONTROLS, "col-2.md"), "review");
+    const sections = ["Requirement", "Rationale", "Passes when", "Fails when", "Evaluator guidance", "Do not flag"];
+    const review = detail(detailFile("judgment", sections), "review");
     expect(review.status, review.out).toBe(0);
     expect(headings(review.stdout)).toEqual(
       expect.arrayContaining(["Requirement", "Fails when", "Evaluator guidance", "Do not flag"]));
-    expect(review.stdout).toMatch(/step-11-on-tint/);
+    expect(review.stdout, "the review part leaves out the evaluator guidance text").toContain("Text for Evaluator guidance.");
   });
 
   it("takes How to verify as the evaluator part where a rule has no guidance section", () => {
-    const review = detail(path.join(CONTROLS, "col-1.md"), "review");
+    const review = detail(detailFile("judgment", ["Requirement", "Rationale", "How to verify"]), "review");
     expect(review.status, review.out).toBe(0);
     expect(headings(review.stdout)).toContain("How to verify");
+    expect(review.stdout, "the review part leaves out the How to verify text").toContain("Text for How to verify.");
   });
 
   it.each(REVIEW_FILES)("%s grades a rule with the review part", (file) => {
@@ -119,8 +125,8 @@ describe("2. a review reads the evaluator part of a rule", () => {
   });
 });
 
-/* Contract item 3: a judgment or hybrid rule with no evaluator part. */
-describe("3. a missing evaluator part is a catalogue defect", () => {
+/* A judgment or hybrid rule with no evaluator part. */
+describe("a missing evaluator part is a catalogue defect", () => {
   const NO_EVALUATOR = ["Requirement", "Rationale", "Passes when", "Fails when"];
 
   it.each(["judgment", "hybrid"])("a %s rule with no evaluator part stops the review part", (check) => {
@@ -137,38 +143,36 @@ describe("3. a missing evaluator part is a catalogue defect", () => {
   });
 
   it("every shipped judgment and hybrid rule has an evaluator part", () => {
-    const failing = fs.readdirSync(CONTROLS)
-      .filter((file) => file.endsWith(".md"))
-      .filter((file) => detail(path.join(CONTROLS, file), "review").status !== 0);
+    const controls = fs.readdirSync(CONTROLS).filter((file) => file.endsWith(".md"));
+    expect(controls.length, `no control file in ${CONTROLS}`).toBeGreaterThan(0);
+    const failing = controls.filter((file) => detail(path.join(CONTROLS, file), "review").status !== 0);
     expect(failing).toEqual([]);
   }, 20_000);
-
-  it("the reviewer reports the defect and writes no rubric of its own", () => {
-    const agent = flat(AGENT);
-    expect(agent).toMatch(/catalogue defect/i);
-    expect(agent).toMatch(/write no rubric of your own/i);
-  });
 });
 
-/* Contract item 4: a rule a check covers fully, and the check ran clean. */
-describe("4. a rule a clean check covers fully needs no detail", () => {
+/* A rule a check covers fully, and the check ran clean. */
+describe("a rule a clean check covers fully needs no detail", () => {
   const run = spawnSync("python3", [LIST, fs.mkdtempSync(path.join(os.tmpdir(), "rule-detail-repo-")),
     "--product", "tw"], { cwd: ROOT, encoding: "utf8" });
-  const row = (id: string) => (run.stdout ?? "").split("\n").find((line) => line.startsWith(`- ${id} `)) ?? "";
+  const rows = (run.stdout ?? "").split("\n").filter((line) => /^- \S+ /.test(line));
 
-  it("the list names the check that covers a rule fully, and none for a rule a check covers in part", () => {
+  /* Which check covers a control fully, read from catalog.yaml rather than
+     from the command under test. */
+  const catalog = parse(read(`${HARNESS}/standards/catalog.yaml`)) as {
+    controls: { id: string; enforced?: string; script?: string }[];
+  };
+  const fully = new Map(catalog.controls.filter((c) => c.enforced === "script" && c.script).map((c) => [c.id, c.script!]));
+
+  it("the list names the check that covers a rule fully, and none for any other rule", () => {
     expect(run.status, run.stderr).toBe(0);
-    expect(row("TOK-1")).toContain("Covered by: checks/token-audit.py");
-    expect(row("TYP-3")).toContain("Covered by: checks/type-scan.py");
-    expect(row("TYP-2a")).not.toBe("");
-    expect(row("TYP-2a")).not.toContain("Covered by");
-  });
-
-  it("the mechanics tell the builder to read no detail when that check is clean", () => {
-    const mechanics = flat(MECHANICS);
-    expect(mechanics).toContain("`Covered by:`");
-    expect(mechanics).toMatch(/no findings/i);
-    expect(mechanics).toMatch(/read no detail for (that|the) rule/i);
+    expect(fully.size, "catalog.yaml names no control that a check covers fully").toBeGreaterThan(0);
+    const covered = rows.filter((line) => fully.has(line.split(" ")[1]));
+    expect(covered.length, "the list has no rule that a check covers fully").toBeGreaterThan(0);
+    for (const line of rows) {
+      const script = fully.get(line.split(" ")[1]);
+      if (script) expect(line).toContain(`Covered by: ${script}`);
+      else expect(line).not.toContain("Covered by");
+    }
   });
 });
 

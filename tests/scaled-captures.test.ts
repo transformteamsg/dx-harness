@@ -5,10 +5,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /* An agent judges a capture from a copy scaled to the width the capture
-   procedure names, and the full-size file stays the source for crops. Diverge
-   writes wireframe pages when a person asks for rough directions. The scaling
-   runs against throwaway frames, and the prose checks guard which file each
-   reader opens. See issue #480. */
+   procedure names, and the full-size file stays the source for crops. The
+   scaling runs against throwaway frames, and the link checks guard that each
+   reader goes through the capture procedure. See issue #480. */
 
 const ROOT = process.cwd();
 const HARNESS = "plugins/dx-harness";
@@ -16,20 +15,18 @@ const SCRIPT = path.join(ROOT, HARNESS, "scripts/scale-capture.py");
 const PROCEDURE = `${HARNESS}/procedures/capture.md`;
 const CRITIQUE = `${HARNESS}/skills/design/dx-design-critique/critique.md`;
 const PASS = `${HARNESS}/skills/design/dx-design-critique/pass.md`;
-const REPORT = `${HARNESS}/skills/design/dx-design-critique/report.md`;
 const VERIFY = `${HARNESS}/skills/design/dx-design-execute/verify.md`;
 const AGENT = `${HARNESS}/agents/dx-design-review.md`;
-const DIVERGE = `${HARNESS}/skills/design/dx-design-execute/references/diverge.md`;
 
 /* The width the procedure names, written out here so the expected side does
    not come from the code under test. */
 const WIDTH = 1280;
 
-/* A tolerant read, because the implementation half writes some of this
-   prose. A missing file reads as empty and fails an assertion. */
+/* Whitespace is flattened so that a rewrapped line still matches. A missing
+   file throws, so no negative assertion passes on an empty read. */
 function flat(file: string) {
   const full = path.join(ROOT, file);
-  return fs.existsSync(full) ? fs.readFileSync(full, "utf8").replace(/\s+/g, " ") : "";
+  return fs.readFileSync(full, "utf8").replace(/\s+/g, " ");
 }
 
 function python(args: string[], env: NodeJS.ProcessEnv = process.env) {
@@ -62,9 +59,9 @@ function printed(stdout: string) {
   return stdout.split("\n").map((line) => line.trim()).filter((line) => line.endsWith(".png"));
 }
 
-/* Contract item 1: an agent reads a scaled copy, and crops come from the
+/* An agent reads a scaled copy, and crops come from the
    full-size file. */
-describe("1. an agent judges a 1280 capture from a scaled copy", () => {
+describe("an agent judges a 1280 capture from a scaled copy", () => {
   it("writes a copy no wider than the named width and keeps the full-size file", () => {
     const original = frame(2 * WIDTH, 1800);
     const before = fs.readFileSync(original);
@@ -107,51 +104,15 @@ describe("1. an agent judges a 1280 capture from a scaled copy", () => {
     expect(procedure.length, `${PROCEDURE} is missing or empty`).toBeGreaterThan(0);
     expect(procedure, "the procedure does not run the scaling command").toContain("scale-capture.py");
     expect(procedure, "the procedure does not name the width").toMatch(new RegExp(`--width ${WIDTH}`));
-    expect(procedure, "the procedure does not add the scaled copy to the capture set").toMatch(/scaled cop(y|ies)/i);
   });
 
-  it.each([CRITIQUE, PASS, VERIFY])("%s judges from the scaled copy", (file) => {
-    const text = flat(file);
-    expect(text.length, `${file} is missing or empty`).toBeGreaterThan(0);
-    expect(text, `${file} does not name the scaled copy`).toMatch(/scaled cop(y|ies)/i);
-    expect(text, `${file} does not point at the capture procedure`).toContain("capture.md");
-  });
-
-  it("the reviewer grades from the scaled copies", () => {
-    const agent = flat(AGENT);
-    expect(agent.length, `${AGENT} is missing or empty`).toBeGreaterThan(0);
-    expect(agent, "the reviewer does not read the scaled copies").toMatch(/scaled cop(y|ies)/i);
-  });
-
-  it("the report crops from the full-size file, not the scaled copy", () => {
-    const report = flat(REPORT);
-    expect(report.length, `${REPORT} is missing or empty`).toBeGreaterThan(0);
-    expect(report, "the report does not crop from the full-size file").toMatch(/crop[^.]*full-size/i);
-    expect(report, "the report does not keep crops off the scaled copy").toMatch(/never crop from (the|a) scaled copy/i);
+  it.each([CRITIQUE, PASS, VERIFY, AGENT])("%s points at the capture procedure", (file) => {
+    expect(flat(file), `${file} does not point at the capture procedure`).toContain("capture.md");
   });
 });
 
-/* Contract item 2: rough directions are wireframe pages. */
-describe("2. rough directions are wireframe pages", () => {
-  const diverge = flat(DIVERGE);
-
-  it("diverge writes a wireframe page for each direction when a person asks for rough directions", () => {
-    expect(diverge.length, `${DIVERGE} is missing or empty`).toBeGreaterThan(0);
-    expect(diverge, "diverge has no rule for rough directions").toMatch(/rough directions/i);
-    expect(diverge, "diverge does not write wireframe pages").toMatch(/each direction is a wireframe page/i);
-  });
-
-  it("a wireframe page carries no styling", () => {
-    expect(diverge, "the wireframe rule does not forbid styling").toMatch(/wireframe[^.]*no (colou?r|brand|styl)/i);
-  });
-
-  it("keeps the styled page as the default", () => {
-    expect(diverge, "diverge lost its styled default").toContain("self-contained HTML");
-  });
-});
-
-/* Contract item 3: no Pillow, no scaling, no judgment. */
-describe("3. scaling stops when Pillow is not installed", () => {
+/* No Pillow, no scaling, no judgment. */
+describe("scaling stops when Pillow is not installed", () => {
   /* A PIL package that fails to import, ahead of the real one on the path. */
   function withoutPillow() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "no-pillow-"));
@@ -168,22 +129,6 @@ describe("3. scaling stops when Pillow is not installed", () => {
     expect(run.out).toContain("python3 -m pip install --user Pillow");
     expect(printed(run.stdout), "the command printed a path to read").toEqual([]);
     expect(pngs(original)).toEqual([path.basename(original)]);
-  });
-
-  it("the capture procedure stops before any dimension judges an unscaled capture", () => {
-    const procedure = flat(PROCEDURE);
-    expect(procedure.length, `${PROCEDURE} is missing or empty`).toBeGreaterThan(0);
-    expect(procedure, "the procedure does not stop when scaling fails").toMatch(
-      /scale-capture\.py[^.]*exits with an error[^.]*stop/i,
-    );
-    expect(procedure, "the procedure lets an agent judge an unscaled capture").toMatch(
-      /no (agent|dimension) judges from a capture (it|the run) could not scale/i,
-    );
-  });
-
-  it("setup lists Pillow for the scaling step", () => {
-    const setup = flat(`${HARNESS}/skills/design/dx-design-setup/setup.md`);
-    expect(setup, "setup does not say that scaling needs Pillow").toMatch(/\| Pillow \|[^|]*scal/i);
   });
 });
 

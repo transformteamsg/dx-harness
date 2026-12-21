@@ -54,6 +54,8 @@ Take the covered items in the declaration's order. For each one:
 Follow the conventions in the repository's own agent instructions, and where they
 are silent, follow what the surrounding code already does.
 
+Write each comment to [code-comments.md](../../../procedures/code-comments.md).
+
 Two limits hold throughout:
 
 - **Do not edit a test to make it pass.** A test that is wrong is a question back to whoever wrote it, not something to adjust. The one exception is a test that does not compile, and even then you fix the compile error and leave the assertion exactly as it was.
@@ -63,7 +65,8 @@ Two limits hold throughout:
 
 Your code has paths nobody named: an internal error branch, a boundary the happy
 path never reaches, a concurrent write. Add tests for the ones your implementation
-introduced, following the repository's assertion conventions.
+introduced, following the repository's assertion conventions. Write their comments
+to [code-comments.md](../../../procedures/code-comments.md) too.
 
 Keep the line between this and Step 3 clear:
 

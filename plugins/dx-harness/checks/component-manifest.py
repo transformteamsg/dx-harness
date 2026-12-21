@@ -334,6 +334,8 @@ import { Button } from '~/components/ui/button';
 
 
 def run_self_test() -> None:
+    import contextlib
+    import io
     import tempfile
     import shutil
 
@@ -356,16 +358,6 @@ def run_self_test() -> None:
         tmp = f.name
     run_validate(tmp)
     _assert("valid-complete-no-source", errors == [],
-            f"expected no errors, got: {errors}")
-    os.unlink(tmp)
-
-    # ── Case 2: Valid partial manifest ──────────────────────────────────────────
-    errors = []
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
-        json.dump(FIXTURE_VALID_PARTIAL, f)
-        tmp = f.name
-    run_validate(tmp)
-    _assert("valid-partial", errors == [],
             f"expected no errors, got: {errors}")
     os.unlink(tmp)
 
@@ -441,9 +433,12 @@ def run_self_test() -> None:
         with open(src_file, "w") as f:
             # Unknown import — but partial manifest should keep diff OFF
             f.write("import { UnknownWidget } from '~/components/unknown';\n")
-        run_validate(mpath, source_root=tmpdir)
-        _assert("partial-diff-off", errors == [],
-                f"expected no errors (partial, diff off), got: {errors}")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            run_validate(mpath, source_root=tmpdir)
+        _assert("partial-diff-off", errors == [] and "diff not run" in out.getvalue(),
+                f"expected no errors and a 'diff not run' line, got: {errors}, "
+                f"output: {out.getvalue()!r}")
     finally:
         shutil.rmtree(tmpdir)
 

@@ -42,6 +42,28 @@ code ships, and `dx-create-pr` answers to it in the sections it writes.
 | `/dx-harness:dx-trim-doc` | Makes a document shorter without changing what it does, and measures the trim against behaviour fixtures. |
 | `/dx-harness:dx-trim-leakage` | Finds and fixes prose that reads like a leaked session transcript instead of a fact stated from the repository's current state. |
 
+### Code review with the Claude Code sandbox
+
+With the Claude Code sandbox on, `gh` and `git fetch` can fail its TLS certificate
+check. Each context of a review, the orchestrator and every facet, then loses one
+call to the failure before it runs the command outside the sandbox. On a measured
+full review of a six-file pull request, those five calls cost about 170,000 of 3.1
+million tokens.
+
+To remove the failed calls, add `gh` and `git` to `sandbox.excludedCommands` in your
+Claude Code settings:
+
+```json
+{
+  "sandbox": {
+    "excludedCommands": ["gh", "git"]
+  }
+}
+```
+
+An excluded command runs outside the sandbox every time, with your own credentials.
+Decide whether that fits your machine before you add it.
+
 ## Design skills
 
 The design skills orchestrate the DX design loop against a **70-control** standards

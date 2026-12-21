@@ -28,7 +28,9 @@ const run = (dir: string, code: string, config: Config = {}) =>
 describe("MOT-2a", () => {
   it("does not apply to a project that declares no motion token set", async () => {
     const dir = site({ "styles.css": ".panel { transition: opacity 350ms cubic-bezier(0.4, 0, 0.2, 1); }\n" });
-    expect((await run(dir, "MOT-2a")).findings).toEqual([]);
+    const result = await run(dir, "MOT-2a");
+    expect(result.ran).toEqual(["MOT-2a"]);
+    expect(result.findings).toEqual([]);
   });
 
   it("applies when a custom property defines a motion token", async () => {
@@ -38,8 +40,11 @@ describe("MOT-2a", () => {
 
   it("reads only the files of componentFiles", async () => {
     const dir = site({ "tokens.css": ":root { --motion-fast: 150ms; }\n", "vendor/lib.css": ".x { transition: opacity 350ms; }\n" });
+    expect((await run(dir, "MOT-2a")).findings.map((f) => path.relative(dir, f.file))).toEqual(["vendor/lib.css"]);
     const config: Config = { rules: { "MOT-2a": { componentFiles: ["src/**"] } } };
-    expect((await run(dir, "MOT-2a", config)).findings).toEqual([]);
+    const scoped = await run(dir, "MOT-2a", config);
+    expect(scoped.ran).toContain("MOT-2a");
+    expect(scoped.findings).toEqual([]);
   });
 });
 
@@ -61,6 +66,8 @@ describe("MOT-1a", () => {
 
   it("reads the minMs and maxMs of the config", async () => {
     const dir = site({ "styles.css": ".panel { transition: opacity 400ms ease-out; }\n" });
-    expect((await run(dir, "MOT-1a", { rules: { "MOT-1a": { maxMs: 500 } } })).findings).toEqual([]);
+    const r = await run(dir, "MOT-1a", { rules: { "MOT-1a": { maxMs: 500 } } });
+    expect(r.ran).toContain("MOT-1a");
+    expect([r.findings, r.notes]).toEqual([[], []]);
   });
 });

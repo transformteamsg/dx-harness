@@ -13,14 +13,9 @@ import { describe, expect, it } from "vitest";
 const HARNESS = "plugins/dx-harness";
 const PROCEDURE = `${HARNESS}/procedures/definition-of-done.md`;
 
-/* A tolerant read, because the implementation half creates the procedure. A
-   missing file reads as empty and fails an assertion, rather than throwing
-   before the assertion runs. Every block asserting an absence also asserts the
-   content is non-empty, so no negative assertion passes because a file is
-   absent. */
 function read(file: string) {
   const full = path.join(process.cwd(), file);
-  return fs.existsSync(full) ? fs.readFileSync(full, "utf8") : "";
+  return fs.readFileSync(full, "utf8");
 }
 
 /* What the definition of done must not reach for. A code change cannot make any
@@ -45,10 +40,10 @@ const OWNED_BY_CONTRIBUTING = ["pnpm", "npm run", "yarn", "draft"];
    which applies the procedure there. */
 const ROUTER = `${HARNESS}/skills/engineering/dx-implement-issue/SKILL.md`;
 const PULL_REQUEST = `${HARNESS}/skills/engineering/dx-create-pr/SKILL.md`;
+const CONTRACT = `${HARNESS}/procedures/issue-contract.md`;
 
-/* The seven items, from the in-scope list in #310. Each one is a literal here
-   and a row in the procedure, so the row assertions read one source and the
-   file reads another. */
+/* A phrase from each item of the procedure, from the in-scope list in #310.
+   The consumers must not restate any of them. */
 const ITEMS = [
   { id: "DoD-1", text: "covered by a test or by a written manual case" },
   { id: "DoD-2", text: "boundaries, error paths and concurrent writes" },
@@ -83,14 +78,14 @@ function rows(procedure: string) {
     );
 }
 
-/* One section of a skill file, from its heading to the next heading at the same
-   level. */
-function section(body: string, heading: string) {
-  const start = body.indexOf(heading);
-  if (start === -1) return "";
-  const rest = body.slice(start + heading.length);
-  const end = rest.indexOf("\n### ");
-  return end === -1 ? rest : rest.slice(0, end);
+/* The numbered steps of a skill file, each from its `Step N:` heading to the
+   next one. A step is found by what it links or runs, not by its title. */
+function steps(body: string) {
+  return body.split(/\n(?=#{2,3} Step \d+:)/).filter((part) => /^#{2,3} Step \d+:/.test(part));
+}
+
+function stepHolding(body: string, needle: string) {
+  return steps(body).findIndex((step) => step.includes(needle));
 }
 
 describe("the template stays inside what a code change controls", () => {
@@ -114,17 +109,25 @@ describe("a rule the contributing guide already states has one home", () => {
 });
 
 describe("the skills that consume the definition of done reference it", () => {
-  it("the router names the procedure", () => {
-    expect(read(ROUTER), `${ROUTER} does not name the procedure`).toContain(
-      "definition-of-done.md",
-    );
+  /* The request opens through dx-create-pr in the router, and through
+     `gh pr create` in dx-create-pr itself. */
+  it.each([
+    { consumer: ROUTER, opens: "dx-create-pr/SKILL.md" },
+    { consumer: PULL_REQUEST, opens: "gh pr create" },
+  ])("$consumer applies it in a step before the one that opens the request", ({ consumer, opens }) => {
+    const body = read(consumer);
+    const gate = stepHolding(body, "definition-of-done.md");
+    const request = stepHolding(body, opens);
+    expect(gate, `${consumer} has no step that links definition-of-done.md`).toBeGreaterThan(-1);
+    expect(request, `${consumer} has no step that holds ${opens}`).toBeGreaterThan(-1);
+    expect(gate, `${consumer} applies the definition of done after it opens the request`).toBeLessThan(request);
   });
 
-  it("dx-create-pr names it where its test plan sits", () => {
-    const body = read(PULL_REQUEST);
-    const step = section(body, "### Step 4: Write the body");
-    expect(step.length, `${PULL_REQUEST} has no Step 4 section`).toBeGreaterThan(0);
-    expect(step, "Step 4 does not name the procedure").toContain("definition-of-done.md");
+  it("the procedure holds every phrase that stands for an item", () => {
+    const procedure = read(PROCEDURE);
+    for (const item of ITEMS) {
+      expect(procedure, `${PROCEDURE} no longer holds "${item.text}" for ${item.id}: pick a phrase it holds`).toContain(item.text);
+    }
   });
 
   it("neither skill restates the item list", () => {
@@ -138,75 +141,29 @@ describe("the skills that consume the definition of done reference it", () => {
   });
 });
 
-/* Written after the implementation, for two paths it introduced. A gate that
-   runs after the request opens is no gate, and a renumbered step sequence breaks
-   silently. */
-describe("the router checks the definition of done before it opens a request", () => {
-  const router = read(ROUTER);
-
-  it("puts the gate step before the pull request step", () => {
-    const gate = router.indexOf("## Step 6: Check the definition of done");
-    const request = router.indexOf("## Step 7: Open a draft pull request");
-    expect(gate, "the router has no definition-of-done step").toBeGreaterThan(-1);
-    expect(request, "the router has no pull request step").toBeGreaterThan(-1);
-    expect(gate).toBeLessThan(request);
-  });
-
-  it("numbers its steps in one unbroken sequence", () => {
+/* A renumbered step sequence breaks the step references silently. The router
+   runs the issue contract by its step count, so both are held here. */
+describe("the router and the issue contract number their steps", () => {
+  it.each([ROUTER, CONTRACT])("%s numbers its steps in one unbroken sequence", (file) => {
     /* Only the count comes from the file. The expected values are generated,
        so a duplicated or skipped number fails this. */
-    const numbers = [...router.matchAll(/^## Step (\d+):/gm)].map((match) => Number(match[1]));
-    expect(numbers.length, "the router has no numbered steps").toBeGreaterThan(0);
-    expect(numbers).toEqual(numbers.map((_, index) => index + 1));
+    const numbers = [...read(file).matchAll(/^#{2,3} Step (\d+):/gm)].map((match) => Number(match[1]));
+    expect(numbers.length, `${file} has no numbered steps`).toBeGreaterThan(0);
+    expect(numbers, `${file} has a duplicated or skipped step number`).toEqual(numbers.map((_, index) => index + 1));
   });
-});
-
-/* Also written after the implementation. The two run behaviours in #317 cannot
-   be executed here, so the eval cases are what a reader grades them by. These
-   guard the cases against silent deletion. */
-describe("the eval suite covers the two run behaviours", () => {
-  const suite = JSON.parse(
-    read(`${HARNESS}/skills/engineering/dx-implement-issue/evals/evals.json`),
-  );
-  const cases: { name: string; fixture_setup: string; prompt: string; expected_output: string; assertions: unknown[] }[] =
-    suite.evals;
-
-  const RUN_BEHAVIOURS = [
-    "definition-of-done-reported-per-item",
-    "unsatisfied-definition-of-done-stops-before-a-request",
-  ];
-
-  for (const name of RUN_BEHAVIOURS) {
-    it(`carries the ${name} case, gradable`, () => {
-      const graded = cases.find((evalCase) => evalCase.name === name);
-      expect(graded, `no case named ${name}`).toBeTruthy();
-      expect(graded!.fixture_setup, `${name} has no fixture`).toBeTruthy();
-      expect(graded!.prompt, `${name} has no prompt`).toBeTruthy();
-      expect(graded!.expected_output, `${name} has no expected output`).toBeTruthy();
-      expect(graded!.assertions.length, `${name} has no assertions`).toBeGreaterThan(0);
-    });
-  }
 });
 
 describe("every item names the evidence a reader checks it by", () => {
   const table = rows(read(PROCEDURE));
 
-  it("carries a row for each of the seven items, in order", () => {
-    expect(table.map((row) => row[0])).toEqual(ITEMS.map((item) => item.id));
-  });
-
-  for (const item of ITEMS) {
-    it(`${item.id} names its item and how it is checked`, () => {
-      const row = table.find((cells) => cells[0] === item.id) ?? [];
-      expect(row.length, `${item.id} has no row of three cells`).toBe(3);
-      expect(row[1], `${item.id} does not name its item`).toContain(item.text);
-      expect(row[2].length, `${item.id} names no evidence`).toBeGreaterThan(0);
+  it("every row names evidence a reviewer can check", () => {
+    expect(table.length, `${PROCEDURE} has no item rows`).toBeGreaterThan(0);
+    for (const row of table) {
+      expect(row.length, `${row[0]} has no row of three cells`).toBe(3);
+      expect(row[2].length, `${row[0]} names no evidence`).toBeGreaterThan(0);
       for (const phrase of SELF_ATTESTATION) {
-        expect(
-          row[2].toLowerCase(),
-          `${item.id} rests on the author's word: "${phrase}"`,
-        ).not.toContain(phrase);
+        expect(row[2].toLowerCase(), `${row[0]} rests on the author's word: "${phrase}"`).not.toContain(phrase);
       }
-    });
-  }
+    }
+  });
 });

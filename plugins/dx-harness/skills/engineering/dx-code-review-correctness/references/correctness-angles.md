@@ -14,7 +14,7 @@ Look for defects in individual statements or small expressions.
 - **Type coercion:** implicit comparison between incompatible types, string + number concatenation where arithmetic addition was intended
 - **Mutation:** function modifying an argument it doesn't own, shared collection mutated during iteration
 - **Unresolved reference:** a new import, call, or config key that does not resolve at the head commit: an export the module does not have, a method its type does not define, a key no config reader reads, or a library API the manifest's pinned version does not ship. Read the target at the head commit, per Reading repository files in `review-facet.md`, and cite it as read there. Resolve a module path as the language's resolver does, and read each candidate file, such as `dates.ts`, `dates.js`, and `dates/index.ts`. Where no candidate exists at the head commit, those read results are the citation
-- **Hardcoded value:** an inline URL, timeout, retry count, page size, or role or permission string that the diff adds to production code. Always 🟡 Nit. Where the value differs from the same limit in another layer, it is Cross-file's, under Limit drift, and this item raises nothing for it
+- **Hardcoded value:** an inline URL, timeout, retry count, page size, or role or permission string that the diff adds to production code. Always 🟡 Nit. Where the value differs from the same limit in another layer, it is Cross-file's, under Limit drift, and this item raises nothing for it. A named constant whose value has no derivation is Comments', under Missing reason
 
 ### Removed behaviour
 
@@ -30,6 +30,8 @@ Look for functionality that was deleted but whose absence creates a gap.
 ### Cross-file
 
 Look for callers or dependents broken by changes in this diff, and for files that disagree about one value.
+
+Search the repository at the head commit for the callers and users of each symbol that the diff changes, per Reading repository files in `review-facet.md`. Where the bundle's `base_sha` is not null, the diff holds only the newer commits, so the search also finds code that the earlier commits of the request added.
 
 - **Signature changes:** function/method signature changed — are all call sites updated to match?
 - **Return type changes:** return shape or type changed — do all callers handle the new shape correctly?

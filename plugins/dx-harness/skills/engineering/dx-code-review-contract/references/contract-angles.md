@@ -13,10 +13,6 @@ Run this angle only where that check resolved a linked issue with a checkable co
 
 ### Test quality
 
-Look for a test that the diff adds or changes and that still passes when the behaviour it names is broken.
+Look for a test that the diff adds or changes and that matches an item in [test-standards.md](../../../../procedures/test-standards.md). Check every item, under both of its headings.
 
-- **Mock-only assertion:** every assertion checks that a mock, a spy, or a logger was called, or called with given arguments, and none checks what the code under test returns or writes
-- **No behaviour assertion:** the test calls code that returns or writes a result, and asserts nothing, or asserts only that no error was thrown or that a value is defined
-- **Snapshot only:** the only assertion compares the output with a stored snapshot
-
-Each is a 🟡 Nit that names what the test does not check. Where the test is the only one for a scenario that the issue and test plan check judges, raise nothing here: that check owns it, in its step 6. A test the diff deletes is Removed behaviour's, under Test deletions.
+Each match is a 🟡 Nit that names the item and what the test does not check. Where the test is the only one for a scenario that the issue and test plan check judges, raise nothing here: that check owns it, in its step 6. A test the diff deletes is Removed behaviour's, under Test deletions.

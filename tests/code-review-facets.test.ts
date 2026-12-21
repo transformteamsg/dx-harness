@@ -131,6 +131,27 @@ describe("a facet never posts", () => {
   });
 });
 
+/* The orchestrator starts each facet from its agent definition, and the model
+   field there is the model that facet runs on. plugin.json lists each agent
+   file, so a definition it does not list never loads. See issue #635. */
+describe("each facet has an agent definition that declares its model", () => {
+  const manifest: { agents?: string[] } = JSON.parse(read(`${HARNESS}/.claude-plugin/plugin.json`));
+
+  it.each(FACETS)("%s has an agent definition of the same name", (facet) => {
+    expect(frontmatter(`${HARNESS}/agents/${facet}.md`).data.name).toBe(facet);
+  });
+
+  it.each(FACETS)("%s declares a model in its agent definition", (facet) => {
+    const { data } = frontmatter(`${HARNESS}/agents/${facet}.md`);
+    const model = (data as { model?: unknown }).model;
+    expect(typeof model === "string" && model.trim() !== "", `${facet} declares no model`).toBe(true);
+  });
+
+  it.each(FACETS)("%s has its agent definition registered in plugin.json", (facet) => {
+    expect(manifest.agents ?? [], `plugin.json does not register ${facet}`).toContain(`./agents/${facet}.md`);
+  });
+});
+
 describe("the facets share one procedure", () => {
   it.each(FACETS)("%s links the shared facet procedure", (facet) => {
     expect(read(`${ENGINEERING}/${facet}/SKILL.md`)).toContain("procedures/review-facet.md");
@@ -149,16 +170,14 @@ describe("the facets share one procedure", () => {
 describe("each facet has a routing eval suite", () => {
   type Case = { id: number; name: string; prompt: string; expected_output: string; assertions: unknown[] };
 
-  it.each(FACETS)("%s gives every routing case its four fields and a unique id", (facet) => {
+  /* skill-files.test.ts checks the id, the prompt, and the expected output of
+     every eval suite. */
+  it.each(FACETS)("%s gives every routing case an assertion", (facet) => {
     const suite: { evals: Case[] } = JSON.parse(read(`${ENGINEERING}/${facet}/evals/evals.json`));
     expect(suite.evals.length).toBeGreaterThan(0);
     for (const evalCase of suite.evals) {
-      expect(evalCase.prompt, `case ${evalCase.name}`).toBeTruthy();
-      expect(evalCase.expected_output, `case ${evalCase.name}`).toBeTruthy();
-      expect(evalCase.assertions.length, `case ${evalCase.name}`).toBeGreaterThan(0);
+      expect(evalCase.assertions.length, `case ${evalCase.name} has no assertion`).toBeGreaterThan(0);
     }
-    const ids = suite.evals.map((evalCase) => evalCase.id);
-    expect(new Set(ids).size).toBe(ids.length);
   });
 
   /* A prompt the facet already carries measures lookup, not routing, per

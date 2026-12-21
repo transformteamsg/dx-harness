@@ -58,9 +58,9 @@ reach something the test environment does not have. The recurring cases:
 Write no test for an item in that group. Record it as manual with the reason, and
 carry it to Step 6.
 
-The one thing you must not do is write an assertion that passes without exercising
-the behaviour. A test that asserts a function was called, when the criterion is
-about what the user sees, reports coverage the run does not have.
+Where the only test you can write for an item matches an item in
+[test-standards.md](../../../procedures/test-standards.md),
+record the item as manual instead. That test reports coverage the run does not have.
 
 ## Step 4: Write one failing test per automatable item
 
@@ -70,6 +70,12 @@ assertion style are the repository's call, not this skill's.
 Write the test against the behaviour the criterion names, not against an
 implementation you are imagining. A Given-When-Then scenario translates directly:
 the Given is the setup, the When is the call, and the Then is the assertion.
+
+Write no test that matches an item in
+[test-standards.md](../../../procedures/test-standards.md).
+
+Write each comment in a test or a test helper to
+[code-comments.md](../../../procedures/code-comments.md).
 
 Where the criterion is a bug reproduction, the reproduction is the test. Write it so
 it fails on the current code in the way the bug report describes.
@@ -126,7 +132,7 @@ Never report the work as implemented.
 - Name the runner before you judge an item. An automatability call with no runner behind it is a guess.
 - Never install a test runner or add a test dependency. That choice belongs to the people who work in the repository.
 - Every contract item ends up covered or recorded as manual. An item in neither place means the run is not finished.
-- Never write an assertion that passes without exercising the behaviour the criterion names.
+- Never write a test that matches an item in [test-standards.md](../../../procedures/test-standards.md).
 - Confirm each test fails on its assertion before committing, not on a compile error.
 - The coverage declaration goes in the final commit body, never into a new file in the repository.
 - Report the branch as failing by design, and name the command that continues.

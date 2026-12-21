@@ -54,24 +54,31 @@ describe("TL-1a", () => {
     const bad = await run("TL-1a", "pass", { product: { productUrl: "https://example.com" } });
     expect(bad.findings.map((f) => f.message).join()).toMatch(/example\.com/);
     const edu = { product: { productUrl: "https://school.edu.sg", institutionType: "education" } };
-    expect((await run("TL-1a", "pass", edu)).findings).toEqual([]);
+    await expectRanClean("TL-1a", "pass", edu);
     const eduOnly = { product: { productUrl: "https://school.edu.sg", institutionType: "agency" } };
     expect((await run("TL-1a", "pass", eduOnly)).findings.length).toBeGreaterThan(0);
   });
 });
 
+/* A rule that is not configured also finds nothing, so a skip proves that the rule ran. */
+async function expectRanClean(code: string, site: string, patch: Config) {
+  const r = await run(code, site, patch);
+  expect(r.ran).toContain(code);
+  expect([r.findings, r.notes]).toEqual([[], []]);
+}
+
 describe("TL-3 and TL-4 on a host that is not .gov.sg", () => {
   const other = { product: { productUrl: "https://example.com" } };
   it("TL-3b skips", async () => {
-    expect((await run("TL-3b", "fail", other)).findings).toEqual([]);
+    await expectRanClean("TL-3b", "fail", other);
   });
   for (const code of ["TL-3a", "TL-4a", "TL-4b"]) {
     it.skipIf(shared === null)(`${code} skips`, async () => {
-      expect((await run(code, "fail", other)).findings).toEqual([]);
+      await expectRanClean(code, "fail", other);
     });
   }
   it("TL-3b skips when customisable is false", async () => {
-    expect((await run("TL-3b", "fail", { product: { customisable: false } })).findings).toEqual([]);
+    await expectRanClean("TL-3b", "fail", { product: { customisable: false } });
   });
 });
 
@@ -89,7 +96,7 @@ describe("TL-2d", () => {
 describe("TL-5 and TL-6 on another service type", () => {
   for (const code of ["TL-5a", "TL-5b", "TL-6a"]) {
     it(`${code} skips a website`, async () => {
-      expect((await run(code, "fail", { rules: { [code]: { serviceType: "website" } } })).findings).toEqual([]);
+      await expectRanClean(code, "fail", { rules: { [code]: { serviceType: "website" } } });
     });
   }
   it("TL-6c fails when no manifest exists", async () => {
@@ -127,7 +134,8 @@ describe("TL-4d external links", () => {
         surfaces: ["project"], select: ["TL-4d"], ignore: [], ci: false,
       });
     try {
-      expect((await go(false)).findings).toEqual([]);
+      const internalOnly = await go(false);
+      expect([internalOnly.ran, internalOnly.findings, internalOnly.notes]).toEqual([["TL-4d"], [], []]);
       const found = (await go(true)).findings;
       expect(found.length).toBe(1);
       expect(found[0].message).toMatch(/404/);

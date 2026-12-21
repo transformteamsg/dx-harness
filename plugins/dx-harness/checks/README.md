@@ -57,7 +57,7 @@ slash lists expand, "out of scope" excludes its whole segment (and the bullets
 under an out-of-scope label), and an inline "N/A" excludes only the ids in its
 own clause, so exclusion wins without unchecking the in-scope controls named
 beside it. checklib has its own gate:
-`python3 checks/checklib.py --self-test` → `SELF-TEST OK (116 cases)`.
+`python3 checks/checklib.py --self-test` → `SELF-TEST OK`.
 
 ### The ast-grep front end: one door, one version floor
 
@@ -215,7 +215,7 @@ coverage and the always-manual gaps are in the sections below.
 generator in `--check` mode; a stale `design.json` (generator exit 2) is surfaced as a
 finding (exit 2), never a crash.
 
-**Self-test:** `python3 checks/detect.py --self-test` → `SELF-TEST OK (83 cases)` — profile
+**Self-test:** `python3 checks/detect.py --self-test` → `SELF-TEST OK` — profile
 selection, the 0/2/1 exit mapping (incl. curated excluding TYP-3 / `--all` including it),
 each ignore type, invalid-config → exit 1, `ERROR`-line parsing (both the static
 `<file>:<line>` and the rendered `<route>:<cell>` shape, at both of `_FINDING_RE`'s call
@@ -232,7 +232,7 @@ The validator also enforces a **fragment-parity** sub-check via `<!-- dx-sync:�
 
 The validator also checks each file under `standards/rules/`, per [ADR-0002](../../../docs/adr/0002-rule-categories-and-file-names.md). A file must sit in a category folder, such as `bd/` or `cmp/`, and a rule file must take its kebab-case slug as its name. A file named by its code, such as `BD-1a.md`, fails, and the error names the file. A category folder can also hold `README.md` and `MAPPING.md`, and `redirects.yaml` sits at the top. In `redirects.yaml`, each code under `codes` must have a row in the `MAPPING.md` of its category. A control under `notMoved` needs a reason and no codes. Each generic control in `catalog.yaml` needs an entry under `codes` or `notMoved`, and the error names a control that has neither. The 13 placeholder controls and the 12 controls that port in full need no entry. With no `standards/rules/` folder, the check has nothing to read and passes.
 
-**Self-test:** `python3 checks/design-catalog-validate.py --self-test` → `SELF-TEST OK (142 cases)`.
+**Self-test:** `python3 checks/design-catalog-validate.py --self-test` → `SELF-TEST OK`.
 
 **Enforcement coverage (`enforced:` / `script:`).** Two OPTIONAL per-control catalog
 fields make the built/unbuilt boundary machine-readable instead of living in prose
@@ -270,7 +270,7 @@ machinery and the L1 waiver downgrade are unchanged Python. A style context is a
 syntax-tree position now, not a regex tracker, so a multi-line `style="…"`
 attribute is covered and comment text is never read as code.
 
-**Self-test:** `python3 checks/token-audit.py --self-test` → `SELF-TEST OK (57 cases)` (includes the `fixtures/token-audit/` pass/fail files, the `fixtures/parity/` corpus, and the ast-grep provisioning contract).
+**Self-test:** `python3 checks/token-audit.py --self-test` → `SELF-TEST OK` (includes the `fixtures/token-audit/` pass/fail files, the `fixtures/parity/` corpus, and the ast-grep provisioning contract).
 
 ## Audit record (built)
 
@@ -303,7 +303,7 @@ the same row on an L1/L2 control stays legal; a grouped row expands here too, so
 failure. This is the record-audit layer of the eval workflow (`evals/README.md`);
 hook-ready for V1 (PostToolUse on `docs/decisions/*` edits).
 
-**Self-test:** `python3 checks/audit-record.py --self-test` → `SELF-TEST OK (33 cases)`.
+**Self-test:** `python3 checks/audit-record.py --self-test` → `SELF-TEST OK`.
 
 Pass `--repo-root <path>` to audit a consumer repo's `docs/decisions/` (the default roots at the harness).
 
@@ -436,12 +436,13 @@ A11Y-10 all stay or become `enforced: partial` with `checks/rendered-check.py` a
 available and every one keeps a manual remainder. A11Y-5 in particular stays `partial`
 and gains both keys, which it has neither of today.
 
-**Self-test:** `python3 checks/rendered-check.py --self-test` → `SELF-TEST OK (175
-cases)` — the matrix, the job the driver reads, the finding shape against `detect.py`'s
-real `_FINDING_RE`, the three buckets, the marker grammar and its four error cases, the
-did-not-run paths, and a set of cases that read the driver's source with its comments
-stripped and fail if a browser launch, a `newPage`, a `newContext`, a `webServer` or a
-click ever appears in the code. It spawns no browser and needs none.
+**Self-test:** `python3 checks/rendered-check.py --self-test` → `SELF-TEST OK` — the
+matrix, the job the driver reads, the finding shape against `detect.py`'s real
+`_FINDING_RE`, the three buckets, the marker grammar and its four error cases, the
+did-not-run paths, and a set of cases that run the driver against the stub session in
+`fixtures/rendered/page-stub.cjs`. Those cases fail if the driver launches a browser,
+opens a page or a context, clicks, or hovers, and if it does not hand the session back
+as it found it. It spawns no browser and needs none.
 
 ## Waiver reconcile (built)
 
@@ -460,8 +461,8 @@ A row counts as a recorded waiver only when column 0 holds a control id (`^[A-Z0
 
 This closes the loop `token-audit.py` leaves open ("a human closes the decision-record loop") — but only for the scanned paths.
 
-**Self-test:** `python3 checks/waiver-reconcile.py --self-test` → `SELF-TEST OK (11 cases)`
-(the last four cover the rendered check's `data-dx-waive` attribute: an orphan with no
+**Self-test:** `python3 checks/waiver-reconcile.py --self-test` → `SELF-TEST OK`
+(some cases cover the rendered check's `data-dx-waive` attribute: an orphan with no
 record row, the same marker with its row, two ids on one attribute reconciling
 separately, and an L0 id refused).
 
@@ -478,7 +479,7 @@ separately, and an L0 id refused).
 
 **Exit codes:** exit 0 whenever the query runs — **including an empty result set** (no records matched is a valid answer). Exit 1 only on a usage error: an unknown control id, an unknown `--category`, or a missing records directory.
 
-**Self-test:** `python3 checks/reaudit-scope.py --self-test` → `SELF-TEST OK (8 cases)`.
+**Self-test:** `python3 checks/reaudit-scope.py --self-test` → `SELF-TEST OK`.
 
 ## Type scan (built — static subset)
 
@@ -497,7 +498,7 @@ What this check misses is in [COVERAGE.md](COVERAGE.md).
 **Per-rule selection:** `--rules` accepts `TYP-1` and `TYP-3`. `detect.py`'s curated
 implement-phase profile runs `--rules TYP-1`.
 
-**Self-test:** `python3 checks/type-scan.py --self-test` → `SELF-TEST OK (59 cases)` (includes the `fixtures/parity/` corpus and the ast-grep provisioning contract).
+**Self-test:** `python3 checks/type-scan.py --self-test` → `SELF-TEST OK` (includes the `fixtures/parity/` corpus and the ast-grep provisioning contract).
 
 ## Component manifest (built)
 
@@ -507,7 +508,7 @@ implement-phase profile runs `--rules TYP-1`.
 
 What this check misses is in [COVERAGE.md](COVERAGE.md).
 
-**Self-test:** `python3 checks/component-manifest.py --self-test` → `SELF-TEST OK (11 cases)`.
+**Self-test:** `python3 checks/component-manifest.py --self-test` → `SELF-TEST OK`.
 
 Wiring (V1): run as a PostToolUse hook on file edits during the implement phase
 (fast subset: token-audit, type-scan) and as the verify-phase gate (full suite).

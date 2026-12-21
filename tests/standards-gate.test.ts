@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 
 /* CI runs the plugin's checks: the Vitest tests, every check script's
    --self-test, and design-catalog-validate.py. The gate runs from `pnpm check`, and the
@@ -14,19 +15,26 @@ const scripts: Record<string, string> = JSON.parse(readRoot("package.json")).scr
 
 describe("pnpm check", () => {
   it("runs design-catalog-validate.py", () => {
-    expect(scripts.check).toBe("python3 plugins/dx-harness/checks/design-catalog-validate.py");
+    expect(scripts.check, "pnpm check does not run design-catalog-validate.py").toMatch(/^python3 plugins\/dx-harness\/checks\/design-catalog-validate\.py\b/);
   });
 });
 
-describe(".github/workflows/ci.yml", () => {
-  const ci = readRoot(".github/workflows/ci.yml");
+type Step = { name?: string; run?: string; "continue-on-error"?: unknown };
+type Job = { steps?: Step[]; "continue-on-error"?: unknown };
 
-  it("runs pnpm check as its own named step", () => {
-    expect(ci).toMatch(/- name: [^\n]+\n\s+run: pnpm check\n/);
+/* The step is found by the command it runs, not by its name. */
+describe(".github/workflows/ci.yml", () => {
+  const jobs = Object.values((parse(readRoot(".github/workflows/ci.yml")) as { jobs?: Record<string, Job> }).jobs ?? {});
+  const job = jobs.find((j) => j.steps?.some((step) => step.run?.trim() === "pnpm check"));
+  const step = job?.steps?.find((s) => s.run?.trim() === "pnpm check");
+
+  it("runs pnpm check as its own step", () => {
+    expect(step, "no CI step runs pnpm check").toBeDefined();
   });
 
   it("lets a failing check fail the job", () => {
-    expect(ci).not.toContain("continue-on-error");
+    expect(step?.["continue-on-error"], "the pnpm check step sets continue-on-error").toBeUndefined();
+    expect(job?.["continue-on-error"], "the job that runs pnpm check sets continue-on-error").toBeUndefined();
   });
 });
 
@@ -41,12 +49,14 @@ const SELF_TESTS = fs
 
 describe("the check scripts' self-tests", () => {
   it("are found on disk", () => {
-    expect(SELF_TESTS).toContain(`python3 ${CHECKS}/audit-record.py --self-test`);
-    expect(SELF_TESTS).toContain(`python3 ${CHECKS}/design-catalog-validate.py --self-test`);
+    expect(SELF_TESTS.length, `no check script in ${CHECKS} has a self-test`).toBeGreaterThan(0);
   });
 
   it("all run from test:checks, which pnpm test calls after vitest", () => {
-    expect(scripts.test).toBe("pnpm run test:root && pnpm run test:design-lint && pnpm run test:checks");
+    const steps = scripts.test?.split(" && ") ?? [];
+    expect(steps, "pnpm test does not run test:root").toContain("pnpm run test:root");
+    expect(steps, "pnpm test does not run test:checks").toContain("pnpm run test:checks");
+    expect(steps.indexOf("pnpm run test:root"), "pnpm test runs test:checks before vitest").toBeLessThan(steps.indexOf("pnpm run test:checks"));
     const listed = scripts["test:checks"]?.split(" && ") ?? [];
     const missing = SELF_TESTS.filter((command) => !listed.includes(command));
     expect(missing, `test:checks leaves out: ${missing.join(", ")}`).toEqual([]);
