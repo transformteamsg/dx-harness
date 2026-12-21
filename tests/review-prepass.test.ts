@@ -266,7 +266,7 @@ describe("REVIEW.md skip rules", () => {
   it("a repository with no REVIEW.md records no skip rules", () => {
     const run = prepare({ files: ["src/a.ts"] });
     expect(run.status, run.stderr).toBe(0);
-    expect(run.written.review_md).toEqual({ present: false, skip_rules: [] });
+    expect(run.written.review_md).toEqual({ present: false, skip_rules: [], unknown_overrides: [] });
     expect(run.written.paths.skipped).toEqual([]);
   });
 
