@@ -475,4 +475,23 @@ describe("REVIEW.md overrides the review defaults", () => {
     expect(run.written.review_md.unknown_overrides).toEqual(["Test dirs"]);
     expect(run.written.triage.selected).toContain("Contract");
   });
+
+  /* cap-nits reads the cap from the file that prepare wrote. */
+  function capNitsAfter(reviewMd: string, count: number) {
+    const run = prepare({ reviewMd });
+    expect(run.status, run.stderr).toBe(0);
+    const nits = Array.from({ length: count }, (_, i) => ({ severity: "🟡 Nit", file: "src/a.ts", line: i + 1, evidence: "" }));
+    const cap = spawnSync("python3", [SCRIPT, "cap-nits", "--prepass", run.out], {
+      encoding: "utf8",
+      input: JSON.stringify(nits),
+    });
+    expect(cap.status, cap.stderr).toBe(0);
+    return JSON.parse(cap.stdout);
+  }
+
+  it("a nit cap above five keeps more nits", () => {
+    const result = capNitsAfter(overrides({ "Nit cap": "- `10`" }), 12);
+    expect(result.kept).toHaveLength(10);
+    expect(result.held_back_count).toBe(2);
+  });
 });
