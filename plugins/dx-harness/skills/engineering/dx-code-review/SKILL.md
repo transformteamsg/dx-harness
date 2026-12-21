@@ -136,7 +136,7 @@ The second line goes on an inline finding only, and the summary comment omits it
 
    The `bundle` field is the evidence bundle: the diff of the remaining paths, the diff of the lockfiles in `lockfile_diff`, and `REVIEW.md`, the root manifests, and each remaining path read at `{head_sha}`. Where its `error` is null, `bundle.index` is `{bundle}`, which every facet receives. Where its `error` is set, the script still exits 0, and the stop rule below does not apply to that failed call. The review continues with no bundle: send no `{bundle}`, and each facet fetches its own evidence.
 
-   **The script exits with an error**, from a failed `gh` call, a failed read of `.gitattributes`, a `REVIEW.md` or `.gitattributes` that is not a file, or a `REVIEW.md` override with a value that is not valid → stop the review, print the error with the file or the command it names, post nothing, and resolve no thread. Do not run the script again.
+   **The script exits with an error**, from a failed `gh` call, a failed read of `.gitattributes`, a `REVIEW.md` or `.gitattributes` that is not a file, or a `REVIEW.md` override with a value that is not valid → stop the review, name the file that failed, such as `.gitattributes`, print the error, post nothing, and resolve no thread. Do not run the script again.
 
    On GitLab, the script does not run, and there is no bundle. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, including its overrides of `review-defaults.md`. Apply the default skips per `review-facet.md` § Applying the default skips. Pick the facets per Choosing the facets with the values that result. A failed `glab` call, a failed read of `.gitattributes`, or an override with a value that is not valid, stops the review the same way.
 3. Read the thread sets from `threads`, for deduplication (analysis step 1) and resolution (step 9):
@@ -147,14 +147,14 @@ The second line goes on an inline finding only, and the summary comment omits it
 
      **Report the verdicts and nothing more.** One 👎 silences no pattern and drops no finding. Suppression is the registry's, and it has a threshold.
 4. Check the paths in order and take the first that fits:
-   - **`every_path_skipped` is true** → print the every-path-skipped outcome in [references/summary-format.md](references/summary-format.md), name the rules in `review_md.skip_rules` and the sections in `paths.default_skipped`, and stop.
+   - **`every_path_skipped` is true** → print the every-path-skipped outcome in [references/summary-format.md](references/summary-format.md), name the rules in `review_md.skip_rules` and the `section` of each entry in `paths.default_skipped`, and stop.
    - **Otherwise** → step 5. Carry `paths.skipped`, `paths.default_skipped`, and `paths.security_only` to the summary's Skipped line, and `review_md.unknown_overrides` to its Not applied line.
 5. Choose the facets per Choosing the facets. `triage.selected` holds the facets that triage picks. Where no facet is left, print the every-path-skipped outcome and stop.
 6. **Dispatch the facets in parallel.** Start one subagent for each chosen facet, all in one message, so that they run at the same time. Give each one this prompt and nothing else:
 
    > "Facet run dispatched by dx-code-review. Run `<path to the facet's SKILL.md>` on {forge} {owner}/{repo} request {number} at head commit {head_sha}, with the evidence bundle at {bundle}."
 
-   Leave out the bundle clause where there is no `{bundle}`, and add "Leave these paths out of the diff: <paths>." Its paths are each path in `paths.default_skipped`, and for every facet except Security, each path in `paths.security_only`. Leave out that sentence where it names no path. Add the issue number where the reviewer gave one in step 7. Wait until every subagent has returned, and start no wake-up, monitor, or polling call while they run.
+   Leave out the bundle clause where there is no `{bundle}`, and add "Leave these paths out of the diff: <paths>." Its paths are the `path` of each entry in `paths.default_skipped`, and for every facet except Security, the `path` of each entry in `paths.security_only`. Leave out that sentence where it names no path. Add the issue number where the reviewer gave one in step 7. Wait until every subagent has returned, and start no wake-up, monitor, or polling call while they run.
 7. **Collect the results.** Check these in order and take the first that fits:
    - **A subagent fails, returns no result, or returns `Status: failed`** → stop the review. Post nothing and resolve no thread. Name each facet that failed and its error.
    - **The Contract result has the no-issue question** → ask it. A number in reply → dispatch the Contract facet again with that number, and repeat this step. "Proceed" → keep the result.

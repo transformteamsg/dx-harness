@@ -2,7 +2,7 @@
 
 Used by the last step of the review sequence in `SKILL.md`, after everything that survives has been posted. Three outcomes, and each prints something different. Pick the one that matches the whole review, never one per facet, and follow it exactly. Never name a facet that did not run, on any line.
 
-- **Every changed path was skipped by `REVIEW.md` or a default skip, or no facet is left to run**: post no review and no LGTM. Print `Review skipped — every changed path matched a skip rule in REVIEW.md or a default skip in review-defaults.md.` and name the rules and the default sections that matched. A review that looked at nothing is not a review that found nothing, and LGTM would say it was.
+- **Every changed path was skipped by `REVIEW.md` or a default skip, or no facet is left to run**: a lockfile is not skipped, because the Security facet examines it. Post no review and no LGTM. Print `Review skipped — every changed path matched a skip rule in REVIEW.md or a default skip in review-defaults.md.` and name the rules and the default sections that matched. A review that looked at nothing is not a review that found nothing, and LGTM would say it was.
 - **No new findings and no open skill threads remaining** (all were resolved in step 9): post the following as a PR comment, then print `Review complete — LGTM posted to PR #{number}.` Where the Skipped or Not applied line below would be non-empty, put it under `LGTM 👍`.
   ```
   LGTM 👍
