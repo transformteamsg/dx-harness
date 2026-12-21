@@ -4,7 +4,8 @@
 `dx-code-review-correctness`, `dx-code-review-security`, and
 `dx-code-review-quality`. A facet run follows every section in order. The
 orchestrator reads Severity levels and Reading repository files for its own steps,
-and Applying `REVIEW.md` on GitLab, where its prepass script does not run.
+and Applying `REVIEW.md` and Applying the default skips on GitLab, where its prepass
+script does not run.
 
 The commands below are GitHub's. For GitLab, use the equivalents in the command map
 and the reviewing section of [pr-mechanics.md](pr-mechanics.md).
@@ -16,6 +17,7 @@ and the reviewing section of [pr-mechanics.md](pr-mechanics.md).
 - The forge, `{owner}`, `{repo}`, and `{number}`, already resolved per [pr-mechanics.md](pr-mechanics.md) § Resolving the request and its repository
 - `{head_sha}`, the head commit the orchestrator read
 - `{bundle}`, the evidence bundle's `index.json`, where the orchestrator wrote one. It holds the diff, and files read at `{head_sha}`
+- Where the orchestrator wrote no bundle, the paths to leave out of the diff, per Applying the default skips
 - For the Contract facet only, an issue number the reviewer gave, where an earlier run of that facet returned the no-issue question
 
 Do not resolve the repository again, and pass `--repo {owner}/{repo}` to every call.
@@ -35,8 +37,8 @@ gh pr view {number} --repo {owner}/{repo} --json headRefOid
 
 Then get the diff. Check these in order and take the first that fits:
 
-- **The prompt gives `{bundle}`, that index file reads, its `error` is null, and its `head_sha` equals `{head_sha}`** → read the file that its `diff` field names. That is the diff. Read the files per Reading repository files, which takes each file the bundle holds from the bundle.
-- **Otherwise** → the facet has no bundle. A bundle that does not read, or that has an error, is not a failure. Fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`, and read each file that the run needs at `{head_sha}` per Reading repository files. `gh pr diff` fails → return the failed result, with the command and its error.
+- **The prompt gives `{bundle}`, that index file reads, its `error` is null, and its `head_sha` equals `{head_sha}`** → read the file that its `diff` field names. That is the diff. The Security facet also reads the file that its `lockfile_diff` field names, where that field is not null. Read the files per Reading repository files, which takes each file the bundle holds from the bundle.
+- **Otherwise** → the facet has no bundle. A bundle that does not read, or that has an error, is not a failure. Fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`, remove each path that the prompt says to leave out, and read each file that the run needs at `{head_sha}` per Reading repository files. `gh pr diff` fails → return the failed result, with the command and its error.
 
 ## Severity levels
 
@@ -128,15 +130,49 @@ list items, as that section does:
 ```
 
 The values replace the default list for that section, so restate each default to keep.
-Under `Test files`, a line that names directories replaces the directories, and any
-other line replaces the file name globs. A list that `REVIEW.md` does not set keeps its
-default. `scripts/review-prepass.py` applies the same rules for the orchestrator.
+A list item that reads `None`, with no backticks, sets an empty list, as in
+`- None` or `- Directories: None`. Under `Test files` and `Snapshot files`, a line that
+names directories replaces the directories, and any other line replaces the file name
+globs. A list that `REVIEW.md` does not set keeps its default.
+`scripts/review-prepass.py` applies the same rules for the orchestrator.
 
 - **An override has a name that `review-defaults.md` does not have** → keep the defaults, and name the override on the summary's Not applied line.
-- **An override has no value in backticks, a directory or a file name glob holds a `/` other than one trailing `/` on a directory, or the nit cap is not one whole number from 0 up** → stop the review, and name the section and the value. Post nothing, and resolve no thread.
+- **An override has no value in backticks and no `None` item, the nit cap is `None`, a directory or a file name glob holds a `/` other than one trailing `/` on a directory, or the nit cap is not one whole number from 0 up** → stop the review, and name the section and the value. Post nothing, and resolve no thread.
 
 The orchestrator applies every override. A facet applies only `Test plan headings`, in
 the Contract facet's test plan check.
+
+## Applying the default skips
+
+The orchestrator leaves out the paths that the `Lockfiles`, `Generated files`, and
+`Snapshot files` sections of [review-defaults.md](review-defaults.md) name, with the
+lists that remain after the `REVIEW.md` overrides. `scripts/review-prepass.py` applies
+the same rules on GitHub. A facet run gets the result through its diff or its prompt,
+per Fetching the evidence.
+
+Read `.gitattributes` at the repository root, per Reading repository files:
+
+- **The read returns the file** → apply it below.
+- **The path does not exist at `{head_sha}`** → no path is generated.
+- **The read fails** → stop the review, and name the file and the error. Post nothing, and resolve no thread.
+
+Check each path that remains after the `REVIEW.md` skip rules in order, and take the
+first that fits:
+
+- **Its file name matches a glob under `Lockfiles`** → only the Security facet examines it.
+- **`.gitattributes` sets an attribute under `Generated files` on it** → no facet examines it.
+- **A directory in it, or its file name, matches `Snapshot files`** → no facet examines it.
+- **Otherwise** → every facet that runs examines it.
+
+Each line of `.gitattributes` is a pattern and then attributes. A pattern matches as a
+skip rule glob does, but a pattern that ends in `/` matches no file. Ignore a line that
+starts with `#`, `!`, or `[attr]`. For each attribute, the last line whose pattern
+matches the path decides. A line sets an attribute where it names the attribute alone
+or with a value other than `false`. A line unsets it with `-<name>`, `!<name>`, or
+`<name>=false`.
+
+Record each path that no facet examines, and each lockfile, for the summary's Skipped
+line.
 
 ## Running the angles
 
