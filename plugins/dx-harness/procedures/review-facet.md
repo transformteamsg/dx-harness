@@ -15,22 +15,28 @@ and the reviewing section of [pr-mechanics.md](pr-mechanics.md).
 
 - The forge, `{owner}`, `{repo}`, and `{number}`, already resolved per [pr-mechanics.md](pr-mechanics.md) § Resolving the request and its repository
 - `{head_sha}`, the head commit the orchestrator read
+- `{bundle}`, the evidence bundle's `index.json`, where the orchestrator wrote one. It holds the diff, and files read at `{head_sha}`
 - For the Contract facet only, an issue number the reviewer gave, where an earlier run of that facet returned the no-issue question
 
 Do not resolve the repository again, and pass `--repo {owner}/{repo}` to every call.
 
 ## Fetching the evidence
 
-Fetch what the facet's own steps name. Every facet fetches the diff:
+Fetch what the facet's own steps name. Every facet checks the head first, also
+when it has a bundle:
 
 ```bash
 gh pr view {number} --repo {owner}/{repo} --json headRefOid
-gh pr diff {number} --repo {owner}/{repo}
 ```
 
 - **`headRefOid` equals `{head_sha}`** → continue.
 - **It differs** → return the failed result in Returning the result, with the error `the head moved from {head_sha} to <headRefOid>`. A diff of a newer commit does not match what the other facets review.
-- **A command fails** → return the failed result, with the command and its error.
+- **The command fails** → return the failed result, with the command and its error.
+
+Then get the diff. Check these in order and take the first that fits:
+
+- **The prompt gives `{bundle}`, that index file reads, its `error` is null, and its `head_sha` equals `{head_sha}`** → read the file that its `diff` field names. That is the diff. Read the files per Reading repository files, which takes each file the bundle holds from the bundle.
+- **Otherwise** → the facet has no bundle. A bundle that does not read, or that has an error, is not a failure. Fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`, and read each file that the run needs at `{head_sha}` per Reading repository files. `gh pr diff` fails → return the failed result, with the command and its error.
 
 ## Severity levels
 
@@ -46,7 +52,15 @@ Read every file of the reviewed repository at `{head_sha}`: `REVIEW.md`, the
 manifest, each file a finding cites, and the callers, helpers, and sibling files an
 angle searches. Never read them from the working directory.
 
-Check these in order and take the first that fits:
+Read the bundle first, where the run has one: in a facet run, a bundle that Fetching
+the evidence accepted, and in the orchestrator, the prepass `bundle` where its `error`
+is null.
+
+- **A path is a key in its `files`** → read the local file that the key names. It holds the file at `{head_sha}`, with the same line numbers, so cite the repository path and its line.
+- **A path is in its `absent` list** → the path does not exist at `{head_sha}`. Take that result with no read.
+- **Any other path, or a search** → use the rules below.
+
+Check these in order for a path or a search that the bundle does not settle, and take the first that fits:
 
 - **`git remote get-url origin` names the reviewed repository** → run `git fetch origin {head_sha}` once. Read a file with `git show {head_sha}:<path>`, and search with `git grep <pattern> {head_sha}`.
 - **Otherwise** → before the first read, run `git clone --no-checkout <repository URL> <new temporary directory>` outside the working directory, then `git -C <that directory> fetch origin {head_sha}`. Read and search in that clone with the `git` commands above, each run as `git -C <that directory> ...`.
@@ -54,8 +68,9 @@ Check these in order and take the first that fits:
 
 In a facet run, batch the file reads and searches. Read `REVIEW.md` before the other
 files. After its skip rules apply, list every file and search that the angles need at
-`{head_sha}`, and run them all in one call: one command that runs
-`git show {head_sha}:<path>` for each file and `git grep <pattern> {head_sha}` for each
+`{head_sha}`, and run them all in one call: one command that reads the bundle's
+local file for each path that the bundle holds, runs `git show {head_sha}:<path>` for
+each other file and `git grep <pattern> {head_sha}` for each
 search, or several reads and searches in one message. Read or search in a later call
 only what an earlier read or search showed you need, and batch each later call the
 same way.

@@ -3,7 +3,11 @@
 review-prepass.py - the fixed-rule steps of a dx-code-review run on GitHub.
 
 `prepare` writes the request metadata, the thread sets, the paths left after
-`REVIEW.md`, and the path triage to one JSON file, and prints it. `cap-nits`
+`REVIEW.md`, and the path triage to one JSON file, and prints it. It also
+writes the evidence bundle: the diff, and `REVIEW.md`, the root manifests, and
+each remaining path at the head commit, which the facets and verification read
+instead of fetching them again. A failed bundle fetch records the error in
+`bundle.error` and does not stop the review. `cap-nits`
 reads the candidates as a JSON array on stdin and prints the kept and
 held-back nits in rank order. The rules come from
 `procedures/review-defaults.md`.
@@ -14,7 +18,7 @@ Usage:
 
 Exit codes:
   0  printed the result
-  2  a `gh` call failed, `REVIEW.md` at the head commit is not a file, or the
+  2  a `gh` call outside the bundle failed, `REVIEW.md` at the head commit is not a file, or the
      defaults file is missing or incomplete. The error names the command and
      its output, or the file. The review stops
   3  bad input: an argument, or the candidates on stdin
@@ -38,6 +42,10 @@ CITATION = re.compile(r"\S+:\d+")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 BACKTICKED = re.compile(r"`([^`]+)`")
+
+MANIFESTS = ["package.json", "go.mod", "requirements.txt", "Gemfile"]
+# Keeps one file query well under GitHub's GraphQL node limit.
+BLOBS_PER_QUERY = 100
 
 THREADS_QUERY = """
 query($owner: String!, $repo: String!, $number: Int!) {
@@ -300,7 +308,77 @@ def prepare(owner, repo, number, defaults):
         "paths": {"all": paths, "remaining": remaining, "skipped": skipped},
         "every_path_skipped": bool(paths) and not remaining,
         "triage": triage(remaining, meta.get("body"), closing, defaults),
+        "bundle": bundle(owner, repo, number, head_sha, remaining, review_md),
     }
+
+
+def fetch_blobs(owner, repo, head_sha, paths):
+    found = {}
+    for start in range(0, len(paths), BLOBS_PER_QUERY):
+        chunk = paths[start:start + BLOBS_PER_QUERY]
+        aliases = [f"f{start + i}" for i in range(len(chunk))]
+        variables = "".join(f", ${a}: String!" for a in aliases)
+        fields = " ".join(
+            f"{a}: object(expression: ${a}) {{ __typename ... on Blob {{ isBinary isTruncated text }} }}"
+            for a in aliases
+        )
+        query = f"query($owner: String!, $repo: String!{variables}) {{ repository(owner: $owner, name: $repo) {{ {fields} }} }}"
+        args = ["api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"repo={repo}"]
+        for alias, path in zip(aliases, chunk):
+            args += ["-f", f"{alias}={head_sha}:{path}"]
+        repository = (gh_json(args).get("data") or {}).get("repository") or {}
+        for alias, path in zip(aliases, chunk):
+            found[path] = repository.get(alias)
+    return found
+
+
+def write_bundle(owner, repo, number, head_sha, remaining, review_md, bundle_dir):
+    index = {
+        "index": os.path.join(bundle_dir, "index.json"),
+        "head_sha": head_sha,
+        "error": None,
+        "diff": os.path.join(bundle_dir, "diff.patch"),
+        "files": {},
+        "absent": [],
+        "not_held": [],
+    }
+    with open(index["diff"], "w", encoding="utf-8") as f:
+        f.write(gh(["pr", "diff", str(number), "--repo", f"{owner}/{repo}"]))
+    wanted = [p for p in dict.fromkeys([*remaining, *MANIFESTS]) if p != "REVIEW.md"]
+    blobs = fetch_blobs(owner, repo, head_sha, wanted)
+    if review_md is None:
+        index["absent"].append("REVIEW.md")
+    else:
+        blobs["REVIEW.md"] = {"__typename": "Blob", "isBinary": False, "isTruncated": False, "text": review_md}
+    root = os.path.realpath(os.path.join(bundle_dir, "files"))
+    for path, blob in blobs.items():
+        target = os.path.realpath(os.path.join(root, path))
+        if blob is None:
+            index["absent"].append(path)
+        elif blob.get("__typename") != "Blob":
+            index["not_held"].append({"path": path, "reason": "not a file at the head commit"})
+        elif blob.get("isBinary") or blob.get("isTruncated") or blob.get("text") is None:
+            index["not_held"].append({"path": path, "reason": "binary or too large for the file query"})
+        elif not target.startswith(root + os.sep):
+            index["not_held"].append({"path": path, "reason": "the path leaves the bundle directory"})
+        else:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "w", encoding="utf-8") as f:
+                f.write(blob["text"])
+            index["files"][path] = target
+    with open(index["index"], "w", encoding="utf-8") as f:
+        json.dump(index, f, indent=2)
+    return index
+
+
+def bundle(owner, repo, number, head_sha, remaining, review_md):
+    # A facet fetches its own evidence when the bundle has an error, so a
+    # failure here costs tokens, not the review.
+    bundle_dir = tempfile.mkdtemp(prefix="review-bundle-")
+    try:
+        return write_bundle(owner, repo, number, head_sha, remaining, review_md, bundle_dir)
+    except (Stop, OSError) as error:
+        return {"error": str(error)}
 
 
 def is_nit(candidate):

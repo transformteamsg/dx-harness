@@ -16,6 +16,7 @@
 
 - **Skip rules under a heading**: a `REVIEW.md` skip rule is a glob in backticks on a list item under a heading that contains "skip", such as `### Skipped paths`, and `dx-code-review` and its facets ignore a glob under any other heading ([#628](https://github.com/transformteamsg/dx-harness/issues/628)).
 - **Review prepass script**: on GitHub, `dx-code-review` fetches the request, its threads, and `REVIEW.md`, applies the skip rules, picks the facets by path, and caps the nits with `scripts/review-prepass.py`, which reads its rules from `procedures/review-defaults.md` ([#628](https://github.com/transformteamsg/dx-harness/issues/628)).
+- **One evidence bundle per review**: on GitHub, `scripts/review-prepass.py` fetches the diff once and reads `REVIEW.md`, the root manifests, and each changed file at the head commit into one bundle, and every `dx-code-review` facet and the verification step read it instead of fetching the same evidence again ([#629](https://github.com/transformteamsg/dx-harness/issues/629)).
 - **Run a check before listing it as manual**: `dx-create-pr` tells the agent to run any check it can run, put the result in the Test plan, list only what needs a person under Manual verification, and write `None` when nothing is left ([#619](https://github.com/transformteamsg/dx-harness/issues/619)).
 
 ## 0.9.0 (2026-11-05)
