@@ -16,7 +16,7 @@ and the reviewing section of [pr-mechanics.md](pr-mechanics.md).
 
 - The forge, `{owner}`, `{repo}`, and `{number}`, already resolved per [pr-mechanics.md](pr-mechanics.md) § Resolving the request and its repository
 - `{head_sha}`, the head commit the orchestrator read
-- `{bundle}`, the evidence bundle's `index.json`, where the orchestrator wrote one. It holds the diff, and files read at `{head_sha}`
+- `{bundle}`, the evidence bundle's `index.json`, where the orchestrator wrote one. It holds the diff, and files read at `{head_sha}`. Where its `base_sha` is not null, its `diff` holds only the commits after `base_sha`, plus the files of the open threads from `dx-code-review`, and its `full_diff` holds the whole diff
 - Where the orchestrator wrote no bundle, the paths to leave out of the diff, per Applying the default skips
 - For the Contract facet only, an issue number the reviewer gave, where an earlier run of that facet returned the no-issue question
 
@@ -37,7 +37,7 @@ gh pr view {number} --repo {owner}/{repo} --json headRefOid
 
 Then get the diff. Check these in order and take the first that fits:
 
-- **The prompt gives `{bundle}`, that index file reads, its `error` is null, and its `head_sha` equals `{head_sha}`** → read the file that its `diff` field names. That is the diff. The Security facet also reads the file that its `lockfile_diff` field names, where that field is not null. Read the files per Reading repository files, which takes each file the bundle holds from the bundle.
+- **The prompt gives `{bundle}`, that index file reads, its `error` is null, and its `head_sha` equals `{head_sha}`** → read the file that its `diff` field names. That is the diff. The Contract facet reads the file that its `full_diff` field names instead. The Security facet also reads the file that its `lockfile_diff` field names, where that field is not null. Read the files per Reading repository files, which takes each file the bundle holds from the bundle.
 - **Otherwise** → the facet has no bundle. A bundle that does not read, or that has an error, is not a failure. Fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`, remove each path that the prompt says to leave out, and read each file that the run needs at `{head_sha}` per Reading repository files. `gh pr diff` fails → return the failed result, with the command and its error.
 
 ## Severity levels

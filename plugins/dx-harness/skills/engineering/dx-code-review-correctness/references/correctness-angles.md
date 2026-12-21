@@ -31,6 +31,8 @@ Look for functionality that was deleted but whose absence creates a gap.
 
 Look for callers or dependents broken by changes in this diff, and for files that disagree about one value.
 
+Search the repository at the head commit for the callers and users of each symbol that the diff changes, per Reading repository files in `review-facet.md`. Where the bundle's `base_sha` is not null, the diff holds only the newer commits, so the search also finds code that the earlier commits of the request added.
+
 - **Signature changes:** function/method signature changed — are all call sites updated to match?
 - **Return type changes:** return shape or type changed — do all callers handle the new shape correctly?
 - **Precondition strengthening:** function now requires a new invariant (non-null param, specific ordering, pre-initialised state) — do all callers satisfy it? A check the callee removes or weakens is Removed behaviour's, under Guards

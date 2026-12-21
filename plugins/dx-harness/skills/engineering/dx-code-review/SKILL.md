@@ -63,7 +63,7 @@ Design is not among them. Send a design question to the design skills.
 
 Check these in order and take the first that fits:
 
-- The request asks for a full review ("full review", "every facet", "all angles") → every facet.
+- The request asks for a full review ("full review", "every facet", "all angles") → every facet, on the full diff.
 - The request asks only about named facets ("security review of PR 12", "only check the tests", "just look for bugs", "did this leak a token") → those facets, and no triage.
 - The request asks for a review and adds a facet ("review PR 12 with security", "review it, including quality") → triage below, plus each facet it names.
 - Anything else → triage below.
@@ -99,6 +99,8 @@ values it used in `defaults`.
 - **Security** → a path is not Markdown, or a path is a lockfile.
 - **Quality** → a path is not Markdown.
 
+Where `scope.mode` is `incremental`, triage takes Contract's condition from every path that remains, and each other facet's condition from the paths in `scope.paths` only.
+
 A facet that triage leaves out does not run. The summary does not mention it.
 
 ---
@@ -115,7 +117,7 @@ comment body before you post it.
 
 Read House style and `references/inline-comment-format.md` at step 10, and
 `references/summary-format.md` at step 11, not at the start of the run. Where every
-path is skipped, read House style and the summary format at step 4 instead.
+path is skipped, or nothing changed, read House style and the summary format at step 4 instead.
 
 Every posted comment ends with this footer, `{model}` replaced by the session model ID (for example `claude-sonnet-4-6`):
 
@@ -125,7 +127,7 @@ Every posted comment ends with this footer, `{model}` replaced by the session mo
 👍 helpful / 👎 not helpful
 ```
 
-The marker line identifies the comment as this skill's on a later run, which is how a re-review is detected.
+The marker line identifies the comment as this skill's on a later run, which is how a re-review is detected. The summary comment also carries the head marker in `references/summary-format.md`, which sets the scope of the next review.
 
 The second line goes on an inline finding only, and the summary comment omits it: a summary is not a finding, so there is nothing there to judge. A 👍 or 👎 on the comment is the author's verdict on whether that finding was worth raising, and step 3 of a later run reads it back.
 
@@ -137,13 +139,15 @@ The second line goes on an inline finding only, and the summary comment omits it
    ```bash
    python3 <harness>/scripts/review-prepass.py prepare --repo {owner}/{repo} --number {number}
    ```
-   `<harness>` is the plugin root, three levels up from this skill's directory. The script writes one JSON file and prints it, and the `file` field names it. Take `head_sha`, the thread sets, the paths, and the triage from it, and make no `gh` call of your own for them. `head_sha` is `{head_sha}`, which every facet receives.
+   `<harness>` is the plugin root, three levels up from this skill's directory. Add `--full` where the request asks for a full review per the first bullet of Choosing the facets, or asks to review the whole request again rather than the new commits ("from scratch", "all of it, not just the new commits"). The script writes one JSON file and prints it, and the `file` field names it. Take `head_sha`, the thread sets, the paths, the scope, and the triage from it, and make no `gh` call of your own for them. `head_sha` is `{head_sha}`, which every facet receives.
+
+   The `scope` field says which diff the facets examine. Where `scope.mode` is `incremental`, the newest summary from this skill recorded `scope.base_sha`, and that commit is in the history of `{head_sha}`. The bundle's `diff` then holds the commits from `scope.base_sha` to `{head_sha}`, plus the files of the open skill threads, and its `full_diff` holds the whole diff. Otherwise `diff` holds the whole diff, and `scope.reason` says why.
 
    The `bundle` field is the evidence bundle: the diff of the remaining paths, the diff of the lockfiles in `lockfile_diff`, and `REVIEW.md`, the root manifests, and each remaining path read at `{head_sha}`. Where its `error` is null, `bundle.index` is `{bundle}`, which every facet receives. Where its `error` is set, the script still exits 0, and the stop rule below does not apply to that failed call. The review continues with no bundle: send no `{bundle}`, and each facet fetches its own evidence.
 
    **The script exits with an error**, from a failed `gh` call, a `REVIEW.md` that is not a file, or a `REVIEW.md` override with a value that is not valid → stop the review, print the error, post nothing, and resolve no thread. Do not run the script again.
 
-   On GitLab, the script does not run, and there is no bundle. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, including its overrides of `review-defaults.md`. Apply the default skips per `review-facet.md` § Applying the default skips. Pick the facets per Choosing the facets with the values that result. A failed `glab` call, or an override with a value that is not valid, stops the review the same way.
+   On GitLab, the script does not run, and there is no bundle. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, including its overrides of `review-defaults.md`. Apply the default skips per `review-facet.md` § Applying the default skips. Pick the facets per Choosing the facets with the values that result. Every GitLab review examines the full diff: take `scope.mode` as `full` with no reason. A failed `glab` call, or an override with a value that is not valid, stops the review the same way.
 3. Read the thread sets from `threads`, for deduplication (analysis step 1) and resolution (step 9):
    - **`all_open`**: every thread whose `isResolved` is false. Used for deduplication in analysis step 1.
    - **`open_skill`**: of those, each thread whose first comment contains `code-review`. Used for resolution in step 9.
@@ -151,7 +155,8 @@ The second line goes on an inline finding only, and the summary comment omits it
    - **`feedback`**: the `THUMBS_UP` and `THUMBS_DOWN` totals on the first comment of every skill thread. This is the author's verdict on findings this skill posted before. Carry the totals to the summary.
 
      **Report the verdicts and nothing more.** One 👎 silences no pattern and drops no finding. Suppression is the registry's, and it has a threshold.
-4. Check the paths in order and take the first that fits:
+4. Check the scope and the paths in order and take the first that fits:
+   - **`scope.mode` is `unchanged`** → print the nothing-changed outcome in [references/summary-format.md](references/summary-format.md) and stop. Start no facet, post nothing, and resolve no thread.
    - **`every_path_skipped` is true** → print the every-path-skipped outcome in [references/summary-format.md](references/summary-format.md), name the rules in `review_md.skip_rules` and the `section` of each entry in `paths.default_skipped`, and stop.
    - **Otherwise** → step 5. Carry `paths.skipped`, `paths.default_skipped`, and `paths.security_only` to the summary's Skipped line, and `review_md.unknown_overrides` to its Not applied line.
 5. Choose the facets per Choosing the facets. `triage.selected` holds the facets that triage picks. Where no facet is left, print the every-path-skipped outcome and stop.
@@ -178,7 +183,7 @@ The second line goes on an inline finding only, and the summary comment omits it
    **Never read `review/agent-patterns.md` from disk.**
 
    Then run the analysis (below) on every candidate the facets returned.
-9. Resolve addressed conversations. Where `open_skill` is non-empty, read the diff from the files that `bundle.diff` and `bundle.lockfile_diff` name. With no bundle, fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`. For each open skill thread the current diff has addressed:
+9. Resolve addressed conversations. Where `open_skill` is non-empty, read the diff from the files that `bundle.full_diff` and `bundle.lockfile_diff` name. With no bundle, fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`. For each open skill thread the current diff has addressed:
     ```bash
     gh api graphql -f query='
     mutation($threadId: ID!) {
@@ -188,7 +193,7 @@ The second line goes on an inline finding only, and the summary comment omits it
     }' -f threadId="{thread_id}"
     ```
 10. **Post once.** Post every finding that no analysis step dropped, including a missing-test candidate from the Contract facet. Post them as a **single review**, not one comment per finding and not one review per facet: [references/inline-comment-format.md](references/inline-comment-format.md) for the `gh api` invocation and its fallback.
-11. Print the outcome and summary per [references/summary-format.md](references/summary-format.md), chosen once for the whole review. Merge each facet's `Model`, `Truncated`, `Skipped`, `Declared manual`, and `Reviewer To-Do` lines into the one summary.
+11. Print the outcome and summary per [references/summary-format.md](references/summary-format.md), chosen once for the whole review. Merge each facet's `Model`, `Truncated`, `Skipped`, `Declared manual`, and `Reviewer To-Do` lines into the one summary, and take its Scope line and its head marker from `scope`.
 
 ---
 
