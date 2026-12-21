@@ -31,13 +31,15 @@ afterAll(async () => {
 });
 
 describe("a product that is exempt from the search rules", () => {
+  /* Two pages and no search form: a website gets a candidate, so only the exemption keeps the result empty. */
+  const files = [path.join(FIXTURES, "BD-2a/fail/index.html"), path.join(FIXTURES, "BD-2a/fail/about.html")];
+
   it.each(["mobile-app", "transactional", "search-service"])("skips BD-2a for a %s", (serviceType) => {
-    const candidates = bd2a.locate({ files: [], root: "/site", params: { serviceType } });
+    const candidates = bd2a.locate({ files, root: "/site", params: { serviceType } });
     expect(candidates).toEqual([]);
   });
 
   it("does not skip BD-2a for a website", async () => {
-    const files = [path.join(FIXTURES, "BD-2a/fail/index.html"), path.join(FIXTURES, "BD-2a/fail/about.html")];
     const candidates = await bd2a.locate({ files, root: "/site", params: { serviceType: "website" } });
     expect(candidates).toHaveLength(1);
   });

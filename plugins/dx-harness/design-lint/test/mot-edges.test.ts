@@ -28,7 +28,9 @@ const run = (dir: string, code: string, config: Config = {}) =>
 describe("MOT-2a", () => {
   it("does not apply to a project that declares no motion token set", async () => {
     const dir = site({ "styles.css": ".panel { transition: opacity 350ms cubic-bezier(0.4, 0, 0.2, 1); }\n" });
-    expect((await run(dir, "MOT-2a")).findings).toEqual([]);
+    const result = await run(dir, "MOT-2a");
+    expect(result.ran).toEqual(["MOT-2a"]);
+    expect(result.findings).toEqual([]);
   });
 
   it("applies when a custom property defines a motion token", async () => {
