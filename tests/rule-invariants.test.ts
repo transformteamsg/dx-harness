@@ -91,11 +91,21 @@ const hybridLint = catalogueFiles.filter((file) =>
 );
 
 const redirects = parse(read(path.join(RULES, "redirects.yaml"))) as {
+  files?: Record<string, string>;
   codes?: Record<string, string[]>;
   notMoved?: Record<string, string>;
 };
+const fileRedirects = Object.entries(redirects.files ?? {});
 const codes = redirects.codes ?? {};
 const notMoved = Object.keys(redirects.notMoved ?? {});
+
+/* standards/rules.md is the base-layer README. Its relative links, less any
+   anchor. */
+const RULES_README = path.join(RULES, "..", "rules.md");
+const readmeLinks = [...read(RULES_README).matchAll(/\]\(([^)\s]+)\)/g)]
+  .map((match) => match[1])
+  .filter((link) => !/^[a-z]+:/i.test(link) && !link.startsWith("#"))
+  .map((link) => link.split("#")[0]);
 
 describe("the rules to check", () => {
   it("finds an entry in each list that a later case loops over", () => {
@@ -108,6 +118,8 @@ describe("the rules to check", () => {
       "catalogue lint rules whose control also has a judged rule": hybridLint,
       "judged rules of a catalogue category": catalogueJudged,
       "controls under notMoved in redirects.yaml": notMoved,
+      "file names under files in redirects.yaml": fileRedirects,
+      "relative links in standards/rules.md": readmeLinks,
     };
     expect(Object.keys(lists).filter((name) => lists[name as keyof typeof lists].length === 0), "empty lists").toEqual([]);
   });
@@ -173,6 +185,25 @@ describe("redirects.yaml lists each catalogue rule under its control", () => {
   it.each(notMoved)("names %s, which does not move, in the README of its category", (control) => {
     const readme = path.join(RULES, control.split("-")[0].toLowerCase(), "README.md");
     expect(read(readme), readme).toContain(control);
+  });
+});
+
+/* A reference by an old file name resolves through redirects.yaml.
+   design-catalog-validate.py checks that each target exists; this checks that
+   it is the right rule. */
+describe("each old file name in redirects.yaml resolves to the rule with that code", () => {
+  it.each(fileRedirects)("%s", (old, target) => {
+    const file = path.join(RULES, target);
+    expect(fs.existsSync(file), `${old} redirects to ${target}, which does not exist`).toBe(true);
+    expect(frontmatter(read(file)).code, `${old} redirects to ${target}, which carries another code`).toBe(
+      old.replace(/\.md$/, ""),
+    );
+  });
+});
+
+describe("every relative link in standards/rules.md resolves", () => {
+  it.each(readmeLinks)("%s", (link) => {
+    expect(fs.existsSync(path.resolve(path.dirname(RULES_README), link)), `standards/rules.md links to ${link}, which does not exist`).toBe(true);
   });
 });
 
