@@ -122,6 +122,13 @@ describe("the skills that consume the definition of done reference it", () => {
     expect(gate, `${consumer} applies the definition of done after it opens the request`).toBeLessThan(request);
   });
 
+  it("the procedure holds every phrase that stands for an item", () => {
+    const procedure = read(PROCEDURE);
+    for (const item of ITEMS) {
+      expect(procedure, `${PROCEDURE} no longer holds "${item.text}" for ${item.id}: pick a phrase it holds`).toContain(item.text);
+    }
+  });
+
   it("neither skill restates the item list", () => {
     for (const consumer of [ROUTER, PULL_REQUEST]) {
       const body = read(consumer);

@@ -149,16 +149,14 @@ describe("the facets share one procedure", () => {
 describe("each facet has a routing eval suite", () => {
   type Case = { id: number; name: string; prompt: string; expected_output: string; assertions: unknown[] };
 
-  it.each(FACETS)("%s gives every routing case its four fields and a unique id", (facet) => {
+  /* skill-files.test.ts checks the id, the prompt, and the expected output of
+     every eval suite. */
+  it.each(FACETS)("%s gives every routing case an assertion", (facet) => {
     const suite: { evals: Case[] } = JSON.parse(read(`${ENGINEERING}/${facet}/evals/evals.json`));
     expect(suite.evals.length).toBeGreaterThan(0);
     for (const evalCase of suite.evals) {
-      expect(evalCase.prompt, `case ${evalCase.name}`).toBeTruthy();
-      expect(evalCase.expected_output, `case ${evalCase.name}`).toBeTruthy();
-      expect(evalCase.assertions.length, `case ${evalCase.name}`).toBeGreaterThan(0);
+      expect(evalCase.assertions.length, `case ${evalCase.name} has no assertion`).toBeGreaterThan(0);
     }
-    const ids = suite.evals.map((evalCase) => evalCase.id);
-    expect(new Set(ids).size).toBe(ids.length);
   });
 
   /* A prompt the facet already carries measures lookup, not routing, per

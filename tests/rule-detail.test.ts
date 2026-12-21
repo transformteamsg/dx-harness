@@ -104,17 +104,19 @@ describe("a build reads the normative part of a rule", () => {
 /* The reviewer reads the evaluator part. */
 describe("a review reads the evaluator part of a rule", () => {
   it("prints the rule, the evaluator guidance, and the Do not flag list", () => {
-    const review = detail(path.join(CONTROLS, "col-2.md"), "review");
+    const sections = ["Requirement", "Rationale", "Passes when", "Fails when", "Evaluator guidance", "Do not flag"];
+    const review = detail(detailFile("judgment", sections), "review");
     expect(review.status, review.out).toBe(0);
     expect(headings(review.stdout)).toEqual(
       expect.arrayContaining(["Requirement", "Fails when", "Evaluator guidance", "Do not flag"]));
-    expect(review.stdout).toMatch(/step-11-on-tint/);
+    expect(review.stdout, "the review part leaves out the evaluator guidance text").toContain("Text for Evaluator guidance.");
   });
 
   it("takes How to verify as the evaluator part where a rule has no guidance section", () => {
-    const review = detail(path.join(CONTROLS, "col-1.md"), "review");
+    const review = detail(detailFile("judgment", ["Requirement", "Rationale", "How to verify"]), "review");
     expect(review.status, review.out).toBe(0);
     expect(headings(review.stdout)).toContain("How to verify");
+    expect(review.stdout, "the review part leaves out the How to verify text").toContain("Text for How to verify.");
   });
 
   it.each(REVIEW_FILES)("%s grades a rule with the review part", (file) => {

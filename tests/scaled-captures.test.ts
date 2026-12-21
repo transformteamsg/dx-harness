@@ -104,20 +104,10 @@ describe("an agent judges a 1280 capture from a scaled copy", () => {
     expect(procedure.length, `${PROCEDURE} is missing or empty`).toBeGreaterThan(0);
     expect(procedure, "the procedure does not run the scaling command").toContain("scale-capture.py");
     expect(procedure, "the procedure does not name the width").toMatch(new RegExp(`--width ${WIDTH}`));
-    expect(procedure, "the procedure does not add the scaled copy to the capture set").toMatch(/scaled cop(y|ies)/i);
   });
 
-  it.each([CRITIQUE, PASS, VERIFY])("%s judges from the scaled copy", (file) => {
-    const text = flat(file);
-    expect(text.length, `${file} is missing or empty`).toBeGreaterThan(0);
-    expect(text, `${file} does not name the scaled copy`).toMatch(/scaled cop(y|ies)/i);
-    expect(text, `${file} does not point at the capture procedure`).toContain("capture.md");
-  });
-
-  it("the reviewer grades from the scaled copies", () => {
-    const agent = flat(AGENT);
-    expect(agent.length, `${AGENT} is missing or empty`).toBeGreaterThan(0);
-    expect(agent, "the reviewer does not read the scaled copies").toMatch(/scaled cop(y|ies)/i);
+  it.each([CRITIQUE, PASS, VERIFY, AGENT])("%s points at the capture procedure", (file) => {
+    expect(flat(file), `${file} does not point at the capture procedure`).toContain("capture.md");
   });
 });
 

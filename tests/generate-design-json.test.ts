@@ -10,7 +10,40 @@ import { describe, expect, it } from "vitest";
    rejected, and the error names the codes to use. See issue #537. */
 
 const ROOT = process.cwd();
-const SCRIPT = path.join(ROOT, "plugins/dx-harness/scripts/generate-design-json.py");
+const HARNESS = path.join(ROOT, "plugins/dx-harness");
+
+/* The generator reads the catalogue and the rules from the plugin it sits in,
+   and takes no flag for another path. So the fixture is a plugin tree of its
+   own: the generator, the checklib it loads, and a catalogue with one base
+   rule, one placeholder control, and one old code that two base rules
+   replace. */
+function fixturePlugin() {
+  const plugin = fs.mkdtempSync(path.join(os.tmpdir(), "generate-design-json-plugin-"));
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(plugin, file)), { recursive: true });
+    fs.writeFileSync(path.join(plugin, file), text);
+  };
+  put("scripts/generate-design-json.py", fs.readFileSync(path.join(HARNESS, "scripts/generate-design-json.py"), "utf8"));
+  put("checks/checklib.py", fs.readFileSync(path.join(HARNESS, "checks/checklib.py"), "utf8"));
+  put("standards/catalog.yaml", [
+    "meta:",
+    "  version: \"1.0.0\"",
+    "controls:",
+    "  - id: TST-2",
+    "    tier: L1",
+    "  - id: TST-9",
+    "    tier: L2",
+    "",
+  ].join("\n"));
+  for (const code of ["TST-1a", "TST-1b"]) {
+    put(`standards/rules/tst/${code}.md`, `---\ncode: ${code}\ntier: L2\ncheck: lint\n---\n\n# ${code}: A fixture rule\n`);
+  }
+  put("standards/rules/redirects.yaml", "codes:\n  TST-9: [TST-1a, TST-1b]\n");
+  return plugin;
+}
+
+const PLUGIN = fixturePlugin();
+const SCRIPT = path.join(PLUGIN, "scripts/generate-design-json.py");
 
 function generate(overrides: string) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), "generate-design-json-"));
@@ -26,22 +59,22 @@ function generate(overrides: string) {
 
 describe("a standing override in DESIGN.md", () => {
   it("names a base rule, and the projection carries it", () => {
-    const run = generate("- CNT-12a (L2): title case in the product name - reason: brand lockup");
+    const run = generate("- TST-1a (L2): title case in the product name - reason: brand lockup");
     expect(run.status, run.out).toBe(0);
-    expect(run.json?.overrides?.map((o) => o.control)).toEqual(["CNT-12a"]);
+    expect(run.json?.overrides?.map((o) => o.control)).toEqual(["TST-1a"]);
   });
 
   it("names a placeholder control, and the projection carries it", () => {
-    const run = generate("- TOK-2 (L1): print sheet spacing - reason: no token layer; approver: J. Tan");
+    const run = generate("- TST-2 (L1): print sheet spacing - reason: no token layer; approver: J. Tan");
     expect(run.status, run.out).toBe(0);
-    expect(run.json?.overrides?.map((o) => o.control)).toEqual(["TOK-2"]);
+    expect(run.json?.overrides?.map((o) => o.control)).toEqual(["TST-2"]);
   });
 
   it("names an old catalogue code, and the run stops with the new codes", () => {
-    const run = generate("- CNT-12 (L2): title case - reason: brand lockup");
-    expect(run.status).toBe(3);
-    expect(run.out).toMatch(/CNT-12 is an old catalogue code/);
-    expect(run.out).toContain("CNT-12a, CNT-12b");
+    const run = generate("- TST-9 (L2): title case - reason: brand lockup");
+    expect(run.status, run.out).toBe(3);
+    expect(run.out).toMatch(/TST-9 is an old catalogue code/);
+    expect(run.out).toContain("TST-1a, TST-1b");
     expect(run.json, "the projection was written").toBeNull();
   });
 });

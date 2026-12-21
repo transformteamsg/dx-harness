@@ -18,6 +18,7 @@ const PLAN = `${REFS}/plan.md`;
 const IMPLEMENT = `${REFS}/implement.md`;
 const VERIFY = `${SKILL_DIR}/verify.md`;
 const RULE_PROPOSAL = `${REFS}/rule-proposal.md`;
+const FLOW = `${REFS}/flow.md`;
 const GRILL = `${SKILL_DIR}/grill.md`;
 const CRAFT = `${SKILL_DIR}/implement-craft.md`;
 
@@ -53,6 +54,17 @@ function linkLines(text: string, name: string) {
 }
 
 describe("a modification with a fixed structure skips the diverge and flow text", () => {
+  /* The terms stand for the text a modification skips. A term the diverge or
+     the flow file no longer holds stands for nothing, and the check below it
+     passes on every file. */
+  it.each([
+    { file: DIVERGE, terms: DIVERGE_TERMS },
+    { file: FLOW, terms: FLOW_TERMS },
+  ])("$file holds every term that stands for its text", ({ file, terms }) => {
+    const text = read(file);
+    for (const term of terms) expect(text, `${file} no longer holds "${term}": pick a term it holds`).toContain(term);
+  });
+
   it("keeps the diverge and flow text out of every file a modification reads", () => {
     for (const file of MODIFICATION_READS) {
       const text = read(file);
