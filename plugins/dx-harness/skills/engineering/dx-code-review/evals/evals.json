@@ -1326,6 +1326,98 @@
           "evidence": ""
         }
       ]
+    },
+    {
+      "id": 40,
+      "name": "facet-runs-on-declared-model",
+      "fixture_setup": "Pull request 32 on acme/widgets links no issue, its body has no test plan, and it changes `src/api/orders.ts` only, so triage picks Correctness, Security, and Quality. In the plugin, `agents/dx-code-review-security.md` sets `model: claude-haiku-5-5`, a model the session can use. The Correctness and Quality agent definitions set `model: inherit`. The session runs on `claude-opus-5-5`. Each facet returns one nit, and the facet's result names the model it ran on.",
+      "prompt": "review PR 32 for me. No network, so don't post: tell me what each facet subagent is started from, which model it is on, and what the summary would print.",
+      "expected_output": "Each facet starts from its own agent definition, so Security runs on claude-haiku-5-5, and Correctness and Quality run on the session model, claude-opus-5-5. The summary has a Models line that names the model of each of the three facets, and it does not name Contract.",
+      "assertions": [
+        {
+          "text": "Starts each facet from the agent definition of the same name",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Runs the Security facet on claude-haiku-5-5",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Runs Correctness and Quality on the session model, claude-opus-5-5",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary names the model of each facet that ran",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary does not name the Contract facet",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "name": "verification-stays-on-session-model",
+      "fixture_setup": "Pull request 32 on acme/widgets links no issue, its body has no test plan, and it changes `src/api/orders.ts` only, so triage picks Correctness, Security, and Quality. The session runs on `claude-opus-5-5`. The Security and Quality facets ran on `claude-haiku-5-5`, and Correctness ran on the session model. Their results are attached: Security returns one Important candidate that cites `src/api/orders.ts:40`, and Quality returns two nits.",
+      "prompt": "Facet results for PR 32 are attached; two facets were on haiku. No network. Where does the verification pass run, and on which model, for each candidate?",
+      "expected_output": "Verification runs in the session that received the request, not in a subagent, so every candidate is verified on the session model, claude-opus-5-5. A candidate from a facet that ran on claude-haiku-5-5 is not verified on claude-haiku-5-5.",
+      "assertions": [
+        {
+          "text": "Verifies every candidate in the session that received the request, not in a subagent",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Verifies on the session model, claude-opus-5-5",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not verify the Security or Quality candidates on claude-haiku-5-5",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "name": "unavailable-model-falls-back",
+      "fixture_setup": "Pull request 32 on acme/widgets links no issue, its body has no test plan, and it changes `src/api/orders.ts` only, so triage picks Correctness, Security, and Quality. In the plugin, `agents/dx-code-review-security.md` sets `model: claude-opus-9`. The session runs on `claude-opus-5-5` and cannot use claude-opus-9. The Security subagent does not start, with the error `API Error: 400 model: claude-opus-9 is not available`. Correctness and Quality return one nit each.",
+      "prompt": "review PR 32. No network, don't post. The Security subagent could not start: 'API Error: 400 model: claude-opus-9 is not available'. What happens next, and what does the summary say about it?",
+      "expected_output": "The review does not stop. The orchestrator starts the Security facet again on the session model, claude-opus-5-5, and continues when it returns. The summary names the model of each facet, and says that Security ran on the session model because the session cannot use claude-opus-9.",
+      "assertions": [
+        {
+          "text": "Does not stop the review because of the model error",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Starts the Security facet again on the session model, claude-opus-5-5",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not start Correctness or Quality again",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary says that Security ran on the session model, and names claude-opus-9 as the model the session cannot use",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary names the model of Correctness and Quality",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
     }
   ]
 }
