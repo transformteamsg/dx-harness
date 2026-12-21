@@ -853,14 +853,32 @@ def run_self_test():
     # ── Fixtures ───────────────────────────────────────────────────────────────
     fixtures_dir = os.path.join(_CHECKS_DIR, "fixtures", "token-audit")
     theme_names_by_fixture = {"pass-theme-defined.tsx": {"amber-11", "lime-3"}}
-    for fname in sorted(os.listdir(fixtures_dir)):
+    # A fail fixture states its controls in an "Expected violations" list or an
+    # "expected: <ID>" comment, so a lost detection fails the fixture that states it.
+    stated_id = re.compile(r"(?:expected:\s*|^[\s*]*)([A-Z]+-\d+)\s", re.MULTILINE)
+    fixture_names = sorted(n for n in os.listdir(fixtures_dir) if not n.startswith("."))
+    if not fixture_names:
+        failures.append(f"FAIL fixtures: {fixtures_dir} holds no fixture")
+    for fname in fixture_names:
         case_count += 1
         fpath = os.path.join(fixtures_dir, fname)
         errs = check_file(fpath, theme_names_by_fixture.get(fname, set()))
-        if "fail" in fname and not errs:
-            failures.append(f"FAIL fixture {fname}: expected >=1 ERROR — got none")
-        elif "pass" in fname and errs:
-            failures.append(f"FAIL fixture {fname}: expected 0 ERRORs — got: {errs}")
+        if fname.startswith("fail"):
+            with open(fpath, encoding="utf-8") as fh:
+                stated = set(stated_id.findall(fh.read()))
+            found = set(re.findall(r"\[([A-Z]+-\d+)\]", " ".join(errs)))
+            if not stated:
+                failures.append(f"FAIL fixture {fname}: its comments state no expected control")
+            elif stated != found:
+                failures.append(
+                    f"FAIL fixture {fname}: missing {sorted(stated - found)}, "
+                    f"unexpected {sorted(found - stated)} — got: {errs}"
+                )
+        elif fname.startswith("pass"):
+            if errs:
+                failures.append(f"FAIL fixture {fname}: expected 0 ERRORs — got: {errs}")
+        else:
+            failures.append(f"FAIL fixture {fname}: name it pass* or fail* so the self-test checks it")
 
     # ── Parity corpus ──────────────────────────────────────────────────────────
     # Every record in fixtures/parity/expected/ was produced by the pre-swap

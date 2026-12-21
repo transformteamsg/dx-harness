@@ -379,7 +379,7 @@ def live_sessions(runner=None):
     return [s for s in sessions if isinstance(s, str)] if isinstance(sessions, list) else []
 
 
-def resolve_cdp_url(session=None, runner=None):
+def resolve_cdp_url(session=None, runner=None, which=None):
     """The CDP endpoint of a live capture session, or None when there is none.
 
     Asks the CLI the capture step already uses, and only about a session that
@@ -387,7 +387,7 @@ def resolve_cdp_url(session=None, runner=None):
     the same thing — the layer did not run, which is a NOTE and an exit 0.
     """
     run_cmd = runner or _run_command
-    if shutil.which(BROWSER_CLI) is None:
+    if (which or shutil.which)(BROWSER_CLI) is None:
         return None
     name = session or DEFAULT_SESSION
     if name not in live_sessions(runner=run_cmd):
@@ -1458,27 +1458,26 @@ def run_self_test():
 
     check("the live session list is read from the CLI",
           ["default", "verify"], live_sessions(runner=record_cli))
+    def installed(_name):
+        return f"/usr/local/bin/{BROWSER_CLI}"
+
     asked.clear()
-    unknown = resolve_cdp_url("no-such-session", runner=record_cli)
-    check("an unlisted session resolves to no endpoint", None,
-          unknown if shutil.which(BROWSER_CLI) else None)
-    if shutil.which(BROWSER_CLI):
-        check("and no endpoint was ever requested for it", [],
-              [argv for argv in asked if argv[1:3] == ["get", "cdp-url"]])
-        asked.clear()
-        endpoint = resolve_cdp_url("verify", runner=record_cli)
-        check("a listed session resolves to its endpoint", True,
-              endpoint is not None and endpoint.startswith("ws://"))
-        check("the runner never asks the CLI to open anything", False,
-              any("open" in argv for argv in asked))
-    else:
-        # No capture CLI on this machine: resolve_cdp_url short-circuits, which
-        # is itself the honest not-run path.
-        check("with no capture CLI installed, nothing is asked of it", [], asked)
-        check("a listed session resolves to its endpoint", None,
-              resolve_cdp_url("verify", runner=record_cli))
-        check("the runner never asks the CLI to open anything", False,
-              any("open" in argv for argv in asked))
+    unknown = resolve_cdp_url("no-such-session", runner=record_cli, which=installed)
+    check("an unlisted session resolves to no endpoint", None, unknown)
+    check("the live list is asked before an unlisted session is refused", True,
+          any(argv[1:3] == ["session", "list"] for argv in asked))
+    check("and no endpoint was ever requested for it", [],
+          [argv for argv in asked if argv[1:3] == ["get", "cdp-url"]])
+    asked.clear()
+    endpoint = resolve_cdp_url("verify", runner=record_cli, which=installed)
+    check("a listed session resolves to its endpoint", True,
+          endpoint is not None and endpoint.startswith("ws://"))
+    check("the runner never asks the CLI to open anything", False,
+          any("open" in argv for argv in asked))
+    asked.clear()
+    check("with no capture CLI installed, a listed session resolves to no endpoint", None,
+          resolve_cdp_url("verify", runner=record_cli, which=lambda _name: None))
+    check("with no capture CLI installed, nothing is asked of it", [], asked)
 
     # ── axe failing is the same class as no page, never a crash ───────────────
     def boom(_job):
@@ -1504,8 +1503,9 @@ def run_self_test():
           any("N/A, product has no dark mode" in ln for ln in lines))
     check("no dark finding is invented", [],
           [ln for ln in lines if ln.startswith("ERROR")])
+    check("the dark cells return records", True, len(records) > 0)
     check("the N/A is a record, never a pass", {"n/a"},
-          {r["outcome"] for r in records} or {"n/a"})
+          {r["outcome"] for r in records})
 
     # ── both viewports actually run, read back from the browser ───────────────
     seen = []
