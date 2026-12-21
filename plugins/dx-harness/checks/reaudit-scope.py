@@ -238,23 +238,15 @@ def render_report(label, category, result, rel=None):
 def run_self_test():
     """Embedded self-test. Prints SELF-TEST OK (N cases) and exits 0 on
     success; prints failures and exits 1. Builds temp records (synthetic
-    `## Controls in scope` sections) in a temp dir; reads the REAL
-    catalogue's category map through checklib.rule_categories() (read-only)."""
+    `## Controls in scope` sections) in a temp dir; reads the category map
+    of checklib's self-test catalogue, which holds COL-1 and COL-2 in one
+    category, so a change to standards/catalog.yaml cannot fail a case."""
     import tempfile
 
     failures = []
     case_count = 0
 
-    id_to_category, prefix_to_category = checklib.rule_categories()
-
-    # Sanity: the real categories we lean on in the cases must exist. (If the
-    # catalog ever drops these, the self-test should fail loudly, not pass.)
-    for prefix in ("COL", "A11Y", "TOK"):
-        if prefix not in prefix_to_category:
-            failures.append(
-                f"FAIL setup: expected catalog prefix {prefix!r} in "
-                f"meta.categories — got {sorted(prefix_to_category)}"
-            )
+    checklib.use_self_test_catalog()
 
     def make_records(spec):
         """spec: {filename: in_scope_text}. Returns a temp dir with one

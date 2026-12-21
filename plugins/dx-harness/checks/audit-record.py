@@ -49,6 +49,7 @@ COVERAGE = {
 import importlib.util
 import os
 import re
+import shutil
 import sys
 
 _CHECKS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -517,7 +518,7 @@ A11Y-1, A11Y-2, TOK-1, CMP-3.
 
 ## Verify verdict
 
-Screenshots: docs/decisions/TEMPLATE.md
+Screenshots: docs/screenshots/page.png
 
 VERDICT: pass
 
@@ -545,8 +546,8 @@ ratchet: no proposal — nothing uncovered
 def run_self_test():
     """Embedded self-test cases. Prints SELF-TEST OK (N cases) and exits 0
     on success; prints failures and exits 1. Never touches the real records
-    — audits in-memory strings only (assertion-7 cases reference repo paths
-    read-only via os.path.exists)."""
+    — audits in-memory strings only, against a temporary repo root that holds
+    the one docs/ path PASSING_RECORD references."""
     # The removed controls this self-test names keep their tiers in a fixture
     # catalogue until #539 retires or narrows this check (#540).
     checklib.use_self_test_catalog()
@@ -600,17 +601,42 @@ def run_self_test():
         if _want != _got:
             failures.append(f"FAIL {_name}: want: {_want!r}; got: {_got!r}")
 
-    def assert_passes(case_name, text):
+    _root = _tempfile.mkdtemp()
+    os.makedirs(os.path.join(_root, "docs", "screenshots"))
+    open(os.path.join(_root, "docs", "screenshots", "page.png"), "w").close()
+
+    def edited(case_name, edits):
+        """PASSING_RECORD with each (old, new) edit applied, or None after a
+        failure that names an old text the record does not hold. A plain
+        replace of missing text changes nothing, so a reworded record would
+        let a case audit the unedited record."""
+        text = PASSING_RECORD
+        for old, new in edits:
+            if old not in text:
+                failures.append(
+                    f"FAIL {case_name}: PASSING_RECORD has no {old!r} to replace"
+                )
+                return None
+            text = text.replace(old, new)
+        return text
+
+    def assert_passes(case_name, edits=()):
         nonlocal case_count
         case_count += 1
-        msgs = audit_record(text, case_name, REPO_ROOT)
+        text = edited(case_name, edits)
+        if text is None:
+            return
+        msgs = audit_record(text, case_name, _root)
         if msgs:
             failures.append(f"FAIL {case_name}: expected pass — got: {msgs}")
 
-    def assert_fails(case_name, text, expected_substring):
+    def assert_fails(case_name, edits, expected_substring):
         nonlocal case_count
         case_count += 1
-        msgs = audit_record(text, case_name, REPO_ROOT)
+        text = edited(case_name, edits)
+        if text is None:
+            return
+        msgs = audit_record(text, case_name, _root)
         if not any(expected_substring in m for m in msgs):
             failures.append(
                 f"FAIL {case_name}: expected a message containing "
@@ -618,22 +644,21 @@ def run_self_test():
             )
 
     # Case 1: minimal record passes (with extended headings —
-    # "Sprint contract (done-criteria)", "Tradeoffs, named")
-    assert_passes("minimal passing record", PASSING_RECORD)
+    # "Sprint contract (done-criteria)", "Tradeoffs, named"), and its ledger
+    # holds a script, a manual-with-evidence, and an unverified-with-reason row
+    assert_passes("minimal passing record")
 
     # Case 2 (assertion 1): missing required section
     assert_fails(
         "missing Ratchet section",
-        PASSING_RECORD.replace(
-            "## Ratchet\n\nratchet: no proposal — nothing uncovered\n", ""
-        ),
+        [("## Ratchet\n\nratchet: no proposal — nothing uncovered\n", "")],
         "missing required section '## Ratchet'",
     )
 
     # Case 3 (assertion 2): no Run type line and no operator-proxy note
     assert_fails(
         "no run type, no proxy note",
-        PASSING_RECORD.replace("- **Run type:** attended\n", ""),
+        [("- **Run type:** attended\n", "")],
         "Run type",
     )
 
@@ -641,55 +666,48 @@ def run_self_test():
     # operator-proxy note — older records predate the field; accept
     assert_passes(
         "operator proxy accepted in lieu of run type",
-        PASSING_RECORD.replace("- **Run type:** attended\n", "").replace(
-            "- **Approved by:** Reza Ilmi (user)",
-            "- **Approved by:** operator proxy — unattended run",
-        ),
+        [
+            ("- **Run type:** attended\n", ""),
+            ("- **Approved by:** Reza Ilmi (user)",
+             "- **Approved by:** operator proxy — unattended run"),
+        ],
     )
 
     # Case 5 (assertion 3): fewer than 3 numbered done-criteria
     assert_fails(
         "two done-criteria only",
-        PASSING_RECORD.replace(
-            "3. All copy is second person and active.\n", ""
-        ),
+        [("3. All copy is second person and active.\n", "")],
         "need >= 3",
     )
 
     # Case 6 (assertion 4): VERDICT: line missing
     assert_fails(
         "no VERDICT line",
-        PASSING_RECORD.replace(
-            "VERDICT: pass", "The evaluator said the page passed."
-        ),
+        [("VERDICT: pass", "The evaluator said the page passed.")],
         "VERDICT:",
     )
 
     # Case 7 (assertion 4): QUALITY GRADES block missing
     assert_fails(
         "no QUALITY GRADES block",
-        PASSING_RECORD.replace("QUALITY GRADES:", "GRADES:"),
+        [("QUALITY GRADES:", "GRADES:")],
         "QUALITY GRADES",
     )
 
     # Case 8 (assertion 5): waiver row with empty Approver cell
     assert_fails(
         "waiver row empty approver",
-        PASSING_RECORD.replace(
-            "| CMP-1 | L1 | No component manifest in harness v0 "
-            "| Reza Ilmi (user) | this record |",
-            "| CMP-1 | L1 | No component manifest in harness v0 "
-            "|  | this record |",
-        ),
+        [("| CMP-1 | L1 | No component manifest in harness v0 "
+          "| Reza Ilmi (user) | this record |",
+          "| CMP-1 | L1 | No component manifest in harness v0 "
+          "|  | this record |")],
         "empty Approver cell",
     )
 
     # Case 9 (assertion 5): L0 appears as a waived tier
     assert_fails(
         "L0 waiver",
-        PASSING_RECORD.replace(
-            "| CMP-1 | L1 |", "| A11Y-1 | L0 |"
-        ),
+        [("| CMP-1 | L1 |", "| A11Y-1 | L0 |")],
         "L0 is never waivable",
     )
 
@@ -697,29 +715,23 @@ def run_self_test():
     # waivers granted, not a violation
     assert_passes(
         "empty placeholder waiver row",
-        PASSING_RECORD.replace(
-            "| CMP-1 | L1 | No component manifest in harness v0 "
-            "| Reza Ilmi (user) | this record |",
-            "| | | | | inline `dx-waive` / this record |",
-        ),
+        [("| CMP-1 | L1 | No component manifest in harness v0 "
+          "| Reza Ilmi (user) | this record |",
+          "| | | | | inline `dx-waive` / this record |")],
     )
 
     # Case 11 (assertion 6): Plan approval names nobody
     assert_fails(
         "empty plan approval",
-        PASSING_RECORD.replace(
-            "- **Approved by:** Reza Ilmi (user)", "- **Approved by:**"
-        ),
+        [("- **Approved by:** Reza Ilmi (user)", "- **Approved by:**")],
         "names no approver",
     )
 
     # Case 12 (assertion 7): referenced docs/ path missing on disk
     assert_fails(
         "missing screenshot path",
-        PASSING_RECORD.replace(
-            "Screenshots: docs/decisions/TEMPLATE.md",
-            "Screenshots: docs/loop-run/screenshots/missing-frame.png",
-        ),
+        [("Screenshots: docs/screenshots/page.png",
+          "Screenshots: docs/loop-run/screenshots/missing-frame.png")],
         "referenced path does not exist: "
         "docs/loop-run/screenshots/missing-frame.png",
     )
@@ -727,85 +739,62 @@ def run_self_test():
     # Case 13 (assertion 7): a docs/ directory reference counts as existing
     assert_passes(
         "directory reference exists",
-        PASSING_RECORD.replace(
-            "Screenshots: docs/decisions/TEMPLATE.md",
-            "Screenshots: docs/decisions/",
-        ),
+        [("Screenshots: docs/screenshots/page.png",
+          "Screenshots: docs/screenshots/")],
     )
 
     # Case 14 (assertion 8): Ratchet heading present but section empty
     assert_fails(
         "empty Ratchet section",
-        PASSING_RECORD.replace(
-            "ratchet: no proposal — nothing uncovered\n", ""
-        ),
+        [("ratchet: no proposal — nothing uncovered\n", "")],
         "Ratchet section is empty",
     )
 
     # Case 15 (assertion 9): CMP-1 in scope, has valid verdict form — passes
     assert_passes(
         "CMP-1 in scope with valid verdict form",
-        PASSING_RECORD.replace(
-            "A11Y-1, A11Y-2, TOK-1, CMP-3.",
-            "A11Y-1, A11Y-2, TOK-1, CMP-3, CMP-1.",
-        ).replace(
-            "VERDICT: pass",
-            "CMP-1: asserted, no manifest — manifest absent for TW\n\nVERDICT: pass",
-        ).replace(
-            "| TOK-1 | script |",
-            "| CMP-1 | manual | asserted, no manifest |\n| TOK-1 | script |",
-        ),
+        [
+            ("A11Y-1, A11Y-2, TOK-1, CMP-3.",
+             "A11Y-1, A11Y-2, TOK-1, CMP-3, CMP-1."),
+            ("VERDICT: pass",
+             "CMP-1: asserted, no manifest — manifest absent for TW\n\nVERDICT: pass"),
+            ("| TOK-1 | script |",
+             "| CMP-1 | manual | asserted, no manifest |\n| TOK-1 | script |"),
+        ],
     )
 
     # Case 16 (assertion 9): CMP-1 in scope but no CMP-1 verdict form — fails
     assert_fails(
         "CMP-1 in scope but no verdict form",
-        PASSING_RECORD.replace(
-            "A11Y-1, A11Y-2, TOK-1, CMP-3.",
-            "A11Y-1, A11Y-2, TOK-1, CMP-3, CMP-1.",
-        ),
+        [("A11Y-1, A11Y-2, TOK-1, CMP-3.",
+          "A11Y-1, A11Y-2, TOK-1, CMP-3, CMP-1.")],
         "carries no CMP-1 verdict line",
-    )
-
-    # Case 17 (assertion 10): valid ledger (script + manual-with-evidence +
-    # unverified-with-reason) — passes. PASSING_RECORD already carries this
-    # ledger, so the minimal-record case (Case 1) also exercises it; this is
-    # the explicit, self-describing instance.
-    assert_passes(
-        "valid verification ledger (script/manual/unverified)",
-        PASSING_RECORD,
     )
 
     # Case 18 (assertion 10): manual row with empty Evidence cell — fails
     assert_fails(
         "ledger manual row with no evidence",
-        PASSING_RECORD.replace(
-            "| A11Y-1 | manual | measured fg/bg with the picker "
-            "— 5.1:1 at the smallest text |",
-            "| A11Y-1 | manual |  |",
-        ),
+        [("| A11Y-1 | manual | measured fg/bg with the picker "
+          "— 5.1:1 at the smallest text |",
+          "| A11Y-1 | manual |  |")],
         "is 'manual' with no evidence",
     )
 
     # Case 19 (assertion 10): invalid method ("eyeballed") — fails
     assert_fails(
         "ledger invalid method",
-        PASSING_RECORD.replace(
-            "| A11Y-1 | manual | measured fg/bg with the picker "
-            "— 5.1:1 at the smallest text |",
-            "| A11Y-1 | eyeballed | looked fine |",
-        ),
+        [("| A11Y-1 | manual | measured fg/bg with the picker "
+          "— 5.1:1 at the smallest text |",
+          "| A11Y-1 | eyeballed | looked fine |")],
         "invalid method",
     )
 
     # Case 20 (assertion 10): unverified row with no reason — fails
     assert_fails(
         "ledger unverified row with no reason",
-        PASSING_RECORD.replace(
-            "| A11Y-4 | unverified | needs computed layout "
-            "— flag for a human |",
-            "| A11Y-4 | unverified |  |",
-        ),
+        [("| A11Y-4 | unverified | needs computed layout "
+          "— flag for a human |",
+          "| A11Y-4 | unverified |  |")],
         "is 'unverified' with no reason",
     )
 
@@ -813,20 +802,18 @@ def run_self_test():
     # (the assertion is REQUIRED: a Verify verdict must carry a ledger).
     assert_fails(
         "no verification ledger in Verify verdict",
-        PASSING_RECORD.replace(
-            "| Control | Method | Evidence |\n"
-            "|---------|--------|----------|\n"
-            "| TOK-1 | script | `checks/token-audit.py` clean (exit 0) |\n"
-            "| A11Y-1 | manual | measured fg/bg with the picker "
-            "— 5.1:1 at the smallest text |\n"
-            "| A11Y-2 | manual | tabbed through the page "
-            "— every stop shows a 2px ring |\n"
-            "| CMP-3 | manual | compared against the pattern inventory "
-            "entry |\n"
-            "| A11Y-4 | unverified | needs computed layout "
-            "— flag for a human |\n",
-            "",
-        ),
+        [("| Control | Method | Evidence |\n"
+          "|---------|--------|----------|\n"
+          "| TOK-1 | script | `checks/token-audit.py` clean (exit 0) |\n"
+          "| A11Y-1 | manual | measured fg/bg with the picker "
+          "— 5.1:1 at the smallest text |\n"
+          "| A11Y-2 | manual | tabbed through the page "
+          "— every stop shows a 2px ring |\n"
+          "| CMP-3 | manual | compared against the pattern inventory "
+          "entry |\n"
+          "| A11Y-4 | unverified | needs computed layout "
+          "— flag for a human |\n",
+          "")],
         "no verification ledger",
     )
 
@@ -835,11 +822,9 @@ def run_self_test():
     # reached CMP-3 leaves it without a row.
     assert_fails(
         "scoped control missing from ledger",
-        PASSING_RECORD.replace(
-            "| CMP-3 | manual | compared against the pattern inventory "
-            "entry |\n",
-            "",
-        ),
+        [("| CMP-3 | manual | compared against the pattern inventory "
+          "entry |\n",
+          "")],
         "control CMP-3 is in scope but has no verification-ledger row",
     )
 
@@ -848,24 +833,20 @@ def run_self_test():
     # second to make the allowance explicit.
     assert_passes(
         "extra ledger rows for reviewer-added findings",
-        PASSING_RECORD.replace(
-            "| A11Y-4 | unverified | needs computed layout "
-            "— flag for a human |",
-            "| A11Y-4 | unverified | needs computed layout "
-            "— flag for a human |\n"
-            "| SLP-6 | manual | heading weights step down consistently |",
-        ),
+        [("| A11Y-4 | unverified | needs computed layout "
+          "— flag for a human |",
+          "| A11Y-4 | unverified | needs computed layout "
+          "— flag for a human |\n"
+          "| SLP-6 | manual | heading weights step down consistently |")],
     )
 
     # Case 24 (assertion 12): unverified row on an L0 control (A11Y-1) —
     # fails, naming the control and its tier.
     assert_fails(
         "unverified row on an L0 control",
-        PASSING_RECORD.replace(
-            "| A11Y-1 | manual | measured fg/bg with the picker "
-            "— 5.1:1 at the smallest text |",
-            "| A11Y-1 | unverified | ran out of time |",
-        ),
+        [("| A11Y-1 | manual | measured fg/bg with the picker "
+          "— 5.1:1 at the smallest text |",
+          "| A11Y-1 | unverified | ran out of time |")],
         "ledger row 'A11Y-1' is 'unverified' on an L0 control",
     )
 
@@ -874,33 +855,27 @@ def run_self_test():
     # the case covers the boundary independently of the untouched fixture.
     assert_passes(
         "unverified row on an L1 control stays legal",
-        PASSING_RECORD.replace(
-            "| CMP-3 | manual | compared against the pattern inventory "
-            "entry |",
-            "| CMP-3 | unverified | needs the pattern inventory "
-            "— flag for a human |",
-        ),
+        [("| CMP-3 | manual | compared against the pattern inventory "
+          "entry |",
+          "| CMP-3 | unverified | needs the pattern inventory "
+          "— flag for a human |")],
     )
 
     # Case 26 (assertion 11): controls a record rules out ("N/A",
     # "out of scope") are not demanded back as ledger rows.
     assert_passes(
         "N/A and out-of-scope mentions need no ledger row",
-        PASSING_RECORD.replace(
-            "A11Y-1, A11Y-2, TOK-1, CMP-3.",
-            "A11Y-1, A11Y-2, TOK-1, CMP-3. CMP-4 N/A — no async action.\n"
-            "**Out of scope, stated:** CNT-2, TYP-5.",
-        ),
+        [("A11Y-1, A11Y-2, TOK-1, CMP-3.",
+          "A11Y-1, A11Y-2, TOK-1, CMP-3. CMP-4 N/A — no async action.\n"
+          "**Out of scope, stated:** CNT-2, TYP-5.")],
     )
 
     # Case 27 (assertion 11): range notation expands, so every member of
     # `TOK-1..2` needs a row — TOK-2 has none and fails.
     assert_fails(
         "range notation demands a row for every member",
-        PASSING_RECORD.replace(
-            "A11Y-1, A11Y-2, TOK-1, CMP-3.",
-            "A11Y-1, A11Y-2, TOK-1..2, CMP-3.",
-        ),
+        [("A11Y-1, A11Y-2, TOK-1, CMP-3.",
+          "A11Y-1, A11Y-2, TOK-1..2, CMP-3.")],
         "control TOK-2 is in scope but has no verification-ledger row",
     )
 
@@ -909,13 +884,12 @@ def run_self_test():
     # with a plain id regex would see only TOK-1 and demand TOK-2 back.
     assert_passes(
         "grouped ledger row covers every control it names",
-        PASSING_RECORD.replace(
-            "A11Y-1, A11Y-2, TOK-1, CMP-3.",
-            "A11Y-1, A11Y-2, TOK-1..3, CMP-3.",
-        ).replace(
-            "| TOK-1 | script | `checks/token-audit.py` clean (exit 0) |",
-            "| TOK-1..3 | script | `checks/token-audit.py` clean (exit 0) |",
-        ),
+        [
+            ("A11Y-1, A11Y-2, TOK-1, CMP-3.",
+             "A11Y-1, A11Y-2, TOK-1..3, CMP-3."),
+            ("| TOK-1 | script | `checks/token-audit.py` clean (exit 0) |",
+             "| TOK-1..3 | script | `checks/token-audit.py` clean (exit 0) |"),
+        ],
     )
 
     # Case 29 (assertion 12): a grouped row cannot hide an L0 behind a member
@@ -923,16 +897,15 @@ def run_self_test():
     # read to the end — stopping at CMP-1 would let the L0 pass unverified.
     assert_fails(
         "grouped unverified row still catches an L0 member",
-        PASSING_RECORD.replace(
-            "| A11Y-4 | unverified | needs computed layout "
-            "— flag for a human |",
-            "| A11Y-4 | unverified | needs computed layout "
-            "— flag for a human |\n"
-            "| CMP-1..2 | unverified | ran out of time |",
-        ),
+        [("| A11Y-4 | unverified | needs computed layout "
+          "— flag for a human |",
+          "| A11Y-4 | unverified | needs computed layout "
+          "— flag for a human |\n"
+          "| CMP-1..2 | unverified | ran out of time |")],
         "ledger row 'CMP-2' is 'unverified' on an L0 control",
     )
 
+    shutil.rmtree(_root)
     checklib.report_self_test(failures, case_count)
 
 

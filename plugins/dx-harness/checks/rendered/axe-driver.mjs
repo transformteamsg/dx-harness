@@ -15,8 +15,8 @@
  *      session the capture step already has open, takes that context's
  *      existing page, and hands it back. Launching one, or opening a page or
  *      a context of its own, is forbidden — `rendered-check.py`'s self-test
- *      reads this file with its comments stripped and fails if any of those
- *      calls appears in the code.
+ *      runs this file against a stub session and fails if it makes any of
+ *      those calls.
  *
  * It DRIVES the page rather than merely observing it — the fixed run shape
  * needs a viewport, a theme and a media emulation — so every mutation is read
