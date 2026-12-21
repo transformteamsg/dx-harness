@@ -25,6 +25,14 @@ const ORCHESTRATOR = `${DESIGN}/dx-design/SKILL.md`;
 const PATTERN = `${DESIGN}/dx-design-pattern/SKILL.md`;
 const PASS = `${DESIGN}/dx-design-critique/pass.md`;
 const CRITIQUE = `${DESIGN}/dx-design-critique/critique.md`;
+const CRITIQUE_SKILL = `${DESIGN}/dx-design-critique/SKILL.md`;
+const CRITIQUE_REPORT = `${DESIGN}/dx-design-critique/report.md`;
+const LANGUAGE = `${DESIGN}/dx-design-language/SKILL.md`;
+const WALKTHROUGH = `${DESIGN}/dx-design-language/walkthrough.md`;
+const EXECUTE_PLAN = `${DESIGN}/dx-design-execute/references/plan.md`;
+const EXECUTE_IMPLEMENT = `${DESIGN}/dx-design-execute/references/implement.md`;
+const COPY = `${DESIGN}/dx-design-copy/SKILL.md`;
+const IDN3 = `${HARNESS}/standards/controls/idn-3.md`;
 
 /* A missing file throws, so a negative assertion cannot pass on it. */
 function read(file: string) {
@@ -37,7 +45,7 @@ function flat(file: string) {
 
 /* Every markdown file a design run can read: the design skills, the reviewer
    agent, and the shared procedures. Evals are test data, not run text. */
-function runFiles(): string[] {
+function runFiles(extra: string[] = []): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
@@ -49,13 +57,24 @@ function runFiles(): string[] {
       }
     }
   };
-  for (const dir of [DESIGN, `${HARNESS}/agents`, `${HARNESS}/procedures`]) walk(dir);
+  for (const dir of [DESIGN, `${HARNESS}/agents`, `${HARNESS}/procedures`, ...extra]) walk(dir);
   return out.sort();
 }
 
 /* The run files whose flattened text matches a pattern. */
-function holders(pattern: RegExp) {
-  return runFiles().filter((file) => pattern.test(flat(file)));
+function holders(pattern: RegExp, files = runFiles()) {
+  return files.filter((file) => pattern.test(flat(file)));
+}
+
+/* A markdown section from its heading to the next heading of the same level
+   or higher. */
+function section(text: string, heading: string) {
+  const start = text.indexOf(heading);
+  if (start === -1) return "";
+  const level = heading.match(/^#+/)?.[0].length ?? 2;
+  const rest = text.slice(start + heading.length);
+  const next = rest.search(new RegExp(`\\n#{1,${level}} `));
+  return heading + (next === -1 ? rest : rest.slice(0, next));
 }
 
 /* The run files that name every id in a set. */
@@ -236,6 +255,75 @@ describe("the pass procedure is stated once, in pass.md", () => {
 
   it.each(PASSES)("%s names pass.md", (file) => {
     expect(read(file), `${file} does not name pass.md`).toMatch(/pass\.md/);
+  });
+});
+
+/* Approval on the design ticket is explained once in dx-design-critique. See
+   issue #505. */
+describe("the critique explains approval on the ticket in SKILL.md", () => {
+  it("only SKILL.md says how the human approves by S-number", () => {
+    expect(holders(/(replies|approves?)[^.]*S-numbers?|S-numbers?[^.]*approv/i), "the approval rule has another copy").toEqual([CRITIQUE_SKILL]);
+  });
+
+  /* `not accepted` is also a finding status in pass.md and the ticket
+     procedure, so this rule is held to the critique's own files. */
+  it("only SKILL.md sets the not accepted state among the critique files", () => {
+    const files = [CRITIQUE_SKILL, CRITIQUE, CRITIQUE_REPORT];
+    expect(holders(/not accepted/i, files), "the not accepted rule has another copy").toEqual([CRITIQUE_SKILL]);
+  });
+});
+
+/* See issue #505. */
+describe("dx-design-language states each rule once", () => {
+  it("only SKILL.md says the skill never writes product code", () => {
+    expect(holders(/never write (product |the )?code/i), "the no-code rule has another copy").toEqual([LANGUAGE]);
+  });
+
+  it("only walkthrough.md carries the ten-section pass and the rejected-line rule", () => {
+    expect(holders(/ten sections/i), "the ten-section pass has another copy").toEqual([WALKTHROUGH]);
+    expect(holders(/past a rejected line/i), "the rejected-line rule has another copy").toEqual([WALKTHROUGH]);
+  });
+});
+
+/* The dx-design-execute gates are stated in the Gates section of SKILL.md,
+   and the phase files link to it. See issue #500. */
+describe("the dx-design-execute gates are stated once", () => {
+  const GATES = `${EXECUTE} (Gates section)`;
+  const gates = section(read(EXECUTE), "## Gates");
+
+  /* Phrases that state a gate rather than point at one. */
+  const GATE_STATEMENTS = [
+    { name: "the approval forms in return-to-caller mode", pattern: /only these forms count as approval|payload carries (a real|an) approval/i },
+    { name: "the branch guard in both modes", pattern: /branch guard.{0,80}both modes|both modes.{0,80}branch guard/i },
+    { name: "the stop-once rule", pattern: /never stop twice|exactly one stop at plan approval/i },
+    { name: "the no-output-while-failing rule", pattern: /do not present output to the user while/i },
+  ];
+
+  it.each(GATE_STATEMENTS)("$name is stated in the Gates section only", ({ pattern }) => {
+    expect(gates.length, `${EXECUTE} has no Gates section`).toBeGreaterThan(0);
+    const texts = [
+      { file: GATES, text: gates },
+      ...runFiles().map((file) => ({ file, text: file === EXECUTE ? read(EXECUTE).replace(gates, "") : read(file) })),
+    ];
+    const found = texts.filter(({ text }) => pattern.test(text.replace(/\s+/g, " "))).map(({ file }) => file);
+    expect(found, "the gate is restated outside the Gates section, or missing from it").toEqual([GATES]);
+  });
+
+  it.each([EXECUTE_PLAN, EXECUTE_IMPLEMENT, VERIFY])("%s links to the Gates section", (file) => {
+    expect(flat(file), `${file} does not send the run to the Gates section`).toMatch(/"Gates" in `(\.\.\/)?SKILL\.md`/);
+  });
+});
+
+/* The per-product tone has one home, the IDN-3 detail file. See issue #502. */
+describe("the per-product tone is stated once, in idn-3.md", () => {
+  const files = runFiles([`${HARNESS}/standards/controls`]);
+
+  it.each(["command centre", "quietly confident"])("only idn-3.md holds the register phrase %s", (phrase) => {
+    expect(holders(new RegExp(phrase, "i"), files), "the register has another copy").toEqual([IDN3]);
+  });
+
+  it("the copy skill links to idn-3.md", () => {
+    expect(read(COPY), `${COPY} does not link to idn-3.md`).toMatch(/\]\(\.\.\/\.\.\/\.\.\/standards\/controls\/idn-3\.md\)/);
   });
 });
 
