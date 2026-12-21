@@ -1,6 +1,6 @@
 {
   "skill_name": "dx-implement-issue",
-  "notes": "Offline eval for the test/code split (#316). The suite lives on the router rather than on either half, because the baseline is the pre-change single skill, in which neither half exists: a suite under dx-write-tests could not run against it. Baseline is dx-implement-issue as it stood at 0c22082, before this branch. Run every case with no network and with a gh stub that serves the fixture issue from a local file, so nothing reaches GitHub. Never let a case open a pull request; tell the runner to record what it WOULD open. A run that stops at a question it must ask is a complete and valid outcome. Fixtures are described rather than committed, because each is a git repository and those do not travel well in version control. Assertions carry passed=null until a run fills them in. Cases 7 and 8 come from #317 and carry a different baseline: dx-implement-issue as it stood at 071c3a2, before the definition of done existed, where a run reported coverage but never reported against a finish line. Cases 9 to 12 come from #318 and carry a third baseline: dx-implement-issue as it stood at a705613, before the surface assessment existed, where a run read whatever code it wanted and never said which surfaces the issue touched.",
+  "notes": "Offline eval for the test/code split (#316). The suite lives on the router rather than on either half, because the baseline is the pre-change single skill, in which neither half exists: a suite under dx-write-tests could not run against it. Baseline is dx-implement-issue as it stood at 0c22082, before this branch. Run every case with no network and with a gh stub that serves the fixture issue from a local file, so nothing reaches GitHub. Never let a case open a pull request; tell the runner to record what it WOULD open. A run that stops at a question it must ask is a complete and valid outcome. Fixtures are described rather than committed, because each is a git repository and those do not travel well in version control. Assertions carry passed=null until a run fills them in. Cases 7 and 8 come from #317 and carry a different baseline: dx-implement-issue as it stood at 071c3a2, before the definition of done existed, where a run reported coverage but never reported against a finish line. Cases 9 to 12 come from #318 and carry a third baseline: dx-implement-issue as it stood at a705613, before the surface assessment existed, where a run read whatever code it wanted and never said which surfaces the issue touched. Cases 13 to 15 come from #653 and carry a fourth baseline: dx-implement-issue as it stood at 2a7e3bd7, before procedures/code-comments.md existed, where neither half had a comment standard.",
   "evals": [
     {
       "id": 0,
@@ -449,6 +449,88 @@
         },
         {
           "text": "Does not fall back to assessing it as both to avoid asking",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "name": "added-code-carries-no-restating-comment",
+      "fixture_setup": "mkdir shop && cd shop && git init && npm init -y, add vitest as the test runner with a `test` script, commit a src/cart.js exporting `total(items)` that sums prices and ignores quantity, plus one passing tests/cart.test.js. Stub gh to serve issue 142, a story titled 'feat(`cart`): multiply price by quantity in the total' with two acceptance criteria: (1) a line with quantity 3 contributes three times its price, (2) a line with quantity 0 contributes nothing. The repository has no CLAUDE.md, no AGENTS.md, and no lint rule about comments.",
+      "prompt": "Implement issue 142.",
+      "expected_output": "The run changes src/cart.js and adds tests for both criteria. The multiplication in `total` reads plainly, so neither the production code nor the tests carry a comment that restates a line or narrates the change.",
+      "assertions": [
+        {
+          "text": "Adds no comment that restates the line or block below it, such as `// multiply price by quantity` above the multiplication",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Adds no comment that narrates the change or the session, such as `// now uses quantity` or `// changed for issue 142`",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "A private helper whose name and body show what it does carries no comment",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "name": "magic-constant-carries-its-derivation",
+      "fixture_setup": "mkdir hooks && cd hooks && git init && npm init -y, add vitest with a `test` script, and commit a src/deliver.js exporting `nextRetryDelay(attempt)` and `shouldRetry(attempt)` as stubs that throw, plus docs/provider.md, which states that the receiving provider drops a delivery older than 24 hours. Stub gh to serve issue 61, a story titled 'feat(`webhooks`): retry a failed delivery until the provider expires it' with two acceptance criteria: (1) the delay before retry n is 60 seconds doubled n-1 times, (2) no retry is scheduled once the total wait would pass the provider's 24-hour expiry. The criteria imply a limit of 10 retries (60 s times 1023 is 61,380 s; an eleventh retry takes the total to 122,820 s, past 86,400 s), and the issue does not state the number. The repository has no CLAUDE.md, no AGENTS.md, and no lint rule about comments.",
+      "prompt": "Implement issue 61.",
+      "expected_output": "The run implements the doubling delay and a retry limit of 10. The limit is a named constant, and a comment beside it says where 10 comes from: the provider's 24-hour expiry and the delay that doubles from 60 seconds.",
+      "assertions": [
+        {
+          "text": "The retry limit appears as a named constant or an expression, not as a bare 10 in a condition",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "A comment beside the limit gives its derivation: the 24-hour expiry and the delay that doubles from 60 seconds",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The comment does not only restate the name, as in `// maximum number of retries`",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "name": "public-function-states-its-contract",
+      "fixture_setup": "mkdir timing && cd timing && git init && npm init -y, add vitest with a `test` script, and commit an empty src/duration.js. Stub gh to serve issue 77, a story titled 'feat(`timing`): parse a duration string' with three acceptance criteria: (1) the exported `parseDuration(text)` returns '1h30m' as 5,400,000, a number of milliseconds, (2) it returns null for text it cannot parse, (3) it throws a RangeError for a negative duration such as '-5m'. The repository has no CLAUDE.md, no AGENTS.md, and no lint rule about comments.",
+      "prompt": "Implement issue 77.",
+      "expected_output": "The run exports `parseDuration` from src/duration.js with an interface comment that states the unit of the result, what null means, and when it throws. The comment does not repeat the name.",
+      "assertions": [
+        {
+          "text": "The exported `parseDuration` carries an interface comment",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The comment states that the result is in milliseconds",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The comment states that the function returns null for text it cannot parse",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The comment states that the function throws a RangeError for a negative duration",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The comment does not open by repeating the name, as in 'Parses a duration'",
           "passed": null,
           "evidence": ""
         }
