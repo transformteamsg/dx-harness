@@ -468,4 +468,11 @@ describe("REVIEW.md overrides the review defaults", () => {
     expect(run.stderr).toContain("five");
     expect(run.written).toBeNull();
   });
+
+  it("an unknown override section leaves the defaults in place and is recorded", () => {
+    const run = prepare({ files: ["spec/user.rb"], reviewMd: overrides({ "Test dirs": "- `e2e`" }) });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.review_md.unknown_overrides).toEqual(["Test dirs"]);
+    expect(run.written.triage.selected).toContain("Contract");
+  });
 });
