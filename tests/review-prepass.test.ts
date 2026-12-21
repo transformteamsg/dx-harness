@@ -501,4 +501,47 @@ describe("REVIEW.md overrides the review defaults", () => {
     expect(result.kept).toEqual([]);
     expect(result.held_back_count).toBe(3);
   });
+
+  it.each([
+    ["a nit cap with two values", { "Nit cap": "- `3` or `4`" }, "3, 4"],
+    ["a test directory that is a path", { "Test files": "- Directories: `e2e/specs`" }, "e2e/specs"],
+    ["a Markdown glob that is a path", { "Markdown files": "- `docs/*.md`" }, "docs/*.md"],
+  ])("%s stops the script", (_name, sections, value) => {
+    const run = prepare({ reviewMd: overrides(sections) });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain(`\`${value}\``);
+    expect(run.written).toBeNull();
+  });
+
+  it("a known section with no value in backticks stops the script", () => {
+    const run = prepare({ reviewMd: overrides({ "Test plan headings": "We use the QA steps heading." }) });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain("Test plan headings");
+  });
+
+  it("a file name override keeps the default directories, and a trailing slash names a directory", () => {
+    const names = prepare({ files: ["spec/user.rb"], reviewMd: overrides({ "Test files": "- File names: `*.e2e.*`" }) });
+    expect(names.written.triage.selected).toContain("Contract");
+    const slash = prepare({ files: ["e2e/login.ts"], reviewMd: overrides({ "Test files": "- Directories: `e2e/`" }) });
+    expect(slash.written.triage.selected).toContain("Contract");
+  });
+
+  it("a test plan heading from REVIEW.md finds the test plan", () => {
+    const run = prepare({
+      files: ["docs/a.md"],
+      body: "## QA steps\n\n- log in",
+      reviewMd: overrides({ "Test plan headings": "- `QA steps`" }),
+    });
+    expect(run.written.triage.reasons.Contract).toBe("the body has a test plan section");
+  });
+
+  it("override sections end at the next heading of the same level as Review defaults", () => {
+    const run = prepare({
+      files: ["e2e/login.ts"],
+      reviewMd: overrides({ "Test files": "- Directories: `e2e`" }) + "\n## Notes\n\n### Nit cap\n\n- `five`\n",
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.review_md.unknown_overrides).toEqual([]);
+    expect(run.written.triage.selected).toContain("Contract");
+  });
 });
