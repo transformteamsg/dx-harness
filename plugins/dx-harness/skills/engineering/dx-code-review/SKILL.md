@@ -42,8 +42,8 @@ The severity levels, and how every file of the reviewed repository is read at
 
 ## Facets
 
-Each facet is its own skill. It fetches its own evidence, runs its angles, and
-returns candidates. It never posts.
+Each facet is its own skill. It reads the evidence bundle, or fetches its own
+evidence where it has none, runs its angles, and returns candidates. It never posts.
 
 | Facet | Skill | Angles | A request names it with |
 | --- | --- | --- | --- |
@@ -127,9 +127,11 @@ The second line goes on an inline finding only, and the summary comment omits it
    ```
    `<harness>` is the plugin root, three levels up from this skill's directory. The script writes one JSON file and prints it, and the `file` field names it. Take `head_sha`, the thread sets, the paths, and the triage from it, and make no `gh` call of your own for them. `head_sha` is `{head_sha}`, which every facet receives.
 
+   The `bundle` field is the evidence bundle: the diff, and `REVIEW.md`, the root manifests, and each remaining path read at `{head_sha}`. Where its `error` is null, `bundle.index` is `{bundle}`, which every facet receives. Where its `error` is set, the review continues with no bundle: send no `{bundle}`, and each facet fetches its own evidence.
+
    **The script exits with an error**, from a failed `gh` call or a `REVIEW.md` that is not a file → stop the review, print the error, post nothing, and resolve no thread. Do not run the script again.
 
-   On GitLab, the script does not run. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, and pick the facets per Choosing the facets. A failed `glab` call stops the review the same way.
+   On GitLab, the script does not run, and there is no bundle. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, and pick the facets per Choosing the facets. A failed `glab` call stops the review the same way.
 3. Read the thread sets from `threads`, for deduplication (analysis step 1) and resolution (step 9):
    - **`all_open`**: every thread whose `isResolved` is false. Used for deduplication in analysis step 1.
    - **`open_skill`**: of those, each thread whose first comment contains `code-review`. Used for resolution in step 9.
@@ -143,9 +145,9 @@ The second line goes on an inline finding only, and the summary comment omits it
 5. Choose the facets per Choosing the facets. `triage.selected` holds the facets that triage picks.
 6. **Dispatch the facets in parallel.** Start one subagent for each chosen facet, all in one message, so that they run at the same time. Give each one this prompt and nothing else:
 
-   > "Facet run dispatched by dx-code-review. Run `<path to the facet's SKILL.md>` on {forge} {owner}/{repo} request {number} at head commit {head_sha}."
+   > "Facet run dispatched by dx-code-review. Run `<path to the facet's SKILL.md>` on {forge} {owner}/{repo} request {number} at head commit {head_sha}, with the evidence bundle at {bundle}."
 
-   Add the issue number where the reviewer gave one in step 7. Wait until every subagent has returned, and start no wake-up, monitor, or polling call while they run.
+   Leave out the bundle clause where there is no `{bundle}`. Add the issue number where the reviewer gave one in step 7. Wait until every subagent has returned, and start no wake-up, monitor, or polling call while they run.
 7. **Collect the results.** Check these in order and take the first that fits:
    - **A subagent fails, returns no result, or returns `Status: failed`** → stop the review. Post nothing and resolve no thread. Name each facet that failed and its error.
    - **The Contract result has the no-issue question** → ask it. A number in reply → dispatch the Contract facet again with that number, and repeat this step. "Proceed" → keep the result.
@@ -163,7 +165,7 @@ The second line goes on an inline finding only, and the summary comment omits it
    **Never read `review/agent-patterns.md` from disk.**
 
    Then run the analysis (below) on every candidate the facets returned.
-9. Resolve addressed conversations. Where `open_skill` is non-empty, fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`. For each open skill thread the current diff has addressed:
+9. Resolve addressed conversations. Where `open_skill` is non-empty, read the diff from the file that `bundle.diff` names. With no bundle, fetch the diff with `gh pr diff {number} --repo {owner}/{repo}`. For each open skill thread the current diff has addressed:
     ```bash
     gh api graphql -f query='
     mutation($threadId: ID!) {
@@ -201,7 +203,7 @@ A finding produced by a rule from `REVIEW.md` names that rule.
      **Backfill a kept nit that step 3 drops:** pull in the first nit left in `held_back`, verify it, and repeat until 5 nits stand or `held_back` is empty. Carry the number still in `held_back`, not `held_back_count`, to the summary.
 3. **Verify each surviving candidate in one pass.** Take one candidate, do all three parts below on it, then take the next. Read every file per `review-facet.md` § Reading repository files.
 
-   Before Part 1 of the first candidate, read in one call, one command or several reads in one message, every file that a surviving candidate names in its `file` or `evidence` field. Where a suggestion names a library or a shell command, add all four manifests that Part 2 lists. Read in a later call only a file that the first read did not hold: one that a part below shows you need, or one that a backfilled nit names.
+   Before Part 1 of the first candidate, read in one call, one command or several reads in one message, every file that a surviving candidate names in its `file` or `evidence` field. Read each file that the bundle holds from the bundle, and each other file at `{head_sha}`. Where a suggestion names a library or a shell command, add all four manifests that Part 2 lists. Read in a later call only a file that the first read did not hold: one that a part below shows you need, or one that a backfilled nit names.
 
    **Part 1. Label it CONFIRMED, PLAUSIBLE, or REFUTED**, and carry the label into the comment.
    - **CONFIRMED** requires evidence, not inference: for a behaviour claim, hold the `file:line` that establishes it, read at `{head_sha}`. A function named `validateInput` is not evidence that it validates. A candidate's `evidence` field names where to look; read it again rather than trusting it.
