@@ -17,20 +17,27 @@ function read(file: string) {
 
 /* The agent text a reviewer reads before the output format, less the two
    parts that name rules without grading one: the spot-check of every
-   interactive control, and the four quality grades. */
-function gradingText() {
-  const agent = read(AGENT);
-  const before = agent.slice(0, agent.indexOf("## Output format"));
-  return before
-    .replace(/\*\*independently enumerate[\s\S]*?\n\n/, "")
-    .replace(/\*\*4\. Design quality[\s\S]*$/, "");
-}
+   interactive control, and the design quality grades. Each part is found by
+   one word of its bold label, and the test fails if either is not found, so a
+   reworded label fails with a message that names it rather than a list of
+   codes. */
+const OUTPUT_FORMAT = "## Output format";
+const SPOT_CHECK = /\*\*[^*\n]*enumerate[^*\n]*\*\*[\s\S]*?\n\n/i;
+const QUALITY_GRADES = /\*\*\d+\. [^*\n]*quality[\s\S]*$/i;
 
 const CODE = /\b[A-Z][A-Z0-9]*-\d+[a-z]?\b/g;
 
 /* The agent grades no single rule. */
 describe("no section of the reviewer agent grades a single rule", () => {
   it("names no rule before the output format, outside the spot-check and the quality grades", () => {
-    expect(gradingText().match(CODE) ?? []).toEqual([]);
+    const agent = read(AGENT);
+    const end = agent.indexOf(OUTPUT_FORMAT);
+    expect(end, `${AGENT} has no "${OUTPUT_FORMAT}" heading`).toBeGreaterThan(-1);
+    const before = agent.slice(0, end);
+    expect(before, `${AGENT} has no spot-check paragraph whose bold label names "enumerate"`).toMatch(SPOT_CHECK);
+    expect(before, `${AGENT} has no numbered quality grade`).toMatch(QUALITY_GRADES);
+    const grading = before.replace(SPOT_CHECK, "").replace(QUALITY_GRADES, "");
+    expect(grading.trim().length, "the text left to check is empty").toBeGreaterThan(0);
+    expect(grading.match(CODE) ?? [], "the agent grades these rules itself").toEqual([]);
   });
 });

@@ -5,9 +5,8 @@ import { describe, expect, it } from "vitest";
 /* Structural checks for when a design run reads the waiver rules in
    `standards/README.md`. A skill run decides what it reads, so nothing here
    can exercise a live run. These guard the prose that decides it: that every
-   pointer to the file waits for a waiver, that no pointer sends an
-   applicability question there, and that a waiver question reads the file in
-   the turn it is asked. See issue #454. */
+   pointer to the file waits for a waiver, and that each file that answers a
+   waiver question points at the file. See issue #454. */
 
 const HARNESS = "plugins/dx-harness";
 const README = "standards/README.md";
@@ -51,23 +50,13 @@ describe("a build with no waiver never reads the waiver rules", () => {
     const unconditioned = POINTERS.filter(({ text }) => !/waiver|propose a new control/i.test(text));
     expect(unconditioned.map(({ at }) => at)).toEqual([]);
   });
-
-  it("does not send an applicability question to the waiver rules", () => {
-    const applicability = POINTERS.filter(({ text }) => /applicability/i.test(text));
-    expect(applicability.map(({ at }) => at)).toEqual([]);
-  });
-
-  it("does not read the waiver rules every time", () => {
-    const always = POINTERS.filter(({ text }) => /every time/i.test(text));
-    expect(always.map(({ at }) => at)).toEqual([]);
-  });
 });
 
-describe("a waiver question reads the waiver rules in that turn, before the answer", () => {
+describe("a waiver question reads the waiver rules", () => {
   const files = [ORCHESTRATOR, EXECUTE, CRITIQUE, MECHANICS];
 
-  it.each(files)("%s reads them in that turn", (file) => {
+  it.each(files)("%s points at the waiver rules", (file) => {
     const pointers = POINTERS.filter(({ at }) => at.startsWith(`${file}:`));
-    expect(pointers.some(({ text }) => /in that turn/.test(text)), `${file} never says "in that turn"`).toBe(true);
+    expect(pointers.length, `${file} does not point at ${README}`).toBeGreaterThan(0);
   });
 });

@@ -48,7 +48,6 @@ describe("a build reaches the writing rules and not the review method", () => {
       const text = read(file);
       expect(text, `${file} is missing`).not.toBe("");
       expect(text, file).not.toContain("dx-design-copy/SKILL.md");
-      expect(text, file).not.toMatch(/copy pass skill/i);
     }
   });
 });

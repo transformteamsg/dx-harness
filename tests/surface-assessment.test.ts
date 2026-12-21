@@ -5,16 +5,13 @@ import { describe, expect, it } from "vitest";
 /* Structural checks for the surface assessment: whether an issue's work touches
    the frontend, the backend, both, or neither. A skill run makes the assessment,
    so nothing here can exercise a live run against an issue. These guard the
-   properties that would silently regress instead: that the vocabulary and the
-   rule for deriving it have one home, and that the issue contract runs it. See
-   issue #318. */
+   properties that would silently regress instead: that the vocabulary has one
+   home, and that the issue contract runs it. shared-rules-once.test.ts holds
+   the derivation rule to one copy. See issue #318. */
 
 const HARNESS = "plugins/dx-harness";
 const PROCEDURE = `${HARNESS}/procedures/surface-assessment.md`;
 const CONTRACT = `${HARNESS}/procedures/issue-contract.md`;
-const ROUTER = `${HARNESS}/skills/engineering/dx-implement-issue/SKILL.md`;
-const TEST_HALF = `${HARNESS}/skills/engineering/dx-write-tests/SKILL.md`;
-const CODE_HALF = `${HARNESS}/skills/engineering/dx-write-implementation/SKILL.md`;
 
 function read(file: string) {
   const full = path.join(process.cwd(), file);
@@ -26,15 +23,6 @@ function read(file: string) {
    touches no product surface, and a vocabulary of three would force that work
    into a bucket it does not belong in. */
 const VALUES = ["frontend", "backend", "both", "neither"];
-
-/* The rule for deriving the value from acceptance criteria, as phrases only the
-   procedure may carry. A consumer that restates one of these is the drift this
-   guards against: the same judgment call would then have two homes that can
-   disagree. */
-const DERIVATION = [
-  "what the criterion makes observable",
-  "one surface can make it observable",
-];
 
 /* The numbered steps of a procedure or skill, as integers. */
 function steps(body: string) {
@@ -70,17 +58,5 @@ describe("the issue contract", () => {
     const numbers = steps(contract);
     expect(numbers.length, `${CONTRACT} has no numbered steps`).toBeGreaterThan(0);
     expect(numbers).toEqual(numbers.map((_, index) => index + 1));
-  });
-});
-
-describe("the rule has one home", () => {
-  it("no consumer restates the derivation rule", () => {
-    for (const consumer of [CONTRACT, ROUTER, TEST_HALF, CODE_HALF]) {
-      const body = read(consumer);
-      expect(body.length, `${consumer} is missing or empty`).toBeGreaterThan(0);
-      for (const phrase of DERIVATION) {
-        expect(body, `${consumer} restates "${phrase}"`).not.toContain(phrase);
-      }
-    }
   });
 });

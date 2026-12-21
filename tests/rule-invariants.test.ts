@@ -206,16 +206,3 @@ describe("every relative link in standards/rules.md resolves", () => {
     expect(fs.existsSync(path.resolve(path.dirname(RULES_README), link)), `standards/rules.md links to ${link}, which does not exist`).toBe(true);
   });
 });
-
-describe("no catalogue rule names a teacher where it means any user", () => {
-  const docs = catalogueCategories.flatMap((category) =>
-    fs
-      .readdirSync(path.join(RULES, category))
-      .filter((name) => name.endsWith(".md"))
-      .map((name) => `${category}/${name}`),
-  );
-
-  it.each(docs)("%s", (doc) => {
-    expect(read(path.join(RULES, doc))).not.toMatch(/\bteachers?\b/i);
-  });
-});

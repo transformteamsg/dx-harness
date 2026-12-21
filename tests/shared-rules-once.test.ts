@@ -159,13 +159,14 @@ describe("one copy of each rule", () => {
 
 /* A skill gets the L0 floor from the catalogue by tier, and the skill text
    names no L0 rule. A file that names one L0 rule for its own
-   reason, such as the flow pass naming CMP-2, is not a copy of the floor. */
+   reason, such as the flow pass naming CMP-2, is not a copy of the floor.
+   dx-design-execute names L0 rules as examples of what a small change still
+   triggers, so "no run file lists the whole L0 floor" is its check. */
 describe("a skill reads the L0 floor from the catalogue", () => {
-  it.each([EXECUTE, PASS, IMPLEMENT])("%s names no L0 rule in a floor statement", (file) => {
-    const text = flat(file);
-    expect(text.length, `${file} is missing or empty`).toBeGreaterThan(0);
+  it.each([PASS, IMPLEMENT])("%s names no L0 rule", (file) => {
+    expect(L0.length, "the rule list has no L0 rule").toBeGreaterThan(0);
     const named = L0.filter((id) => new RegExp(`\\b${id}\\b`).test(read(file)));
-    if (file !== EXECUTE) expect(named, `${file} names L0 rules`).toEqual([]);
+    expect(named, `${file} names L0 rules`).toEqual([]);
   });
 
   it.each([EXECUTE, PASS, CAPTURE])("%s takes the floor from the catalogue mechanics", (file) => {
@@ -387,5 +388,21 @@ describe("the test quality standard is stated once, in test-standards.md", () =>
     TESTS_README,
   ])("%s links to the standard", (file) => {
     expect(flat(file), `${file} does not name test-standards.md`).toContain("test-standards.md");
+  });
+});
+
+/* The rule for deriving a surface assessment from acceptance criteria has one
+   home, so the judgment call cannot have two copies that disagree. See issue
+   #318. */
+describe("the surface derivation rule is stated once, in surface-assessment.md", () => {
+  const SURFACE = `${HARNESS}/procedures/surface-assessment.md`;
+  const files = runFiles([`${HARNESS}/skills/engineering`]);
+
+  it.each([/what the criterion makes observable/i, /one surface can make it observable/i])("only surface-assessment.md holds %s", (phrase) => {
+    expect(holders(phrase, files), "the derivation rule has a copy outside surface-assessment.md, or none in it").toEqual([SURFACE]);
+  });
+
+  it.each([`${HARNESS}/procedures/issue-contract.md`, `${HARNESS}/skills/engineering/dx-implement-issue/SKILL.md`])("%s links to surface-assessment.md", (file) => {
+    expect(flat(file), `${file} does not name surface-assessment.md`).toContain("surface-assessment.md");
   });
 });

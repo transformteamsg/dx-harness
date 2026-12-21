@@ -82,13 +82,13 @@ describe("the summary reports what the declaration answered", () => {
 describe("the review eval suite gives every case what a reader grades it by", () => {
   const suite = JSON.parse(read(`${REVIEW}/evals/evals.json`));
 
-  it("gives every case the four fields a reader grades it by", () => {
+  /* skill-files.test.ts checks the prompt and the expected output of every
+     eval suite. */
+  it("gives every case a fixture setup and an assertion", () => {
     expect(suite.evals.length, "the evals list of evals.json is empty").toBeGreaterThan(0);
     for (const evalCase of suite.evals) {
-      expect(evalCase.fixture_setup, `case ${evalCase.name}`).toBeTruthy();
-      expect(evalCase.prompt, `case ${evalCase.name}`).toBeTruthy();
-      expect(evalCase.expected_output, `case ${evalCase.name}`).toBeTruthy();
-      expect(evalCase.assertions.length, `case ${evalCase.name}`).toBeGreaterThan(0);
+      expect(evalCase.fixture_setup, `case ${evalCase.name} has no fixture setup`).toBeTruthy();
+      expect(evalCase.assertions.length, `case ${evalCase.name} has no assertion`).toBeGreaterThan(0);
     }
   });
 });

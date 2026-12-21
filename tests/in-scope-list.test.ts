@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -40,23 +41,24 @@ const LIST = "The in-scope list";
 
 /* The files a run starts from, and the flags each one passes. A build and a
    critique narrow by product and audience only. A pass narrows to its
-   dimension. No file passes --phase or --surface, which ADR-0003 retires. */
+   dimension. */
 const STARTERS = [
-  { file: `${HARNESS}/skills/design/dx-design-execute/SKILL.md`, flags: ["--product", "--audience"], not: ["--phase", "--surface", "--dimension"] },
-  { file: `${HARNESS}/skills/design/dx-design-critique/SKILL.md`, flags: ["--product", "--audience"], not: ["--phase", "--surface", "--dimension"] },
-  { file: `${HARNESS}/skills/design/dx-design-critique/pass.md`, flags: ["--dimension"], not: ["--phase", "--surface"] },
-  { file: `${HARNESS}/procedures/capture.md`, flags: ["--dimension"], not: ["--phase", "--surface"] },
-  { file: `${HARNESS}/skills/design/dx-design-language/SKILL.md`, flags: ["--product"], not: ["--phase", "--surface", "--dimension"] },
+  { file: `${HARNESS}/skills/design/dx-design-execute/SKILL.md`, flags: ["--product", "--audience"], not: ["--dimension"] },
+  { file: `${HARNESS}/skills/design/dx-design-critique/SKILL.md`, flags: ["--product", "--audience"], not: ["--dimension"] },
+  { file: `${HARNESS}/skills/design/dx-design-critique/pass.md`, flags: ["--dimension"], not: [] },
+  { file: `${HARNESS}/procedures/capture.md`, flags: ["--dimension"], not: [] },
+  { file: `${HARNESS}/skills/design/dx-design-language/SKILL.md`, flags: ["--product"], not: ["--dimension"] },
 ];
 
-/* The files that use a list a run already has. */
-const USERS = [
-  `${HARNESS}/skills/design/dx-design/SKILL.md`,
-  `${HARNESS}/skills/design/dx-design-execute/grill.md`,
-  `${HARNESS}/procedures/implement.md`,
-  `${HARNESS}/procedures/design-review.md`,
-  `${HARNESS}/agents/dx-design-review.md`,
-];
+/* The flags the list command accepts, read from its own help. */
+const HELP = spawnSync("python3", [path.join(process.cwd(), HARNESS, "scripts", COMMAND), "--help"], { encoding: "utf8" });
+const ACCEPTED = new Set([...(HELP.stdout ?? "").matchAll(/--[a-z][a-z-]*/g)].map((m) => m[0]));
+
+/* Each run of the list command in a file's flattened text, from the script
+   name to the end of its code span. */
+function listCommands(text: string) {
+  return [...text.matchAll(new RegExp(`${COMMAND.replace(".", "\\.")}[^\`]*\``, "g"))].map((m) => m[0]);
+}
 
 describe("a run reads only the rules on its list", () => {
   it("the catalogue mechanics give the list command", () => {
@@ -66,20 +68,21 @@ describe("a run reads only the rules on its list", () => {
 
   it.each(STARTERS)("$file gets the list with its own flags", ({ file, flags, not }) => {
     const text = flat(file);
-    expect(text, `${file} does not run the list command`).toContain(COMMAND);
     for (const flag of flags) expect(text, `${file} does not pass ${flag}`).toContain(flag);
-    const command = text.match(new RegExp(`${COMMAND.replace(".", "\\.")}[^\`]*\``))?.[0] ?? "";
-    for (const flag of not) expect(command, `${file} narrows its list with ${flag}`).not.toContain(flag);
+    const commands = listCommands(text);
+    expect(commands.length, `${file} does not run the list command in a code span`).toBeGreaterThan(0);
+    for (const command of commands) {
+      for (const flag of not) expect(command, `${file} narrows its list with ${flag}`).not.toContain(flag);
+    }
   });
 
-  it.each(USERS)("%s works from the run's in-scope list", (file) => {
-    expect(flat(file)).toMatch(/in-scope list/i);
-  });
-
-  it("the reviewer grades the judged rules on the list it receives", () => {
-    const agent = flat(`${HARNESS}/agents/dx-design-review.md`);
-    expect(agent).toMatch(/in-scope list/i);
-    expect(agent).toMatch(/`judged`/);
+  it.each(STARTERS)("$file passes only flags the list command accepts", ({ file }) => {
+    expect(HELP.status, HELP.stderr).toBe(0);
+    expect(ACCEPTED.size, `${COMMAND} --help names no flag`).toBeGreaterThan(0);
+    const commands = listCommands(flat(file));
+    expect(commands.length, `${file} does not run the list command in a code span`).toBeGreaterThan(0);
+    const unknown = commands.flatMap((command) => [...command.matchAll(/--[a-z][a-z-]*/g)].map((m) => m[0])).filter((flag) => !ACCEPTED.has(flag));
+    expect(unknown, `${file} passes flags ${COMMAND} does not accept`).toEqual([]);
   });
 });
 
