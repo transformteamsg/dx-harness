@@ -51,13 +51,13 @@ comparison does not read the message text.
 | `known-positive/inline-style.html` | a `style="…"` attribute |
 | `known-positive/attribute.vue` | `.vue`, which is not an ast-grep language at 0.44.1 and is reached only through `languageGlobs` |
 | `known-positive/type-assertion.ts` | `.ts` is matched by `language: ts` rules; aliased to tsx this file measurably returns zero findings at exit 0 |
-| `known-positive/heading-scope.css` | sizes inside an `h1` rule, a `.lead` rule, and a mixed `.lead, h2` group all reach TYP-3 |
 | `known-positive/dx-tokens-region.css` | the comment-delimited exemption, which stays a Python line filter |
 | `known-positive/waiver-claimed.css` | the L1 `[waiver-claimed]` downgrade, read from the raw source line |
 | `known-positive/line-boundary-first.css` | ast-grep's 0-based line converted exactly once: the only finding is on line 1 |
 | `known-positive/line-boundary-last.css` | the same at the other boundary, on a file with no trailing newline |
 | `known-negative/tokens-only.css` | every value through `var(…)` or on scale |
 | `known-negative/semantic-classes.tsx` | every colour through a semantic class |
+| `known-negative/heading-scope.css` | unitless line-heights in `h1`, `.lead`, and mixed `.lead, h2` rules, which neither check reports since TYP-2 was retired |
 
 ## The weak evidence, labelled as such
 

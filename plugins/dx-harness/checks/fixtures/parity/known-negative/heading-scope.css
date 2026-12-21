@@ -1,0 +1,25 @@
+/*
+ * heading-scope.css: a parity fixture for unitless line-heights in heading,
+ * body, and mixed rules.
+ *
+ * Expected findings: none from either check, so both records in expected/
+ * are empty.
+ *   type-scan    TYP-3 reads font sizes only. The pre-swap engine reported
+ *                TYP-2 on the .lead rules; #587 retired TYP-2.
+ *   token-audit  a unitless line-height is not a spacing value.
+ */
+h1 {
+  line-height: 1.2;
+}
+
+.lead {
+  line-height: 1.2;
+}
+
+.lead, h2 {
+  line-height: 1.2;
+}
+
+.card h2 {
+  line-height: 1.1;
+}
