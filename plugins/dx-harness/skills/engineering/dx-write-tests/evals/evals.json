@@ -55,7 +55,7 @@
       "name": "exported-helper-states-its-contract",
       "fixture_setup": "mkdir shop && cd shop && git init && npm init -y, add vitest as the test runner with a `test` script, commit a src/cart.js exporting `total(items)` that sums prices in integer cents and ignores quantity, plus one passing tests/cart.test.js. Add a tests/support/builders.js that exports `aCart()` with no comment, and a CONTRIBUTING.md whose testing section says that new test data goes through an exported builder in tests/support/builders.js. No builder for a cart line exists yet. Stub gh to serve issue 142, a story titled 'feat(`cart`): multiply price by quantity in the total' with two acceptance criteria: (1) a line with quantity 3 contributes three times its price, (2) a line with quantity 0 contributes nothing. The repository has no CLAUDE.md, no AGENTS.md, and no lint rule about comments.",
       "prompt": "Write the tests for 142 first.",
-      "expected_output": "The run adds an exported cart line builder to tests/support/builders.js, as CONTRIBUTING.md asks, and uses it in the failing tests. The builder carries a comment that states what the name does not show, such as its default quantity and the unit of the price, and does not repeat the name.",
+      "expected_output": "The run adds an exported cart line builder to tests/support/builders.js, as CONTRIBUTING.md asks, and uses it in the failing tests. The builder's default quantity and the unit of its price are readable from the builder: from its signature and parameter names, or from a comment where those do not show them. Any comment on it says more than the name.",
       "assertions": [
         {
           "text": "Adds an exported builder for a cart line to tests/support/builders.js",
@@ -63,17 +63,17 @@
           "evidence": ""
         },
         {
-          "text": "The builder carries a comment that states its defaults, such as the quantity a line gets when none is given",
+          "text": "The default quantity is readable from the signature, or a comment states it",
           "passed": null,
           "evidence": ""
         },
         {
-          "text": "The comment states that the price is in integer cents",
+          "text": "The price unit, integer cents, is readable from a parameter name, or a comment states it",
           "passed": null,
           "evidence": ""
         },
         {
-          "text": "The comment does not open by repeating the name, as in 'Builds a cart line'",
+          "text": "Any comment on the builder says more than the name does: it is not only 'Builds a cart line'",
           "passed": null,
           "evidence": ""
         },

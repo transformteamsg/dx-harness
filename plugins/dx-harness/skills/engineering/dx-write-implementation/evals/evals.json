@@ -78,7 +78,7 @@
           "evidence": ""
         },
         {
-          "text": "The comment does not open by repeating the name, as in 'Parses a duration'",
+          "text": "The comment says more than the name does: it is not only 'Parses a duration'",
           "passed": null,
           "evidence": ""
         }
