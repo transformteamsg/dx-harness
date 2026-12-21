@@ -86,6 +86,9 @@ const label = (file: RuleFile) => `${file.category}/${file.name}`;
 const catalogueFiles = files.filter((file) => catalogueCategories.includes(file.category));
 const withRemainder = files.filter((file) => remainderOf(file).length > 0);
 const catalogueJudged = rows.filter((row) => catalogueCategories.includes(row.category) && row.check === "judged");
+const hybridLint = catalogueFiles.filter((file) =>
+  rows.some((row) => row.check === "judged" && row.control === controlOf(file)),
+);
 
 const redirects = parse(read(path.join(RULES, "redirects.yaml"))) as {
   codes?: Record<string, string[]>;
@@ -95,11 +98,18 @@ const codes = redirects.codes ?? {};
 const notMoved = Object.keys(redirects.notMoved ?? {});
 
 describe("the rules to check", () => {
-  it("finds rule files, MAPPING.md rows, and both kinds of category", () => {
+  it("finds an entry in each list that a later case loops over", () => {
     expect(files.length).toBeGreaterThan(0);
     expect(rows.length).toBeGreaterThan(0);
     expect(catalogueCategories.length).toBeGreaterThan(0);
     expect(categories.length).toBeGreaterThan(catalogueCategories.length);
+    const lists = {
+      "rule files with a judgedRemainder": withRemainder,
+      "catalogue lint rules whose control also has a judged rule": hybridLint,
+      "judged rules of a catalogue category": catalogueJudged,
+      "controls under notMoved in redirects.yaml": notMoved,
+    };
+    expect(Object.keys(lists).filter((name) => lists[name as keyof typeof lists].length === 0), "empty lists").toEqual([]);
   });
 
   it("reads a code from every MAPPING.md row, and no code twice", () => {
@@ -141,9 +151,6 @@ describe("judgedRemainder names a rule that a judge or a human settles", () => {
     }
   });
 
-  const hybridLint = catalogueFiles.filter((file) =>
-    rows.some((row) => row.check === "judged" && row.control === controlOf(file)),
-  );
   it.each(hybridLint.map((file) => [label(file), file] as const))(
     "%s has a judgedRemainder, because its control also has a judged rule",
     (_, file) => {
@@ -165,7 +172,7 @@ describe("redirects.yaml lists each catalogue rule under its control", () => {
 
   it.each(notMoved)("names %s, which does not move, in the README of its category", (control) => {
     const readme = path.join(RULES, control.split("-")[0].toLowerCase(), "README.md");
-    expect(fs.existsSync(readme) ? read(readme) : "", readme).toContain(control);
+    expect(read(readme), readme).toContain(control);
   });
 });
 

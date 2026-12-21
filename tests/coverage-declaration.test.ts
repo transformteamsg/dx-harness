@@ -102,6 +102,7 @@ describe("the eval suite covers both declaration states", () => {
   });
 
   it("gives every case the four fields a reader grades it by", () => {
+    expect(suite.evals.length, "the evals list of evals.json is empty").toBeGreaterThan(0);
     for (const evalCase of suite.evals) {
       expect(evalCase.fixture_setup, `case ${evalCase.name}`).toBeTruthy();
       expect(evalCase.prompt, `case ${evalCase.name}`).toBeTruthy();

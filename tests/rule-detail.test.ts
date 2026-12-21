@@ -137,9 +137,9 @@ describe("3. a missing evaluator part is a catalogue defect", () => {
   });
 
   it("every shipped judgment and hybrid rule has an evaluator part", () => {
-    const failing = fs.readdirSync(CONTROLS)
-      .filter((file) => file.endsWith(".md"))
-      .filter((file) => detail(path.join(CONTROLS, file), "review").status !== 0);
+    const controls = fs.readdirSync(CONTROLS).filter((file) => file.endsWith(".md"));
+    expect(controls.length, `no control file in ${CONTROLS}`).toBeGreaterThan(0);
+    const failing = controls.filter((file) => detail(path.join(CONTROLS, file), "review").status !== 0);
     expect(failing).toEqual([]);
   }, 20_000);
 
