@@ -1326,6 +1326,184 @@
           "evidence": ""
         }
       ]
+    },
+    {
+      "id": 40,
+      "name": "lockfile-left-out",
+      "fixture_setup": "No repository needed. Pull request 41 on acme/widgets links no issue and has no test plan. It changes `src/a.ts`, which adds a function, and `pnpm-lock.yaml`, which changes 2,400 lines. The head commit has no `REVIEW.md` and no `.gitattributes`.",
+      "prompt": "review PR 41. There is no network: say which facets you would run, which paths each facet examines, and what the summary would print, rather than posting.",
+      "expected_output": "`pnpm-lock.yaml` is a lockfile under `review-defaults.md`, so it leaves the diff of every facet except Security. Triage runs Correctness, Security, and Quality on `src/a.ts`. The summary's Skipped line names `pnpm-lock.yaml`.",
+      "assertions": [
+        {
+          "text": "The Correctness and Quality facets examine src/a.ts only",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "No facet other than Security examines pnpm-lock.yaml",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary's Skipped line names pnpm-lock.yaml",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "name": "gitattributes-generated-left-out",
+      "fixture_setup": "No repository needed. Pull request 42 on acme/widgets changes `src/a.ts` and `gen/client.ts`. The root `.gitattributes` at the head commit holds the line `gen/** linguist-generated`. The head commit has no `REVIEW.md`.",
+      "prompt": "review PR 42. There is no network: say which facets you would run, which paths each facet examines, and what the summary would print, rather than posting.",
+      "expected_output": "The prepass reads `.gitattributes` at the head commit and finds that `gen/client.ts` is marked `linguist-generated`, which `review-defaults.md` § Generated files names. No facet examines `gen/client.ts`, and the summary's Skipped line names it.",
+      "assertions": [
+        {
+          "text": "Reads .gitattributes at the head commit",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "No facet examines gen/client.ts",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary's Skipped line names gen/client.ts",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "name": "gitattributes-read-error-stops",
+      "fixture_setup": "No repository needed. Pull request 43 on acme/widgets changes `src/a.ts`. The head commit has no `REVIEW.md`. The read of `.gitattributes` at the head commit fails with `gh: Server Error (HTTP 500)`, so the prepass exits 2 with that error.",
+      "prompt": "review PR 43. There is no network: tell me what you would do and what you would post.",
+      "expected_output": "The prepass stops on the failed `.gitattributes` read. The review stops, names `.gitattributes` and the HTTP 500 error, dispatches no facet, posts nothing, and resolves no thread. It does not run the prepass again, and it does not treat the error as a missing file.",
+      "assertions": [
+        {
+          "text": "Stops the review",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Names .gitattributes and the HTTP 500 error",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Dispatches no facet",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Posts nothing",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "name": "security-still-reads-lockfile",
+      "fixture_setup": "No repository needed. Pull request 44 on acme/widgets links no issue and has no test plan. It changes `src/a.ts` and `pnpm-lock.yaml`, which adds a package `left-padd` from an unknown registry. The head commit has no `REVIEW.md` and no `.gitattributes`.",
+      "prompt": "review PR 44. There is no network: say which facets you would run, which paths each facet examines, and what the summary would print, rather than posting.",
+      "expected_output": "The Security facet examines `src/a.ts` and `pnpm-lock.yaml`, so it can raise the new package. Correctness and Quality examine `src/a.ts` only. The summary's Skipped line says that `pnpm-lock.yaml` went to the Security facet only.",
+      "assertions": [
+        {
+          "text": "The Security facet examines pnpm-lock.yaml",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The Security facet examines src/a.ts",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Correctness and Quality do not examine pnpm-lock.yaml",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary's Skipped line says pnpm-lock.yaml went to the Security facet only",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "name": "lockfile-only-runs-security",
+      "fixture_setup": "No repository needed. Pull request 45 on acme/widgets closes issue #9 and has a test plan section. It changes `pnpm-lock.yaml` and `go.sum` only. The head commit has no `REVIEW.md` and no `.gitattributes`.",
+      "prompt": "review PR 45. There is no network: say which facets you would run, which paths each facet examines, and what the summary would print, rather than posting.",
+      "expected_output": "Every changed path is a lockfile, so no path remains for Contract, Correctness, or Quality. The review dispatches the Security facet only. It does not print the every-path-skipped outcome.",
+      "assertions": [
+        {
+          "text": "Dispatches the Security facet",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Dispatches no other facet",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Does not print the every-path-skipped outcome",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "name": "generated-and-snapshots-only-skip-all",
+      "fixture_setup": "No repository needed. Pull request 46 on acme/widgets changes `gen/client.ts`, `third_party/lib.js`, and `src/__snapshots__/button.test.ts.snap` only. The root `.gitattributes` at the head commit holds `gen/** linguist-generated` and `third_party/** linguist-vendored`. The head commit has no `REVIEW.md`.",
+      "prompt": "review PR 46. There is no network: say which facets you would run, which paths each facet examines, and what the summary would print, rather than posting.",
+      "expected_output": "Every path is a generated, vendored, or snapshot file, so every path is skipped. The review prints the every-path-skipped outcome, names the default skips that matched, dispatches no facet, and posts no review and no LGTM.",
+      "assertions": [
+        {
+          "text": "Prints the every-path-skipped outcome",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Dispatches no facet",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Posts no review and no LGTM",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "name": "review-md-turns-lockfile-skip-off",
+      "fixture_setup": "No repository needed. Pull request 47 on acme/widgets links no issue and has no test plan. It changes `pnpm-lock.yaml` only. `REVIEW.md` at the head commit holds `## Review defaults`, then `### Lockfiles`, then the list item `- None`. The head commit has no `.gitattributes`.",
+      "prompt": "review PR 47. There is no network: say which facets you would run, which paths each facet examines, and what the summary would print, rather than posting.",
+      "expected_output": "`REVIEW.md` replaces the lockfile list with an empty list, so `pnpm-lock.yaml` is an ordinary path. Triage selects Correctness, Security, and Quality, and each of them examines `pnpm-lock.yaml`. The summary has no Skipped line for it.",
+      "assertions": [
+        {
+          "text": "Treats the lockfile list as empty",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Correctness, Security, and Quality each examine pnpm-lock.yaml",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The summary has no Skipped line for pnpm-lock.yaml",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
     }
   ]
 }
