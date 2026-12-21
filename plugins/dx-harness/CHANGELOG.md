@@ -11,6 +11,7 @@
 - **One code comment standard**: `dx-write-tests`, `dx-write-implementation`, and `dx-implement-issue` write comments to the standard in `procedures/code-comments.md`, unless the repository sets its own comment rule ([#653](https://github.com/transformteamsg/dx-harness/issues/653)).
 - **Code comment review**: `dx-code-review` flags a comment that restates the code, narrates the change, leaves out a reason the code does not show, or no longer matches the code below it, and it judges comments by `procedures/code-comments.md` or by a comment rule in `REVIEW.md` ([#622](https://github.com/transformteamsg/dx-harness/issues/622)).
 - **More AI-generated code checks**: `dx-code-review` flags a limit that differs across layers, an unhandled enum value, an unpassed field, an error code mapped two ways, an import or call that does not resolve at the head commit, a hardcoded value, and a new file that breaks its siblings' folder or naming pattern ([#621](https://github.com/transformteamsg/dx-harness/issues/621)).
+- **A model for each facet**: each `dx-code-review` facet runs on the model that the `model` field of its agent definition in `agents/` names, which is the session model for every facet today, falls back to the session model where the session cannot use that model, and the summary names the model of each facet ([#635](https://github.com/transformteamsg/dx-harness/issues/635)).
 
 ### Fixed
 

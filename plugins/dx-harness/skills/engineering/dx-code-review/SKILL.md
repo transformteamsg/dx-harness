@@ -52,6 +52,11 @@ evidence where it has none, runs its angles, and returns candidates. It never po
 | Security | `dx-code-review-security` | Security | security; vulnerabilities; secrets, keys, or tokens; injection; auth; personal or customer data; path traversal or SSRF |
 | Quality | `dx-code-review-quality` | Reuse, Simplification, Efficiency, Altitude, Comments | quality; duplication; helpers or utils; simpler or hard to read; performance, speed, or queries in loops; the wrong layer; code comments |
 
+Each facet has an agent definition of the same name in
+[../../../agents/](../../../agents/). Its `model` field is the model that the facet
+runs on, and `inherit` is the session model: the model of the session that received
+the request.
+
 Design is not among them. Send a design question to the design skills.
 
 ### Choosing the facets
@@ -112,7 +117,7 @@ Read House style and `references/inline-comment-format.md` at step 10, and
 `references/summary-format.md` at step 11, not at the start of the run. Where every
 path is skipped, read House style and the summary format at step 4 instead.
 
-Every posted comment ends with this footer, `{model}` replaced by the current model ID (for example `claude-sonnet-4-6`):
+Every posted comment ends with this footer, `{model}` replaced by the session model ID (for example `claude-sonnet-4-6`):
 
 ```
 ---
@@ -150,12 +155,13 @@ The second line goes on an inline finding only, and the summary comment omits it
    - **`every_path_skipped` is true** → print the every-path-skipped outcome in [references/summary-format.md](references/summary-format.md), name the rules in `review_md.skip_rules` and the `section` of each entry in `paths.default_skipped`, and stop.
    - **Otherwise** → step 5. Carry `paths.skipped`, `paths.default_skipped`, and `paths.security_only` to the summary's Skipped line, and `review_md.unknown_overrides` to its Not applied line.
 5. Choose the facets per Choosing the facets. `triage.selected` holds the facets that triage picks. Where no facet is left, print the every-path-skipped outcome and stop.
-6. **Dispatch the facets in parallel.** Start one subagent for each chosen facet, all in one message, so that they run at the same time. Give each one this prompt and nothing else:
+6. **Dispatch the facets in parallel.** Start one subagent for each chosen facet from the facet's agent definition, all in one message, so that they run at the same time. Set no model on the dispatch, so the definition's `model` field applies. Give each one this prompt and nothing else:
 
    > "Facet run dispatched by dx-code-review. Run `<path to the facet's SKILL.md>` on {forge} {owner}/{repo} request {number} at head commit {head_sha}, with the evidence bundle at {bundle}."
 
    Where there is no `{bundle}`, leave out the bundle clause and add "Leave these paths out of the diff: <paths>." With a bundle, add no such sentence. Its paths are the `path` of each entry in `paths.default_skipped`, and for every facet except Security, the `path` of each entry in `paths.security_only`. Leave out that sentence where it names no path. Add the issue number where the reviewer gave one in step 7. Wait until every subagent has returned, and start no wake-up, monitor, or polling call while they run.
 7. **Collect the results.** Check these in order and take the first that fits:
+   - **A subagent does not start, and its error names the model that the facet's agent definition sets** ("unknown model: claude-mini-2", "you do not have access to this model") → start that facet again from the same agent definition, with the dispatch's model set to the session model. Where the dispatch takes only a model family alias, give the session model's family (`opus` for `claude-opus-5-5`). Record the facet and the model that the session cannot use for the summary's Models line, and repeat this step. A second failure of that facet takes the next bullet.
    - **A subagent fails, returns no result, or returns `Status: failed`** → stop the review. Post nothing and resolve no thread. Name each facet that failed and its error.
    - **The Contract result has the no-issue question** → ask it. A number in reply → dispatch the Contract facet again with that number, and repeat this step. "Proceed" → keep the result.
    - **The Contract result has the uncovered-items question** → ask it. "No" → stop the review, post nothing, and resolve no thread, including where other facets already returned candidates. "Yes" → step 8.
@@ -182,7 +188,7 @@ The second line goes on an inline finding only, and the summary comment omits it
     }' -f threadId="{thread_id}"
     ```
 10. **Post once.** Post every finding that no analysis step dropped, including a missing-test candidate from the Contract facet. Post them as a **single review**, not one comment per finding and not one review per facet: [references/inline-comment-format.md](references/inline-comment-format.md) for the `gh api` invocation and its fallback.
-11. Print the outcome and summary per [references/summary-format.md](references/summary-format.md), chosen once for the whole review. Merge each facet's `Truncated`, `Skipped`, `Declared manual`, and `Reviewer To-Do` lines into the one summary.
+11. Print the outcome and summary per [references/summary-format.md](references/summary-format.md), chosen once for the whole review. Merge each facet's `Model`, `Truncated`, `Skipped`, `Declared manual`, and `Reviewer To-Do` lines into the one summary.
 
 ---
 
@@ -208,7 +214,7 @@ A finding produced by a rule from `REVIEW.md` names that rule.
      It ranks a nit whose `evidence` cites a `file:line` above one that does not, then by diff order. It prints `kept`, the first `{nit_cap}`, and `held_back`, the rest, as positions in that array, counted from 0, in rank order.
 
      **Backfill a kept nit that step 3 drops:** pull in the first nit left in `held_back`, verify it, and repeat until `{nit_cap}` nits stand or `held_back` is empty. Carry the number still in `held_back`, not `held_back_count`, to the summary.
-3. **Verify each surviving candidate in one pass.** Take one candidate, do all three parts below on it, then take the next. Read every file per `review-facet.md` § Reading repository files.
+3. **Verify each surviving candidate in one pass.** Verify in this session, on the session model, never in a subagent, also where the facet that raised a candidate ran on another model. Take one candidate, do all three parts below on it, then take the next. Read every file per `review-facet.md` § Reading repository files.
 
    Before Part 1 of the first candidate, read in one call, one command or several reads in one message, every file that a surviving candidate names in its `file` or `evidence` field. Where `bundle.error` is null, read a path in `bundle.files` from the local file it names. A path in `bundle.absent` does not exist at `{head_sha}`, so it takes no read. Read each other file at `{head_sha}`. Where a suggestion names a library or a shell command, add all four manifests that Part 2 lists. Read in a later call only a file that the first read did not hold: one that a part below shows you need, or one that a backfilled nit names.
 

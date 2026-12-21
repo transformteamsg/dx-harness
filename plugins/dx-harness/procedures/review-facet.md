@@ -193,6 +193,7 @@ content, except `Facet` and `Status`.
 Facet: <facet name>
 Status: complete | failed: <the command or file, and its error>
 Head: {head_sha}
+Model: <the ID of the model that this run is on>
 Candidates:
   - <one entry per candidate, with every field from Running the angles>
 Truncated: <angle>: <number trimmed>

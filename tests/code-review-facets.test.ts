@@ -131,6 +131,27 @@ describe("a facet never posts", () => {
   });
 });
 
+/* The orchestrator starts each facet from its agent definition, and the model
+   field there is the model that facet runs on. plugin.json lists each agent
+   file, so a definition it does not list never loads. See issue #635. */
+describe("each facet has an agent definition that declares its model", () => {
+  const manifest: { agents?: string[] } = JSON.parse(read(`${HARNESS}/.claude-plugin/plugin.json`));
+
+  it.each(FACETS)("%s has an agent definition of the same name", (facet) => {
+    expect(frontmatter(`${HARNESS}/agents/${facet}.md`).data.name).toBe(facet);
+  });
+
+  it.each(FACETS)("%s declares a model in its agent definition", (facet) => {
+    const { data } = frontmatter(`${HARNESS}/agents/${facet}.md`);
+    const model = (data as { model?: unknown }).model;
+    expect(typeof model === "string" && model.trim() !== "", `${facet} declares no model`).toBe(true);
+  });
+
+  it.each(FACETS)("%s has its agent definition registered in plugin.json", (facet) => {
+    expect(manifest.agents ?? [], `plugin.json does not register ${facet}`).toContain(`./agents/${facet}.md`);
+  });
+});
+
 describe("the facets share one procedure", () => {
   it.each(FACETS)("%s links the shared facet procedure", (facet) => {
     expect(read(`${ENGINEERING}/${facet}/SKILL.md`)).toContain("procedures/review-facet.md");
