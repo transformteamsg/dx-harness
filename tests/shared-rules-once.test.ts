@@ -298,8 +298,10 @@ describe("the pattern skill states one line-length measure", () => {
 
 /* A writer and a reviewer judge a test by one standard. test-standards.md
    holds each item once, and the skills on both sides link to it, so the two
-   halves cannot drift apart. Each pattern is the shortest phrase that
-   identifies its item. See issue #649. */
+   halves cannot drift apart. Each pattern matches the rule's claim rather
+   than one example word, because the copy this replaced in dx-write-tests
+   was a paraphrase ("asserts a function was called"). A pattern may span a
+   sentence break, as the README's old skip rule did. See issue #649. */
 describe("the test quality standard is stated once, in test-standards.md", () => {
   const STANDARD = `${HARNESS}/procedures/test-standards.md`;
   const ENGINEERING = `${HARNESS}/skills/engineering`;
@@ -324,13 +326,13 @@ describe("the test quality standard is stated once, in test-standards.md", () =>
   }
 
   const ITEMS = [
-    { item: "mock-only assertion", pattern: /\ba spy\b/i },
-    { item: "no behaviour assertion", pattern: /no error was thrown/i },
-    { item: "snapshot only", pattern: /stored snapshot/i },
-    { item: "a missing file throws", pattern: /missing file/i },
-    { item: "a loop has a non-empty guard", pattern: /non-empty guard/i },
-    { item: "a negative assertion has proof of the run", pattern: /negative assertion/i },
-    { item: "a case without its tool skips", pattern: /\bskips?\b[^.]*\bnot pass/i },
+    { item: "mock-only assertion", pattern: /\b(mock|spy|logger|function|method|stub)s?\b[^.]{0,40}\b(was|were|is|are|been|got) called\b/i },
+    { item: "no behaviour assertion", pattern: /\b(no error (was|is) thrown|nothing (was )?thrown|nothing threw|(value|result) is defined)\b/i },
+    { item: "snapshot only", pattern: /\b(only[^.]{0,40}\bsnapshot|snapshot only)\b/i },
+    { item: "a missing file throws", pattern: /\b(missing|absent|nonexistent) file\b[^.]{0,40}\b(throws?|empty)\b/i },
+    { item: "a loop has a non-empty guard", pattern: /\bnon-?empty (guard|check)\b/i },
+    { item: "a negative assertion has proof of the run", pattern: /\b(negative assertion|proof that the (run|check|scan) (happened|ran))\b/i },
+    { item: "a case without its tool skips", pattern: /\bskips?\b.{0,80}\b(not|never) pass/i },
   ];
 
   it("the readers include the standard", () => {
