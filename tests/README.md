@@ -33,7 +33,6 @@ A test that confirms a trim or a migration happened has no value after the merge
 
 - Don't assert a count, such as 187 rules, or an exact list of codes. A correct new rule must not fail a test.
 - Assert the property that each item must have.
-- Put a non-empty guard on the list.
 
 ### Don't duplicate a check
 
@@ -56,10 +55,7 @@ If the property belongs in one of these, add a case there. Don't add a test that
 
 ### Make sure the test can fail
 
-- Reading a missing file must throw. Don't return `""` for a missing file, because then every `.not.toMatch` passes.
-- A loop or an `it.each` over a list needs a non-empty guard.
-- A negative assertion, such as "no findings", needs proof that the run happened.
-- A case that needs a browser skips when no browser is present. It must not pass.
+- Meet [the test standards](../plugins/dx-harness/procedures/test-standards.md), which the harness skills apply when they write or review a test.
 - Before you commit, break the thing the test protects. Confirm that the test fails with a message that names the cause, then revert the break.
 
 ### Keep the test cheap

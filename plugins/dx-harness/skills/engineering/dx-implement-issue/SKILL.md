@@ -32,7 +32,7 @@ item sits on which surface. Then, for each numbered contract item, state:
 
 - What code needs to change or be created
 - Which files are affected
-- What the corresponding test will assert
+- What the corresponding test will assert, in a form that matches no item in [../../../procedures/test-standards.md](../../../procedures/test-standards.md)
 
 Plan only what the assessment's value permits, per
 [../../../procedures/surface-assessment.md](../../../procedures/surface-assessment.md).
