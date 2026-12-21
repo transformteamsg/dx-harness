@@ -12,14 +12,41 @@ const SCRIPT = path.join(process.cwd(), "plugins/dx-harness/scripts/review-prepa
 
 const STUB = `#!/bin/sh
 echo "$1 $2 $3" >> "$FAKE_GH/calls.log"
-case "$1 $2" in
-  "pr view") key=pr ;;
-  "api graphql") key=threads ;;
+case "$1 $2 $*" in
+  "pr view"*) key=pr ;;
+  "pr diff"*) key=diff ;;
+  "api graphql"*reviewThreads*) key=threads ;;
+  "api graphql"*expression*) key=blobs ;;
   api\\ *contents/REVIEW.md*) key=review ;;
   *) echo "unexpected gh call: $*" >&2; exit 9 ;;
 esac
 if [ -f "$FAKE_GH/$key.fail" ]; then cat "$FAKE_GH/$key.fail" >&2; exit 1; fi
+if [ "$key" = blobs ]; then exec python3 "$FAKE_GH/blobs.py" "$@"; fi
 cat "$FAKE_GH/$key.json"
+`;
+
+/* Answers the file query from tree.json: each `-f <alias>=<sha>:<path>`
+   variable gets the blob at that path, so the stub does not depend on the
+   order or the aliases the script picks. */
+const BLOBS = `import json, os, sys
+tree = json.load(open(os.path.join(os.environ["FAKE_GH"], "tree.json")))
+out = {}
+args = sys.argv[1:]
+for flag, value in zip(args, args[1:]):
+    if flag != "-f" or value.startswith(("query=", "owner=", "repo=")):
+        continue
+    alias, _, expression = value.partition("=")
+    sha, _, path = expression.partition(":")
+    entry = tree.get(path) if sha == "abc123" else None
+    if entry is None:
+        out[alias] = None
+    elif entry == "directory":
+        out[alias] = {"__typename": "Tree"}
+    elif entry == "binary":
+        out[alias] = {"__typename": "Blob", "isBinary": True, "isTruncated": False, "text": None}
+    else:
+        out[alias] = {"__typename": "Blob", "isBinary": False, "isTruncated": False, "text": entry}
+print(json.dumps({"data": {"repository": out}}))
 `;
 
 type Fixture = {
@@ -28,7 +55,10 @@ type Fixture = {
   closing?: number[];
   threads?: { resolved: boolean; body: string; up?: number; down?: number }[];
   reviewMd?: string | "directory";
-  fail?: Partial<Record<"pr" | "threads" | "review", string>>;
+  diff?: string;
+  /* The files at the head commit. A path not listed does not exist there. */
+  tree?: Record<string, string | "binary" | "directory">;
+  fail?: Partial<Record<"pr" | "threads" | "review" | "diff" | "blobs", string>>;
 };
 
 function fixture(f: Fixture) {
@@ -36,6 +66,7 @@ function fixture(f: Fixture) {
   const bin = path.join(dir, "bin");
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, "gh"), STUB, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, "blobs.py"), BLOBS);
   const write = (name: string, value: unknown) =>
     fs.writeFileSync(path.join(dir, name), typeof value === "string" ? value : JSON.stringify(value));
   write("pr.json", {
@@ -79,6 +110,9 @@ function fixture(f: Fixture) {
   else if (f.reviewMd !== undefined)
     write("review.json", { type: "file", content: Buffer.from(f.reviewMd).toString("base64") });
   else write("review.fail", "gh: Not Found (HTTP 404)");
+  const files = f.files ?? ["src/a.ts"];
+  write("diff.json", f.diff ?? files.map((p) => `diff --git a/${p} b/${p}\n`).join(""));
+  write("tree.json", f.tree ?? Object.fromEntries(files.map((p) => [p, `// ${p}\n`])));
   for (const [key, message] of Object.entries(f.fail ?? {})) write(`${key}.fail`, message);
   return { dir, bin, out: path.join(dir, "prepass.json") };
 }
@@ -139,10 +173,10 @@ describe("prepare writes the mechanics of a review to one file", () => {
     expect(out.triage.selected).toEqual(["Contract", "Correctness", "Security", "Quality"]);
   });
 
-  it("reads the head commit, the threads, and REVIEW.md in three gh calls", () => {
+  it("reads the head commit, the threads, REVIEW.md, the diff, and the files in five gh calls", () => {
     const run = prepare({});
     expect(run.status, run.stderr).toBe(0);
-    expect(run.calls).toHaveLength(3);
+    expect(run.calls).toHaveLength(5);
     expect(run.calls.find((c) => c.includes("REVIEW.md"))).toContain("ref=abc123");
   });
 
@@ -150,6 +184,58 @@ describe("prepare writes the mechanics of a review to one file", () => {
     const run = prepare({ threads: [{ resolved: false, body: "a human comment" }] });
     expect(run.written.threads.re_review).toBe(false);
     expect(run.written.threads.open_skill).toEqual([]);
+  });
+});
+
+/* Issue #629: the orchestrator fetches the evidence once, and every facet
+   and verification read it from the bundle. */
+describe("prepare writes the evidence bundle that the facets read", () => {
+  const read = (file: string) => fs.readFileSync(file, "utf8");
+
+  it("holds the diff, REVIEW.md, the manifests, and each remaining file at the head commit", () => {
+    const reviewMd = "## Skip\n- `vendor/**`\n";
+    const run = prepare({
+      files: ["src/a.ts", "vendor/x.js", "src/gone.ts"],
+      reviewMd,
+      diff: "diff --git a/src/a.ts b/src/a.ts\n+const a = 1;\n",
+      tree: { "src/a.ts": "const a = 1;\n", "vendor/x.js": "skipped\n", "package.json": "{}\n" },
+    });
+    expect(run.status, run.stderr).toBe(0);
+    const bundle = run.written.bundle;
+    expect(bundle.error).toBeNull();
+    expect(bundle.head_sha).toBe("abc123");
+    expect(JSON.parse(read(bundle.index))).toEqual({ ...bundle, index: bundle.index });
+    expect(read(bundle.diff)).toBe("diff --git a/src/a.ts b/src/a.ts\n+const a = 1;\n");
+    expect(read(bundle.files["src/a.ts"])).toBe("const a = 1;\n");
+    expect(read(bundle.files["REVIEW.md"])).toBe(reviewMd);
+    expect(read(bundle.files["package.json"])).toBe("{}\n");
+    expect(bundle.files).not.toHaveProperty("vendor/x.js");
+    expect(bundle.absent).toEqual(expect.arrayContaining(["src/gone.ts", "go.mod", "requirements.txt", "Gemfile"]));
+    expect(bundle.absent).not.toContain("vendor/x.js");
+  });
+
+  it("fetches the diff once and every file in one query", () => {
+    const run = prepare({ files: ["src/a.ts", "src/b.ts", "src/c.ts"] });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.calls.filter((c) => c.startsWith("pr diff"))).toHaveLength(1);
+    expect(run.calls.filter((c) => c.startsWith("api graphql"))).toHaveLength(2);
+    expect(Object.keys(run.written.bundle.files)).toEqual(expect.arrayContaining(["src/a.ts", "src/b.ts", "src/c.ts"]));
+  });
+
+  it("records a binary file and a directory as not held, so a facet reads them itself", () => {
+    const run = prepare({ files: ["img.png", "src/dir"], tree: { "img.png": "binary", "src/dir": "directory" } });
+    expect(run.status, run.stderr).toBe(0);
+    const bundle = run.written.bundle;
+    expect(bundle.files).not.toHaveProperty("img.png");
+    expect(bundle.not_held.map((n: { path: string }) => n.path)).toEqual(["img.png", "src/dir"]);
+  });
+
+  it.each(["diff", "blobs"] as const)("a failed %s call leaves no bundle, and the prepass still succeeds", (key) => {
+    const run = prepare({ fail: { [key]: "gh: Resource not accessible by integration (HTTP 403)" } });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.head_sha).toBe("abc123");
+    expect(run.written.bundle.error).toContain("(HTTP 403)");
+    expect(run.written.bundle).not.toHaveProperty("files");
   });
 });
 
