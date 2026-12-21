@@ -62,22 +62,22 @@ describe("TX rules that do not apply", () => {
 
   it.skipIf(!shared)("TX-12a skips an immediate outcome", async () => {
     const r = await run(dir, "TX-12a", { pages: { start: ["/"], success: ["/"] }, product: { outcomeImmediate: true } });
-    expect([r.findings, r.notes]).toEqual([[], []]);
+    expect([r.ran, r.findings, r.notes]).toEqual([["TX-12a"], [], []]);
   });
 
   it.skipIf(!shared)("TX-10a skips a reason that policy withholds", async () => {
     const r = await run(dir, "TX-10a", { pages: { failure: ["/"] }, product: { reasonWithheld: true }, rules: { "TX-10a": { reasonSelector: "[data-reason]" } } });
-    expect([r.findings, r.notes]).toEqual([[], []]);
+    expect([r.ran, r.findings, r.notes]).toEqual([["TX-10a"], [], []]);
   });
 
   it.skipIf(!shared)("a rendered rule with an empty page list does not apply", async () => {
     const r = await run(dir, "TX-11b", { pages: { success: [] } });
-    expect([r.findings, r.notes]).toEqual([[], []]);
+    expect([r.ran, r.findings, r.notes]).toEqual([["TX-11b"], [], []]);
   });
 
   it("TX-4a does not apply to a flow shorter than the minimum", async () => {
     const r = await run(dir, "TX-4a", { product: { flowPages: ["/"] }, rules: { "TX-4a": { minStepsForIndicator: 2 } } });
-    expect([r.findings, r.notes]).toEqual([[], []]);
+    expect([r.ran, r.findings, r.notes]).toEqual([["TX-4a"], [], []]);
   });
 
   it("TX-3a reports not configured when the limit is unset", async () => {

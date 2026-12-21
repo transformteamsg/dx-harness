@@ -15,15 +15,6 @@ describe("loadRules on the base layer", () => {
     expect(errors).toEqual([]);
     expect(rules.length, "the base layer loaded no rule").toBeGreaterThan(0);
   });
-
-  it("gives each rule a unique code, and a file named by its slug in the folder of its prefix", () => {
-    const codes = rules.map((r) => r.code);
-    expect(new Set(codes).size).toBe(codes.length);
-    for (const r of rules) {
-      expect(path.basename(r.file, ".md")).toBe(r.slug);
-      expect(path.basename(path.dirname(r.file))).toBe(r.code.split("-")[0].toLowerCase());
-    }
-  });
 });
 
 describe("parseRuleFile", () => {

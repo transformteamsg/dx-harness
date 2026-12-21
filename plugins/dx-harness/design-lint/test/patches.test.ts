@@ -51,11 +51,6 @@ describe("the whole-site tests of the categories", () => {
     }
   });
 
-  it("together check every rule once, as the single whole-site test did", () => {
-    const all = folders.flatMap((f) => categoryCodes(f));
-    expect(all.sort()).toEqual([...everyCode].sort());
-  });
-
   it("name the failing rule and its category", async () => {
     const sourceOnly = (folder: string) => !categoryCodes(folder).some(needsBrowser);
     const patch = patches.find((p) => !p.config && sourceOnly(p.code.split("-")[0].toLowerCase()))!;

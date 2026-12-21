@@ -9,13 +9,13 @@ import { lint } from "../src/lint.ts";
 import { applyPatch, readPatch } from "../src/patch.ts";
 import { launchBrowser } from "../src/rendered.ts";
 import { loadRules } from "../src/rules/load.ts";
-import { BASE, compare } from "./helpers.ts";
-import type { Expected } from "./helpers.ts";
+import { BASE } from "./helpers.ts";
 
-/* PR-6b runs only in CI, and the shared fixture and patch tests run with ci off,
-   so they skip it. This file runs the same fixtures and the demo patch with ci on.
-   The fixture config sets engines to chromium, which is always installed where
-   the rendered tests run. */
+/* PR-6b runs only in CI. fixtures.test.ts runs its fixture pair with ci on, and
+   the shared patch tests run with ci off, so they skip it. This file runs the demo
+   patch with ci on, and the cases that the fixture pair does not show. The
+   fixture config sets engines to chromium, which is always installed where the
+   rendered tests run. */
 
 const { rules } = loadRules(BASE);
 let browser: Browser | null = null;
@@ -47,17 +47,8 @@ const run = (dir: string, configFile: string, configDir: string, ci: boolean) =>
 
 describe.skipIf(!browser)("PR-6b with ci on", () => {
   const config = path.join(FIXTURE, "config.json");
-  it("passes the passing site", async () => {
-    const result = await run(path.join(FIXTURE, "pass"), config, FIXTURE, true);
-    expect(result.ran).toEqual(["PR-6b"]);
-    expect(result.findings).toEqual([]);
-    expect(result.notes).toEqual([]);
-  });
-
-  it("fails the failing site with one finding for each smoke check", async () => {
-    const expected = JSON.parse(fs.readFileSync(path.join(FIXTURE, "expected-ci.json"), "utf8")) as Expected[];
+  it("names the smoke check that fails in each finding on the failing site", async () => {
     const result = await run(path.join(FIXTURE, "fail"), config, FIXTURE, true);
-    expect(compare(result.findings, path.join(FIXTURE, "fail"), rules, expected, "PR-6b")).toEqual({ missing: [], extra: [] });
     const messages = result.findings.map((f) => f.message).join("\n");
     expect(messages).toMatch(/In chromium, loads-without-errors fails/);
     expect(messages).toMatch(/no-horizontal-scroll fails: the page scrolls sideways at 320 px/);

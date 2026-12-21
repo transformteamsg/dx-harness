@@ -6,7 +6,6 @@ import { loadConfig, mergeConfig } from "../src/config.ts";
 import { lint } from "../src/lint.ts";
 import { loadRules } from "../src/rules/load.ts";
 import { launchBrowser } from "../src/rendered.ts";
-import { modules } from "../src/registry.ts";
 import type { Browser } from "playwright-core";
 import { BASE, compare, missingFixturePairs } from "./helpers.ts";
 import type { Expected } from "./helpers.ts";
@@ -27,22 +26,12 @@ afterAll(async () => {
 });
 const browser = shared !== null;
 
-/* A lint rule proves itself with a fixture pair (lint/testing.md), and a rule
-   file with no pair fails here by name. The one exception is a rule that its
-   category README records as not built. No rule is unbuilt now. */
-const UNBUILT: string[] = [];
-
 /* This file runs each fixture directory that exists, so a lint rule with no
    fixture pair would pass without a word. This guard names it. */
 describe("every lint rule", () => {
-  it.each(rules.map((r) => r.code).filter((code) => !UNBUILT.includes(code)))("%s has a fixture pair", (code) => {
+  it.each(rules.map((r) => r.code))("%s has a fixture pair", (code) => {
     const rule = rules.find((r) => r.code === code)!;
     expect(missingFixturePairs([rule], FIXTURES)).toEqual([]);
-  });
-
-  it("lists only rules that exist and are not built as exceptions", () => {
-    for (const code of UNBUILT) expect(rules.map((r) => r.code)).toContain(code);
-    expect(UNBUILT.filter((code) => modules.some((m) => m.code === code))).toEqual([]);
   });
 });
 
@@ -99,7 +88,8 @@ for (const code of fs.readdirSync(FIXTURES).filter((name) => !name.startsWith(".
       surfaces: ["source", "project", "rendered"],
       select: [code],
       ignore: [],
-      ci: false,
+      /* A rule that runs only in CI, such as PR-6b, needs ci on, or it never runs here. */
+      ci: meta?.parameters.runOn === "ci",
       browser: shared ?? undefined,
     });
 
@@ -110,12 +100,14 @@ for (const code of fs.readdirSync(FIXTURES).filter((name) => !name.startsWith(".
 
     it.skipIf(skip)("passes the passing site with no finding and no note", async () => {
       const result = await run("pass");
+      expect(result.ran).toEqual([code]);
       expect(result.findings).toEqual([]);
       expect(result.notes).toEqual([]);
     });
 
     it.skipIf(skip)("fails the failing site with exactly the expected findings", async () => {
       const result = await run("fail");
+      expect(result.ran).toEqual([code]);
       expect(compare(result.findings, path.join(dir, "fail"), rules, expected, code)).toEqual({ missing: [], extra: [] });
       expect(result.notes).toEqual([]);
       /* A rendered finding at a page path, not at a file of the site, names its
