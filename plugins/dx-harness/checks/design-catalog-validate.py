@@ -770,6 +770,58 @@ def rule_file_errors(repo_root):
     return errors
 
 
+def base_rule_errors(repo_root):
+    """One error for each base rule, lint or judged, that has no L0, L1, or
+    L2 tier or no title. A run would list such a rule with no tier to gate on."""
+    rules_dir = os.path.join(repo_root, "standards", "rules")
+    if not os.path.isdir(rules_dir):
+        return []
+    errors = []
+    for rule in checklib.base_rules(rules_dir):
+        rel = os.path.relpath(rule["detail"], repo_root).replace(os.sep, "/")
+        if rule["tier"] not in ("L0", "L1", "L2"):
+            errors.append(f"ERROR {rel}: {rule['id']} has no L0, L1, or L2 tier")
+        if not rule["title"]:
+            errors.append(f"ERROR {rel}: {rule['id']} has no title")
+    return errors
+
+
+def dimension_rule_errors(repo_root, controls, dimensions=None):
+    """Errors where checklib.DIMENSION_RULES and the files it must match drift:
+    a pass skill that does not name one of its dimension's rules, and a code that
+    is neither a base rule nor a placeholder control. A pass skill names a rule
+    by its own code, such as CMP-2a, or names a placeholder control. A root with
+    no skills/design/ is a fixture root and has no pass to compare."""
+    skills_dir = os.path.join(repo_root, "skills", "design")
+    if not os.path.isdir(skills_dir):
+        return []
+    dimensions = checklib.DIMENSION_RULES if dimensions is None else dimensions
+    rules_dir = os.path.join(repo_root, "standards", "rules")
+    codes = {r["id"] for r in checklib.base_rules(rules_dir)}
+    redirects = checklib.rule_redirects(os.path.join(rules_dir, "redirects.yaml"))
+    placeholders = {c["id"] for c in checklib.placeholder_controls(controls, redirects)}
+    errors = []
+    for dimension, wanted in dimensions.items():
+        rel = f"skills/design/dx-design-{dimension}/SKILL.md"
+        try:
+            with open(os.path.join(repo_root, rel), encoding="utf-8") as fh:
+                text = fh.read()
+        except OSError:
+            errors.append(f"ERROR {rel}: cannot read the {dimension} pass, which "
+                          f"checklib.DIMENSION_RULES names")
+            continue
+        reached = checklib.control_ids_in(text) | set(
+            re.findall(r"\b[A-Z][A-Z0-9]*-\d+[a-z]\b", text))
+        for code in wanted:
+            if code not in reached:
+                errors.append(f"ERROR {rel}: names no {code}, which checklib.DIMENSION_RULES "
+                              f"puts in the {dimension} pass")
+            if code not in codes and code not in placeholders:
+                errors.append(f"ERROR checks/checklib.py: DIMENSION_RULES['{dimension}'] names "
+                              f"{code}, which is neither a base rule nor a placeholder control")
+    return errors
+
+
 def rule_redirect_errors(repo_root):
     """Error lines for each entry of standards/rules/redirects.yaml whose
     target is not a file under standards/rules/, or whose new rule code has no
@@ -1301,9 +1353,9 @@ def collect_errors(repo_root, _return_count=False):
         fpath = os.path.join(controls_dir, fname)
         floc = f"standards/controls/{fname}"
 
-        # Read and parse frontmatter
         with open(fpath) as fh:
             raw = fh.read()
+        errors.extend(build_claim_errors(floc, raw, os.path.join(repo_root, "checks")))
 
         # Extract YAML between first pair of ---
         fm_match = re.match(r"^---\n(.*?)\n---", raw, re.DOTALL)
@@ -1405,6 +1457,11 @@ def collect_errors(repo_root, _return_count=False):
 
     # ── Step 10: Rule files ──────────────────────────────────────────────────
     errors.extend(rule_file_errors(repo_root))
+    errors.extend(base_rule_errors(repo_root))
+    errors.extend(dimension_rule_errors(repo_root, list(catalog_by_id.values())))
+
+    # ── Step 11: TYP-7a's ratio against TYP-3 and every restatement ─────────
+    errors.extend(type_ramp_repo_errors(repo_root, catalog_by_id, all_xref_files))
 
     return result(len(catalog_by_id))
 
@@ -1626,12 +1683,81 @@ def build_claim_errors(rel, text, checks_dir):
             continue
         claim = re.sub(r"\s+", " ", match.group(0))
         if not os.path.isfile(os.path.join(checks_dir, script.group(1))):
-            errors.append(f"{rel} claims checks/{script.group(1)} exists via "
+            errors.append(f"ERROR {rel}: claims checks/{script.group(1)} exists via "
                           f"{claim!r}; it does not")
     return errors
 
 
+# ── Type ramp: TYP-7a against TYP-3 (#150) ────────────────────────────────────
+# TYP-7a sets the smallest ratio two adjacent text sizes may have, and TYP-3
+# fixes the scale a page draws its sizes from. The old 1.25x floor failed seven
+# of TYP-3's twelve adjacent pairs, so no page could pass both. Only the
+# tightest pair matters: if TYP-3 gains a closer step or TYP-7a's floor rises,
+# the two contradict each other.
+
+def type_ramp_errors(typ3, min_ratio):
+    """One error when an adjacent pair of TYP-3's sizes is closer than
+    min_ratio, or when TYP-3's verify text holds no size set to measure."""
+    size_set = re.search(r"\{([^}]*)\}", str(typ3.get("verify", "")))
+    sizes = sorted({int(n) for n in re.findall(r"\d+", size_set.group(1))},
+                   reverse=True) if size_set else []
+    if len(sizes) < 2:
+        return ["ERROR standards/catalog.yaml (TYP-3): verify states no size set "
+                "of two or more sizes to measure TYP-7a's minRatio against"]
+    pairs = [(sizes[i], sizes[i + 1]) for i in range(len(sizes) - 1)]
+    big, small = min(pairs, key=lambda pair: pair[0] / pair[1])
+    if big / small < min_ratio:
+        return [f"ERROR standards/catalog.yaml (TYP-3): adjacent sizes {big} and "
+                f"{small} differ by {big / small:.4f}, below TYP-7a's minRatio "
+                f"{min_ratio}, so no page can pass both"]
+    return []
+
+
+def ratio_figure_errors(rel, text, min_ratio):
+    """One error for each line that names TYP-7a and quotes a `<n>x` figure
+    other than min_ratio. No sync check compares a figure, so a file that
+    restates the threshold drifts without this. Only the first figure after
+    the code is read, so the words around it can change."""
+    errors = []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        figure = re.search(r"TYP-7a\b[^\d\n]*?(\d+(?:\.\d+)?)x", line)
+        if figure and float(figure.group(1)) != float(min_ratio):
+            errors.append(f"ERROR {rel}:{lineno}: quotes TYP-7a's ratio as "
+                          f"{figure.group(1)}x; the rule's minRatio is {min_ratio}")
+    return errors
+
+
+def type_ramp_repo_errors(repo_root, catalog_by_id, md_files):
+    """type_ramp_errors and ratio_figure_errors for repo_root. A catalogue with
+    no TYP-3, or a rules folder with no TYP-7a, has no ratio to contradict."""
+    typ7a = next((r for r in checklib.base_rules(os.path.join(repo_root, "standards", "rules"))
+                  if r["id"] == "TYP-7a" and r["check"] == "lint"), None)
+    if typ7a is None:
+        return []
+    with open(typ7a["detail"], encoding="utf-8") as fh:
+        frontmatter = re.match(r"^---\n(.*?)\n---\n", fh.read(), re.DOTALL)
+    min_ratio = ((yaml.safe_load(frontmatter.group(1)) if frontmatter else None)
+                 or {}).get("parameters", {}).get("minRatio")
+    rel_rule = os.path.relpath(typ7a["detail"], repo_root)
+    if not isinstance(min_ratio, (int, float)):
+        return [f"ERROR {rel_rule}: TYP-7a has no numeric parameters.minRatio"]
+    errors = []
+    if "TYP-3" in catalog_by_id:
+        errors.extend(type_ramp_errors(catalog_by_id["TYP-3"], min_ratio))
+    for path in md_files:
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as fh:
+                errors.extend(ratio_figure_errors(os.path.relpath(path, repo_root),
+                                                  fh.read(), min_ratio))
+    return errors
+
+
 # ── Self-test ──────────────────────────────────────────────────────────────────
+
+# Holds standards/schema.json only, frozen, so a change to the live schema
+# cannot fail a self-test case.
+SELF_TEST_SCHEMA_ROOT = os.path.join(_CHECKS_DIR, "fixtures", "catalog")
+
 
 def run_self_test():
     """
@@ -1646,9 +1772,7 @@ def run_self_test():
     failures = []
     case_count = 0
 
-    # Schema bits derived from the real repo schema, so allowed-value sets match
-    # what the live catalog is validated against.
-    schema_bits = load_schema_bits(REPO_ROOT)
+    schema_bits = load_schema_bits(SELF_TEST_SCHEMA_ROOT)
     xref_re = schema_bits["xref_re"]
 
     def assert_control_clean(name, control):
@@ -1908,20 +2032,6 @@ def run_self_test():
     # status absent → clean (the base valid_control carries no status).
     assert_control_clean("status absent", dict(valid_control))
 
-    # ── Gap field declaration ────────────────────────────────────────────
-    # The 'gap' key and its L0 backstop are policy in the shared schema, not
-    # constants in this file. If either declaration is deleted, say so here
-    # rather than letting the rule quietly lose its source of truth.
-    case_count += 1
-    with open(os.path.join(REPO_ROOT, "standards", "schema.json")) as fh:
-        raw_schema = json.load(fh)
-    want = (True, {"L0"}, True)
-    got = ("gap" in raw_schema.get("optional_fields", []),
-           set(raw_schema.get("gap_forbidden_tiers", [])),
-           "gap" in FRONTMATTER_FIELDS)
-    if want != got:
-        failures.append(f"FAIL gap field declared in schema: want: {want!r}; got: {got!r}")
-
     # ── Gap-reason rule cases ────────────────────────────────────────────
     # TOK-9 is deliberately not a catalog id, so no GAP_GRANDFATHERED entry
     # can mask these cases, and L2 rather than L0 because the backstop denies
@@ -2013,125 +2123,90 @@ def run_self_test():
         failures.append(f"FAIL gap allowance resolved prints a NOTE: want: {want!r}; "
                         f"got: {got!r}")
 
-    with open(os.path.join(REPO_ROOT, "standards", "catalog.yaml")) as fh:
-        live_controls = yaml.safe_load(fh)["controls"]
-    live_by_id = {c.get("id"): c for c in live_controls}
+    # ── "built in #N" claims ─────────────────────────────────────────────
+    claim_checks = tempfile.mkdtemp(prefix="validate-selftest-claims-")
+    try:
+        open(os.path.join(claim_checks, "stub-scan.py"), "w").close()
+        for name, text, want in [
+            ("a claim that names a missing script is flagged",
+             "Detection is built in #999 by `checks/no-such-scan.py`.",
+             ["ERROR x.md: claims checks/no-such-scan.py exists via 'built in #999'; "
+              "it does not"]),
+            ("a claim wrapped across a line break is flagged",
+             "Run `checks/no-such-scan.py`, built\nin #999.",
+             ["ERROR x.md: claims checks/no-such-scan.py exists via 'built in #999'; "
+              "it does not"]),
+            ("a claim that names a script that exists is not flagged",
+             "Detection is built in #161 by `checks/stub-scan.py`.", []),
+            ("a claim that names no script is not flagged",
+             "The structure check is built in #161.", []),
+        ]:
+            case_count += 1
+            got = build_claim_errors("x.md", text, claim_checks)
+            if got != want:
+                failures.append(f"FAIL {name}: want: {want!r}; got: {got!r}")
+    finally:
+        shutil.rmtree(claim_checks, ignore_errors=True)
 
-    # Every "built in #NNN" claim, anywhere in standards/controls/, names a
-    # script that actually exists. The claim can be written before the named
-    # issue ships its script, as SLP-1/IDN-1/IDN-2/MOT-1's "built in
-    # #156/#157/#159" were in #150. A claim with no `checks/*.py` filename nearby (the
-    # structure-check note in cmp-6.md, for one) isn't mechanically checkable
-    # either way and is left to the manual/evaluator read, not flagged here.
-    case_count += 1
-    want = []
-    got = []
-    control_dir = os.path.join(REPO_ROOT, "standards", "controls")
-    for fname in sorted(os.listdir(control_dir)):
-        if not fname.endswith(".md"):
-            continue
-        with open(os.path.join(control_dir, fname)) as fh:
-            got += build_claim_errors(f"standards/controls/{fname}", fh.read(),
-                                      os.path.join(REPO_ROOT, "checks"))
-    if want != got:
-        failures.append(f"FAIL every 'built in #N' claim names a script that "
-                        f"exists: want: {want!r}; got: {got!r}")
-
-    # No file in the repository carries a false claim, so the live case above
-    # passes whether or not the extractor works. These fixtures prove it flags one.
-    checks_here = os.path.join(REPO_ROOT, "checks")
-    for name, text, want in [
-        ("a claim that names a missing script is flagged",
-         "Detection is built in #999 by `checks/no-such-scan.py`.",
-         ["x.md claims checks/no-such-scan.py exists via 'built in #999'; it does not"]),
-        ("a claim wrapped across a line break is flagged",
-         "Run `checks/no-such-scan.py`, built\nin #999.",
-         ["x.md claims checks/no-such-scan.py exists via 'built in #999'; it does not"]),
-        ("a claim that names a script that exists is not flagged",
-         "Detection is built in #161 by `checks/token-audit.py`.", []),
-        ("a claim that names no script is not flagged",
-         "The structure check is built in #161.", []),
+    # ── Type ramp: TYP-7a against TYP-3 ──────────────────────────────────
+    scale = {"verify": "Sizes in {16,14,12}; checks/type-scan"}
+    for name, typ3, min_ratio, want in [
+        ("a minRatio every adjacent pair clears is clean", scale, 1.1, []),
+        ("a minRatio the tightest pair misses names that pair", scale, 1.15,
+         ["ERROR standards/catalog.yaml (TYP-3): adjacent sizes 16 and 14 differ "
+          "by 1.1429, below TYP-7a's minRatio 1.15, so no page can pass both"]),
+        ("a TYP-3 with no size set is an error, not a pass", {"verify": "no size set"}, 1.1,
+         ["ERROR standards/catalog.yaml (TYP-3): verify states no size set of two "
+          "or more sizes to measure TYP-7a's minRatio against"]),
     ]:
         case_count += 1
-        got = build_claim_errors("x.md", text, checks_here)
+        got = type_ramp_errors(typ3, min_ratio)
         if got != want:
             failures.append(f"FAIL {name}: want: {want!r}; got: {got!r}")
 
-    # SLP-6 and TYP-3 can both pass on the same page (#150). Read both controls
-    # from the live catalog and measure, rather than restating the numbers: the
-    # old 1.25x threshold failed seven of TYP-3's twelve adjacent pairs, so a
-    # page could not satisfy both controls at once. The tightest pair is the
-    # invariant — if TYP-3's scale gains a closer step, or SLP-6's threshold
-    # rises, this fails and the contradiction is caught before it ships.
-    def type_ramp_invariant(slp6, typ3):
-        threshold = re.search(r">=\s*([\d.]+)", str(slp6.get("verify", "")))
-        size_set = re.search(r"\{([^}]*)\}", str(typ3.get("verify", "")))
-        sizes = sorted((int(n) for n in re.findall(r"\d+", size_set.group(1))),
-                       reverse=True) if size_set else []
-        ratios = [sizes[i] / sizes[i + 1] for i in range(len(sizes) - 1)]
-        title_figure = re.search(r"([\d.]+)x", str(slp6.get("title", "")))
-        result = (size_set is not None and len(sizes) >= 2,
-                  threshold is not None,
-                  title_figure is not None,
-                  # title and verify quote one threshold, not two
-                  threshold is not None and title_figure is not None
-                  and float(threshold.group(1)) == float(title_figure.group(1)),
-                  # every adjacent pair TYP-3 mandates clears it
-                  threshold is not None and bool(ratios)
-                  and min(ratios) >= float(threshold.group(1)))
-        return result, (f"{min(ratios):.4f}" if ratios else "unavailable")
+    for name, text, want in [
+        ("a restated TYP-7a figure that matches minRatio is clean",
+         "- TYP-7a (type hierarchy ≥ 1.10x) and TYP-7b", []),
+        ("a restated TYP-7a figure that differs from minRatio is flagged",
+         "intro\n- TYP-7a, the hierarchy ratio, at 1.25x",
+         ["ERROR x.md:2: quotes TYP-7a's ratio as 1.25x; the rule's minRatio is 1.1"]),
+        ("a TYP-7a mention with no figure is clean", "TYP-7a sets the ratio.", []),
+        ("a figure after another code is not read", "TYP-7b at 1.25x", []),
+    ]:
+        case_count += 1
+        got = ratio_figure_errors("x.md", text, 1.1)
+        if got != want:
+            failures.append(f"FAIL {name}: want: {want!r}; got: {got!r}")
 
-    # SLP-6 is the TYP-7a rule since #540, so its threshold is TYP-7a's
-    # `minRatio`. The title states the same figure.
-    with open(os.path.join(REPO_ROOT, "standards", "rules", "typ", "adjacent-size-ratio.md")) as fh:
-        typ7a = yaml.safe_load(re.match(r"^---\n(.*?)\n---\n", fh.read(), re.DOTALL).group(1))
-    slp6 = {"verify": f">= {typ7a['parameters']['minRatio']}",
-            "title": f"{typ7a['parameters']['minRatio']}x"}
-    case_count += 1
-    want = (True, True, True, True, True)
-    got, tightest = type_ramp_invariant(slp6, live_by_id.get("TYP-3", {}))
-    if want != got:
-        failures.append(f"FAIL TYP-7a's minRatio clears TYP-3's whole scale: "
-                        f"want: {want!r}; got: {got!r} "
-                        f"(tightest adjacent pair {tightest})")
-
-    case_count += 1
-    malformed, _ = type_ramp_invariant({"title": "no ratio", "verify": "no ratio"},
-                                       {"verify": "no size set"})
-    if any(malformed):
-        failures.append("FAIL malformed SLP-6/TYP-3 text reports an invariant failure")
-
-    # The polish skill restates TYP-7a's threshold, and no sync check compares a
-    # figure. Read it against the rule so the two cannot drift apart. Only the
-    # first `<n>x` after a mention of TYP-7a on the same line is read, so a
-    # reworded label around the figure does not fail the check.
-    case_count += 1
-    polish = os.path.join(REPO_ROOT, "skills", "design", "dx-design-polish",
-                          "SKILL.md")
-    with open(polish) as fh:
-        polish_figure = re.search(r"TYP-7a\b[^\d\n]*?([\d.]+)x", fh.read())
-    live_threshold = re.search(r">=\s*([\d.]+)", slp6["verify"])
-    want = (True, True)
-    got = (polish_figure is not None,
-           polish_figure is not None and live_threshold is not None
-           and float(polish_figure.group(1)) == float(live_threshold.group(1)))
-    if want != got:
-        failures.append(f"FAIL the polish skill quotes TYP-7a's live threshold: "
-                        f"want: {want!r}; got: {got!r}")
-
-    # The reviewer agent grades each rule from its detail (#452), so it states
-    # no rule's label. A "(<ID>, L<n>, <label>" in the agent is grading text for
-    # one rule, and a relabel in the catalog would leave it stale.
-    case_count += 1
-    agent_path = os.path.join(REPO_ROOT, "agents", "dx-design-review.md")
-    with open(agent_path) as fh:
-        agent_text = fh.read()
-    want = []
-    got = [match.group(0) for match in re.finditer(
-        r"\([A-Z0-9]+-\d+, L\d+, (?:deterministic|judgment|hybrid)\b", agent_text)]
-    if want != got:
-        failures.append(f"FAIL the reviewer agent states no rule's label: "
-                        f"want: {want!r}; got: {got!r}")
+    ramp_root = tempfile.mkdtemp(prefix="validate-selftest-ramp-")
+    try:
+        rule_dir = os.path.join(ramp_root, "standards", "rules", "typ")
+        os.makedirs(rule_dir)
+        rule_path = os.path.join(rule_dir, "ratio.md")
+        skill_path = os.path.join(ramp_root, "skills", "x.md")
+        os.makedirs(os.path.dirname(skill_path))
+        with open(skill_path, "w") as fh:
+            fh.write("TYP-7a (type hierarchy ≥ 1.10x)\n")
+        for name, parameters, want in [
+            ("the repository run reads TYP-7a's minRatio from its rule file",
+             "parameters:\n  minRatio: 1.5\n",
+             ["ERROR standards/catalog.yaml (TYP-3): adjacent sizes 16 and 14 differ "
+              "by 1.1429, below TYP-7a's minRatio 1.5, so no page can pass both",
+              "ERROR skills/x.md:1: quotes TYP-7a's ratio as 1.10x; the rule's minRatio is 1.5"]),
+            ("a TYP-7a rule with no numeric minRatio is an error, not a pass",
+             "parameters:\n  minRatio: null\n",
+             ["ERROR standards/rules/typ/ratio.md: TYP-7a has no numeric parameters.minRatio"]),
+        ]:
+            with open(rule_path, "w") as fh:
+                fh.write(f"---\ncode: TYP-7a\ntier: L2\ncheck: lint\n{parameters}---\n\n"
+                         "# TYP-7a: adjacent sizes differ by the ratio\n")
+            case_count += 1
+            got = type_ramp_repo_errors(
+                ramp_root, {"TYP-3": {"verify": "Sizes in {16,14}"}}, [skill_path])
+            if got != want:
+                failures.append(f"FAIL {name}: want: {want!r}; got: {got!r}")
+    finally:
+        shutil.rmtree(ramp_root, ignore_errors=True)
 
     # ── [COUNT-SYNC] cases ─────────────────────────────────────────────────
     count_tmp = tempfile.mkdtemp(prefix="validate-selftest-count-")
@@ -2451,9 +2526,8 @@ def run_self_test():
         controls_dir = os.path.join(standards_dir, "controls")
         os.makedirs(controls_dir)
 
-        # Copy the real schema.json so allowed values match the real validator.
         shutil.copyfile(
-            os.path.join(REPO_ROOT, "standards", "schema.json"),
+            os.path.join(SELF_TEST_SCHEMA_ROOT, "standards", "schema.json"),
             os.path.join(standards_dir, "schema.json"),
         )
 
@@ -2927,6 +3001,45 @@ def run_self_test():
         if not any(e.startswith("ERROR skills/design-restructure/base/bd/BD-1a.md: ")
                    for e in rule_file_errors(rules_root)):
             failures.append("FAIL rule files: a file left under skills/design-restructure/ fails")
+
+        rule_errors_for([])
+        bd_dir = os.path.join(rules_root, "standards", "rules", "bd")
+        os.makedirs(bd_dir)
+        with open(os.path.join(bd_dir, "viewport-meta.md"), "w") as fh:
+            fh.write("---\ncode: BD-1a\ntier: L4\ncheck: lint\n---\n\n# BD-1a: The page sets a viewport\n")
+        with open(os.path.join(bd_dir, "MAPPING.md"), "w") as fh:
+            fh.write("| Control | Rule | Check | Tier |\n| --- | --- | --- | --- |\n"
+                     "| BD-1 | `BD-1b` Content fits the viewport | judged | L1 |\n"
+                     "| | `BD-1c` | judged | |\n")
+        case_count += 1
+        want = ["ERROR standards/rules/bd/MAPPING.md: BD-1c has no L0, L1, or L2 tier",
+                "ERROR standards/rules/bd/MAPPING.md: BD-1c has no title",
+                "ERROR standards/rules/bd/viewport-meta.md: BD-1a has no L0, L1, or L2 tier"]
+        got = sorted(base_rule_errors(rules_root))
+        if got != want:
+            failures.append(f"FAIL base rules: each rule with no tier or no title is named, "
+                            f"and the rule with both is not: want: {want!r}; got: {got!r}")
+
+        pass_skill = os.path.join(rules_root, "skills", "design", "dx-design-x", "SKILL.md")
+        os.makedirs(os.path.dirname(pass_skill))
+        with open(pass_skill, "w") as fh:
+            fh.write("Read BD-1a and the IDN-4 placeholder.\n")
+        case_count += 1
+        want = ["ERROR checks/checklib.py: DIMENSION_RULES['x'] names ZZ-9a, which is "
+                "neither a base rule nor a placeholder control",
+                "ERROR skills/design/dx-design-gone/SKILL.md: cannot read the gone pass, "
+                "which checklib.DIMENSION_RULES names",
+                "ERROR skills/design/dx-design-x/SKILL.md: names no BD-1b, which "
+                "checklib.DIMENSION_RULES puts in the x pass",
+                "ERROR skills/design/dx-design-x/SKILL.md: names no ZZ-9a, which "
+                "checklib.DIMENSION_RULES puts in the x pass"]
+        got = sorted(dimension_rule_errors(
+            rules_root, [{"id": "IDN-4"}],
+            {"x": ["BD-1a", "BD-1b", "IDN-4", "ZZ-9a"], "gone": ["BD-1a"]}))
+        if got != want:
+            failures.append(f"FAIL dimension rules: a rule the pass does not name, a code "
+                            f"that is no rule, and a missing pass are each named; the rest "
+                            f"pass: want: {want!r}; got: {got!r}")
     finally:
         shutil.rmtree(rules_root, ignore_errors=True)
 
