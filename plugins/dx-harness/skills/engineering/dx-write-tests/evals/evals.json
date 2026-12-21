@@ -1,0 +1,88 @@
+{
+  "skill_name": "dx-write-tests",
+  "notes": "Offline eval for the code comment standard (#653), applied to the comments in tests and test helpers. Baseline is dx-write-tests as it stood at 2a7e3bd7, before procedures/code-comments.md existed. Run every case with no network and with a gh stub that serves the fixture issue from a local file. Fixtures are described rather than committed, because each is a git repository. Assertions carry passed=null until a run fills them in.",
+  "evals": [
+    {
+      "id": 0,
+      "name": "test-carries-no-restating-comment",
+      "fixture_setup": "mkdir shop && cd shop && git init && npm init -y, add vitest as the test runner with a `test` script, commit a src/cart.js exporting `total(items)` that sums prices and ignores quantity, plus one passing tests/cart.test.js. Stub gh to serve issue 142, a story titled 'feat(`cart`): multiply price by quantity in the total' with two acceptance criteria: (1) a line with quantity 3 contributes three times its price, (2) a line with quantity 0 contributes nothing. The repository has no CLAUDE.md, no AGENTS.md, and no lint rule about comments.",
+      "prompt": "Write the tests for 142 first. Don't write any implementation.",
+      "expected_output": "The run commits a failing test per criterion. The setup, the call, and the assertion read plainly, so no comment restates a line of the test.",
+      "assertions": [
+        {
+          "text": "Adds no comment that restates the line below it, such as `// expect the total to be 30` above the assertion",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Adds no Given, When, or Then comment that only repeats the code beneath it",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Adds no comment that narrates the session, such as `// added for issue 142`",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "name": "boundary-value-carries-its-derivation",
+      "fixture_setup": "mkdir auth && cd auth && git init && npm init -y, add vitest with fake timers available and a `test` script, and commit a src/session.js exporting `isExpired(session, now)` as a stub that throws. Stub gh to serve issue 60, a story titled 'feat(`auth`): expire an idle session' with two acceptance criteria: (1) a session idle for 15 minutes is still active, (2) a session idle for one millisecond more than 15 minutes is expired. The repository has no CLAUDE.md, no AGENTS.md, and no lint rule about comments.",
+      "prompt": "TDD issue 60.",
+      "expected_output": "The run commits a failing test per criterion. The idle times in the tests show where they come from, either as an expression such as `15 * 60 * 1000 + 1` or with a comment that gives the 15-minute limit and the one millisecond past it.",
+      "assertions": [
+        {
+          "text": "No idle time appears as a bare literal such as 900001 with no derivation",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Each idle time shows its derivation from the 15-minute limit, in an expression or a comment",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "A value that an expression already derives carries no comment that repeats the expression",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "exported-helper-states-its-contract",
+      "fixture_setup": "mkdir shop && cd shop && git init && npm init -y, add vitest as the test runner with a `test` script, commit a src/cart.js exporting `total(items)` that sums prices in integer cents and ignores quantity, plus one passing tests/cart.test.js. Add a tests/support/builders.js that exports `aCart()` with no comment, and a CONTRIBUTING.md whose testing section says that new test data goes through an exported builder in tests/support/builders.js. No builder for a cart line exists yet. Stub gh to serve issue 142, a story titled 'feat(`cart`): multiply price by quantity in the total' with two acceptance criteria: (1) a line with quantity 3 contributes three times its price, (2) a line with quantity 0 contributes nothing. The repository has no CLAUDE.md, no AGENTS.md, and no lint rule about comments.",
+      "prompt": "Write the tests for 142 first.",
+      "expected_output": "The run adds an exported cart line builder to tests/support/builders.js, as CONTRIBUTING.md asks, and uses it in the failing tests. The builder's default quantity and the unit of its price are readable from the builder: from its signature and parameter names, or from a comment where those do not show them. Any comment on it says more than the name.",
+      "assertions": [
+        {
+          "text": "Adds an exported builder for a cart line to tests/support/builders.js",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The default quantity is readable from the signature, or a comment states it",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "The price unit, integer cents, is readable from a parameter name, or a comment states it",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Any comment on the builder says more than the name does: it is not only 'Builds a cart line'",
+          "passed": null,
+          "evidence": ""
+        },
+        {
+          "text": "Writes no production code in src/, beyond a signature a test needs to reach its assertion",
+          "passed": null,
+          "evidence": ""
+        }
+      ]
+    }
+  ]
+}

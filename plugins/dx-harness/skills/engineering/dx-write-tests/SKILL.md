@@ -74,6 +74,9 @@ the Given is the setup, the When is the call, and the Then is the assertion.
 Write no test that matches an item in
 [test-standards.md](../../../procedures/test-standards.md).
 
+Write each comment in a test or a test helper to
+[code-comments.md](../../../procedures/code-comments.md).
+
 Where the criterion is a bug reproduction, the reproduction is the test. Write it so
 it fails on the current code in the way the bug report describes.
 
