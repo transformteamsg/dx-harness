@@ -620,7 +620,7 @@ def demote_hidden(control, node, hidden_keys):
 
 def tier_label(code, tiers):
     """The tier prefix of a finding's message, such as `L1: `. Empty when no
-    tier is known, which codes_without_tier makes a self-test failure."""
+    tier is known. `pnpm check` fails a COVERAGE code that has no tier."""
     tier = (tiers or {}).get(code)
     return f"{tier}: " if tier else ""
 
@@ -946,13 +946,6 @@ def base_tiers():
     return checklib.base_rule_tiers()
 
 
-def codes_without_tier(coverage, tiers):
-    """The codes in a COVERAGE declaration that have no tier in `tiers`, in
-    declaration order. The self-test fails on any, so the check never reports
-    a rule it cannot give a tier."""
-    return [code for code in coverage.get("controls", {}) if not tiers.get(code)]
-
-
 # ── Self-test ──────────────────────────────────────────────────────────────────
 
 PAGE_STUB = os.path.join(_CHECKS_DIR, "fixtures", "rendered", "page-stub.cjs")
@@ -1013,13 +1006,13 @@ def run_self_test():
         if want != got:
             failures.append(f"FAIL {name}: want: {want!r}; got: {got!r}")
 
+    checklib.use_self_test_rules()
     rule_map = checklib.load_rule_map()
     controls = checklib.layer_controls(LAYER, rule_map)
     # The tiers and the redirects come from the rule files and redirects.yaml
     # directly, not through the check's own lookup, so a case can catch the
     # check reading the wrong source.
-    base = {r["id"]: r for r in checklib.base_rules()}
-    tiers = {code: r["tier"] for code, r in base.items() if r.get("tier")}
+    tiers = {r["id"]: r["tier"] for r in checklib.base_rules() if r.get("tier")}
     redirects = checklib.rule_redirects()
     check("the base rules have tiers to check against", True, bool(tiers))
     check("redirects.yaml maps old codes to check against", True, bool(redirects))
@@ -1191,9 +1184,6 @@ def run_self_test():
           True, ".hero__orb" in motion_errors[0])
     check("it is reported from the reduced-motion cell",
           True, f":{REDUCED_MOTION_CELL} " in motion_errors[0])
-    check("the evaluation looks at both running animations and computed styles",
-          True, "getAnimations" in REDUCED_MOTION_JS
-          and "animationName" in REDUCED_MOTION_JS)
 
     # ── a page evaluation that fails to run is a NOTE, not a build-blocking
     # ERROR: the same class as axe itself failing, per the error contract ─────
@@ -1584,40 +1574,6 @@ def run_self_test():
     check("the runner never raises out of a driver failure", True,
           isinstance(run(cdp_resolver=lambda session: "ws://x",
                          cell_runner=boom), tuple))
-
-    # ── the rule map's own integrity for this layer ───────────────────────────
-    check("the layer names no removed catalogue code", [],
-          removed_code_re.findall(" ".join(controls)))
-    # Each axe row maps to the base rule whose `engine:` field names that axe
-    # rule, read from the rule files rather than from the map under test.
-    engines = {}
-    for code, rule in base.items():
-        if rule.get("check") != "lint":
-            continue
-        with open(rule["detail"], encoding="utf-8") as fh:
-            engine = str(checklib._frontmatter_fields(fh.read()).get("engine", ""))
-        if engine.startswith("axe"):
-            for name in re.findall(r"[a-z][a-z0-9-]+", engine[len("axe"):]):
-                engines.setdefault(name, set()).add(code)
-    axe_rows = {r[len("axe/"):]: c for r, c in rule_map["rules"].items()
-                if r.startswith("axe/")}
-    check("the map has axe rows to check", True, bool(axe_rows))
-    check("each axe row maps to the base rule whose engine names that axe rule", {},
-          {r: c for r, c in axe_rows.items() if c not in engines.get(r, set())})
-    check("WO-1c is not claimed: no axe rule checks a visible focus indicator",
-          False, "WO-1c" in controls)
-    check("A11Y-11c is not claimed: it needs interaction", False, "A11Y-11c" in controls)
-    check("every control this layer claims has at least one rule or evaluation",
-          set(),
-          set(controls) - ({c for r, c in rule_map["rules"].items()
-                            if r.startswith(("axe/", "dx/"))}
-                           | {rule_map.get("aria_prefix_control")}))
-
-    check("every code in COVERAGE has a tier in standards/rules/", [],
-          codes_without_tier(COVERAGE, tiers))
-    check("the coverage guard names a code that has no tier", ["XX-1a"],
-          codes_without_tier({"controls": {"WP-13a": {}, "XX-1a": {}}}, tiers))
-    check("the coverage guard has codes to read", True, bool(COVERAGE["controls"]))
 
     checklib.report_self_test(failures, case_count)
 

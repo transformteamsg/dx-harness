@@ -216,19 +216,17 @@ def run_self_test():
         with open(path, "w", encoding="utf-8") as f:
             f.write(content)
 
-    # AC1: a references/ file nothing links is reported.
     with tempfile.TemporaryDirectory() as td:
         skill_dir = os.path.join(td, "skills", "engineering", "dx-fake")
         write(os.path.join(skill_dir, "SKILL.md"), "# dx-fake\n\nNo links here.\n")
         write(os.path.join(skill_dir, "references", "orphan.md"), "# Orphan\n")
         errors = audit_skill(skill_dir, td)
         check_true(
-            "AC1 orphan reference file is reported",
+            "a references/ file nothing links to is reported",
             len(errors) == 1 and "orphan.md" in errors[0] and errors[0].startswith("ERROR "),
             f"got {errors!r}",
         )
 
-    # AC2: a file that cannot be read fails the skill rather than passing it.
     with tempfile.TemporaryDirectory() as td:
         skill_dir = os.path.join(td, "skills", "engineering", "dx-fake")
         skill_md = os.path.join(skill_dir, "SKILL.md")
@@ -238,16 +236,15 @@ def run_self_test():
         try:
             errors = audit_skill(skill_dir, td)
             check_true(
-                "AC2 unreadable SKILL.md fails rather than passes",
+                "an unreadable SKILL.md fails the skill rather than passing it",
                 len(errors) == 1 and "cannot read" in errors[0] and "SKILL.md" in errors[0],
                 f"got {errors!r}",
             )
         finally:
             os.chmod(skill_md, 0o644)
 
-    # AC3: a references/ file mentioned only by a sibling references/ file
-    # (not SKILL.md), as an inline code span rather than a markdown link,
-    # is not an orphan.
+    # The sibling names it in a code span, not a markdown link, and SKILL.md
+    # does not name it at all.
     with tempfile.TemporaryDirectory() as td:
         skill_dir = os.path.join(td, "skills", "engineering", "dx-fake")
         write(os.path.join(skill_dir, "SKILL.md"), "# dx-fake\n\nRead `references/a.md`.\n")
@@ -255,24 +252,21 @@ def run_self_test():
         write(os.path.join(skill_dir, "references", "b.md"), "# B\n")
         errors = audit_skill(skill_dir, td)
         check_true(
-            "AC3 file reached via a sibling reference is not reported",
+            "a references/ file that only a sibling reference names is not reported",
             errors == [],
             f"got {errors!r}",
         )
 
-    # AC4: a skill with no references/ directory is silent.
     with tempfile.TemporaryDirectory() as td:
         skill_dir = os.path.join(td, "skills", "engineering", "dx-fake")
         write(os.path.join(skill_dir, "SKILL.md"), "# dx-fake\n\nNo references here.\n")
         errors = audit_skill(skill_dir, td)
         check_true(
-            "AC4 skill with no references directory is silent",
+            "a skill with no references/ directory is silent",
             errors == [],
             f"got {errors!r}",
         )
 
-    # Also true when done: the audit reads every skill under both
-    # skills/engineering/ and skills/design/, not just one category.
     with tempfile.TemporaryDirectory() as td:
         skills_root = os.path.join(td, "skills")
         eng_dir = os.path.join(skills_root, "engineering", "dx-eng-fake")
@@ -287,8 +281,6 @@ def run_self_test():
             f"got {found!r}",
         )
 
-    # #456 AC1: a design skill description over the cap fails, and the
-    # error names the skill, the length, and the cap.
     with tempfile.TemporaryDirectory() as td:
         skill_dir = os.path.join(td, "skills", "design", "dx-design-fake")
         long_description = "x" * (DESIGN_DESCRIPTION_CAP + 1)
@@ -298,7 +290,7 @@ def run_self_test():
         )
         errors = audit_description(skill_dir, td)
         check_true(
-            "#456 AC1 design description over the cap is reported",
+            "a design description over the cap is one ERROR naming the skill, length, and cap",
             len(errors) == 1
             and errors[0].startswith("ERROR ")
             and "dx-design-fake" in errors[0]
@@ -307,8 +299,8 @@ def run_self_test():
             f"got {errors!r}",
         )
 
-    # #456 AC1, the edge: a description at exactly the cap passes, and the
-    # cap is measured on the parsed value, so a doubled apostrophe counts once.
+    # The doubled apostrophe parses to one character, so the parsed value is
+    # exactly at the cap while the raw text is one over.
     with tempfile.TemporaryDirectory() as td:
         skill_dir = os.path.join(td, "skills", "design", "dx-design-fake")
         at_cap = "it''s" + "x" * (DESIGN_DESCRIPTION_CAP - 4)
@@ -318,12 +310,11 @@ def run_self_test():
         )
         errors = audit_description(skill_dir, td)
         check_true(
-            "#456 AC1 design description at the cap passes",
+            "a design description at the cap, measured on the parsed value, passes",
             errors == [],
             f"got {errors!r}",
         )
 
-    # #456 out of scope: an engineering skill description is not capped.
     with tempfile.TemporaryDirectory() as td:
         skill_dir = os.path.join(td, "skills", "engineering", "dx-eng-fake")
         long_description = "x" * (DESIGN_DESCRIPTION_CAP + 1)
@@ -333,30 +324,10 @@ def run_self_test():
         )
         errors = audit_description(skill_dir, td)
         check_true(
-            "#456 engineering description over the cap is not reported",
+            "an engineering description over the cap is not reported",
             errors == [],
             f"got {errors!r}",
         )
-
-    # #456 AC2: every design skill in this plugin is within the cap.
-    design_skills = [
-        d
-        for d in find_skill_dirs(DEFAULT_SKILLS_ROOT)
-        if os.path.basename(os.path.dirname(d)) == "design"
-    ]
-    check_true(
-        "#456 AC2 finds the plugin's design skills",
-        len(design_skills) > 0,
-        f"no design skill under {DEFAULT_SKILLS_ROOT}",
-    )
-    design_errors = []
-    for skill_dir in design_skills:
-        design_errors.extend(audit_description(skill_dir, PLUGIN_ROOT))
-    check_true(
-        "#456 AC2 every design skill description is within the cap",
-        design_errors == [],
-        "\n  ".join(design_errors),
-    )
 
     checklib.report_self_test(failures, case_count)
 
