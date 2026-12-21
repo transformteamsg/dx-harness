@@ -1,0 +1,7 @@
+# The self-test redirects, frozen. See fx/MAPPING.md.
+files:
+  A11Y-1a.md: fx/contrast.md
+codes:
+  A11Y-1: [WP-13a, WO-18a]
+notMoved:
+  IDN-4: a reason

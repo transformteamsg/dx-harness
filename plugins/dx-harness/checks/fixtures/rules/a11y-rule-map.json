@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "rules": {
+    "axe/color-contrast": "WP-13a",
+    "axe/label": "WR-1a",
+    "axe/target-size": "WO-18a",
+    "axe/image-alt": "WP-1a",
+    "axe/svg-img-alt": "WP-1a",
+    "axe/list": "WP-6a",
+    "axe/document-title": "WO-8a",
+    "axe/html-has-lang": "WU-1b",
+    "axe/bypass": "WO-7a",
+    "axe/aria-required-attr": "WR-1b",
+    "axe/aria-valid-attr": "WR-1c",
+    "dx/reduced-motion": "A11Y-5a"
+  },
+  "aria_prefix_control": "WR-1c",
+  "layers": {
+    "axe-rendered": ["WP-13a", "WR-1a", "WO-18a", "A11Y-5a", "WP-1a", "WP-6a",
+                     "WR-1b", "WR-1c", "WO-8a", "WU-1b", "WO-7a"]
+  }
+}

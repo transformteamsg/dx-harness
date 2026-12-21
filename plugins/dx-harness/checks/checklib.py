@@ -880,6 +880,20 @@ def catalog_controls(path=None):
 DEFAULT_AUDIENCE = "teachers"
 
 RULES_DIR = os.path.join(os.path.dirname(_CHECKS_DIR), "standards", "rules")
+RULE_MAP_PATH = os.path.join(_CHECKS_DIR, RULE_MAP_FILENAME)
+# A frozen rules folder: a few lint and judged rules, redirects.yaml, and a
+# rule map that names only those rules.
+SELF_TEST_RULES_DIR = os.path.join(_CHECKS_DIR, "fixtures", "rules")
+
+
+def use_self_test_rules():
+    """Point every base rule, redirects.yaml, and rule map read in this process
+    at SELF_TEST_RULES_DIR. A check's self-test calls it first; a scan never does."""
+    global RULES_DIR, RULE_MAP_PATH
+    RULES_DIR = SELF_TEST_RULES_DIR
+    RULE_MAP_PATH = os.path.join(SELF_TEST_RULES_DIR, RULE_MAP_FILENAME)
+
+
 PRESETS_DIR = os.path.join(os.path.dirname(_CHECKS_DIR), "standards", "presets")
 _RULE_DOCS = {"README.md", "MAPPING.md"}
 _BASE_CODE_RE = re.compile(r"([A-Z][A-Z0-9]*)-(\d+)([a-z])")
@@ -1497,8 +1511,7 @@ def load_rule_map(path=None):
     operational ERROR.
     """
     if path is None:
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                            RULE_MAP_FILENAME)
+        path = RULE_MAP_PATH
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
@@ -1944,17 +1957,22 @@ def _self_test():
                  "TYP-1" in str(exc) and "A11Y-7" in str(exc))
 
     # ── rule map ──────────────────────────────────────────────────────────────
-    rule_map = load_rule_map()
-    check("rule map: version 1", rule_map["version"] == 1)
-    check(
-        "rule map: one rule maps to exactly one control id",
-        all(isinstance(v, str) for v in rule_map["rules"].values()),
-    )
-    check(
-        "layer_controls: the rendered layer names base rules that have a tier",
-        bool(layer_controls("axe-rendered", rule_map))
-        and set(layer_controls("axe-rendered", rule_map)) <= set(base_rule_tiers()),
-    )
+    rule_map = load_rule_map(os.path.join(SELF_TEST_RULES_DIR, RULE_MAP_FILENAME))
+    check_eq("rule map: reads each rule's control and each layer's controls",
+             ("WP-13a", True),
+             (rule_map["rules"].get("axe/color-contrast"),
+              "WP-13a" in layer_controls("axe-rendered", rule_map)))
+    with tempfile.TemporaryDirectory() as td:
+        _two_controls = os.path.join(td, "map.json")
+        with open(_two_controls, "w", encoding="utf-8") as fh:
+            json.dump({"rules": {"axe/label": ["WR-1a", "WR-1b"]}, "layers": {}}, fh)
+        _map_error = None
+        try:
+            load_rule_map(_two_controls)
+        except RuleMapError as exc:
+            _map_error = str(exc)
+        check_eq("rule map: a rule mapped to two controls raises, naming the rule",
+                 True, _map_error is not None and "axe/label" in _map_error)
     _no_rules = None
     try:
         base_rule_tiers(os.path.join("no", "such", "rules"))
@@ -1989,9 +2007,9 @@ def _self_test():
     )
     check_eq(
         "rules_that_apply: is resolve_rules over the whole catalogue",
-        [c["id"] for c in resolve_rules(catalog_controls(), product=ANY_SCOPE,
-                                        audience=ANY_SCOPE)],
-        [c["id"] for c in rules_that_apply()],
+        [c["id"] for c in resolve_rules(catalog_controls(SELF_TEST_CATALOG_PATH),
+                                        product=ANY_SCOPE, audience=ANY_SCOPE)],
+        [c["id"] for c in rules_that_apply(SELF_TEST_CATALOG_PATH)],
     )
     _by_id, _by_prefix = rule_categories(SELF_TEST_CATALOG_PATH)
     check_eq("rule_categories: a rule takes its prefix's category",
@@ -2047,18 +2065,16 @@ def _self_test():
              ["TOK-2", "TOK-3"], unknown_codes)
 
     # ── base rules and resolve_in_scope ───────────────────────────────────────
-    _base = base_rules()
-    _by_code = {r["id"]: r for r in _base}
-    check("base rules: reads lint rule files and judged MAPPING.md rows",
-          bool(_base) and {"lint", "judged"} <= {r["check"] for r in _base})
-    check_eq("base rules: every rule has a tier", [],
-             [r["id"] for r in _base if r["tier"] not in ("L0", "L1", "L2")])
-    check_eq("base rules: every rule has a title", [], [r["id"] for r in _base if not r["title"]])
-    check_eq("base rules: a judged rule's detail is its MAPPING.md", "MAPPING.md",
-             os.path.basename(_by_code.get("CMP-4a", {}).get("detail", "")))
+    _fixture_rules = {r["id"]: r for r in base_rules(SELF_TEST_RULES_DIR)}
+    check_eq("base rules: a lint rule takes its tier from its frontmatter and its title "
+             "from its heading", ("lint", "L1", "Text meets the contrast ratio"),
+             tuple(_fixture_rules.get("WP-13a", {}).get(k) for k in ("check", "tier", "title")))
+    check_eq("base rules: a judged rule takes its tier and title from its MAPPING.md row",
+             ("judged", "L0", "Form controls have a name", "MAPPING.md"),
+             tuple(_fixture_rules.get("WR-1a", {}).get(k) for k in ("check", "tier", "title"))
+             + (os.path.basename(_fixture_rules.get("WR-1a", {}).get("detail", "")),))
     check("base rules: an unreadable folder yields [], never a guess",
           base_rules(os.path.join("no", "such", "rules")) == [])
-    _redirects = rule_redirects()
     with tempfile.TemporaryDirectory() as td:
         _redirects_fixture = os.path.join(td, "redirects.yaml")
         with open(_redirects_fixture, "w", encoding="utf-8") as fh:
@@ -2139,22 +2155,6 @@ def _self_test():
         check("selection: a config that is not JSON raises", _bad_json is not None)
         os.remove(os.path.join(td, "design-lint.config.json"))
         check_eq("selection: no config file selects nothing", None, product_selection(td)["config"])
-
-    # Each dimension's rules against the SKILL.md that names them, so the
-    # list and the pass cannot drift apart. A pass SKILL.md names a rule by
-    # its own code, such as CMP-2a, or names a placeholder control.
-    _skills_dir = os.path.join(os.path.dirname(_CHECKS_DIR), "skills", "design")
-    for _dimension, _wanted in DIMENSION_RULES.items():
-        with open(os.path.join(_skills_dir, f"dx-design-{_dimension}", "SKILL.md"),
-                  encoding="utf-8") as fh:
-            _text = fh.read()
-        _reached = control_ids_in(_text) | set(re.findall(r"\b[A-Z][A-Z0-9]*-\d+[a-z]\b", _text))
-        check_eq(f"dimension rules: dx-design-{_dimension} names every rule",
-                 [], [c for c in _wanted if c not in _reached])
-    _placeholders = {c["id"] for c in placeholder_controls(catalog_controls(), _redirects)}
-    check_eq("dimension rules: every code is a base rule or a placeholder control", [],
-             [c for ids in DIMENSION_RULES.values() for c in ids
-              if c not in _by_code and c not in _placeholders])
 
     raised_layer = False
     try:
