@@ -29,14 +29,9 @@ const BEHAVIOURS = [
   "ambiguous-surfaces-asked-about",
 ];
 
-/* A tolerant read, because the implementation half creates the procedure. A
-   missing file reads as empty and fails an assertion, rather than throwing
-   before the assertion runs. Every block asserting an absence also asserts the
-   content is non-empty, so no negative assertion passes because a file is
-   absent. */
 function read(file: string) {
   const full = path.join(process.cwd(), file);
-  return fs.existsSync(full) ? fs.readFileSync(full, "utf8") : "";
+  return fs.readFileSync(full, "utf8");
 }
 
 /* The closed set of values an assessment can take. `neither` is in the set

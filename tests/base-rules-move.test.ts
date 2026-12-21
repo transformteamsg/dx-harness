@@ -21,7 +21,7 @@ function codeOf(file: string) {
 
 describe("a reference by the old file name resolves through redirects.yaml", () => {
   const file = path.join(RULES, "redirects.yaml");
-  const redirects = fs.existsSync(file) ? (parse(fs.readFileSync(file, "utf8")) as { files?: Record<string, string> }) : {};
+  const redirects = parse(fs.readFileSync(file, "utf8")) as { files?: Record<string, string> };
   const files = redirects.files ?? {};
 
   it("resolves BD-1a.md to the file that carries the code BD-1a", () => {
@@ -34,7 +34,7 @@ describe("a reference by the old file name resolves through redirects.yaml", () 
 
 describe("the base-layer README names a home for each lint document", () => {
   const readme = path.join(PLUGIN, "standards/rules.md");
-  const text = fs.existsSync(readme) ? fs.readFileSync(readme, "utf8") : "";
+  const text = fs.readFileSync(readme, "utf8");
 
   it.each(["building-a-rule.md", "config.md", "run.md", "testing.md"])("links %s, and the file exists", (doc) => {
     const link = `../design-lint/docs/${doc}`;

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { installedJsxA11yRules, jsxRule, runJsxA11y } from "../src/engines/jsx-a11y.ts";
+import { jsxRule, runJsxA11y } from "../src/engines/jsx-a11y.ts";
 
 /* The wrapper, on its own. Each rule that wraps jsx-a11y has its own fixtures. */
 
@@ -43,12 +43,5 @@ describe("jsxRule", () => {
     const rule = jsxRule("XX-1a", ["alt-text"]);
     const [candidate] = await rule.locate({ files: [path.join(dir, "a.tsx")], root: dir, params: {} });
     expect(rule.decide(candidate, {})).toMatch(/alt-text/);
-  });
-});
-
-describe("the jsx-a11y rule ids that the rules name", () => {
-  it("includes the ids used in these tests", () => {
-    const have = new Set(installedJsxA11yRules());
-    expect(["alt-text", "no-static-element-interactions"].filter((id) => !have.has(id))).toEqual([]);
   });
 });

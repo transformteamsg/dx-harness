@@ -19,11 +19,9 @@ const INTAKE = `${SKILL_DIR}/references/intake.md`;
 const EVALS = `${SKILL_DIR}/evals/evals.json`;
 const BUDGET = "plugins/dx-harness/docs/token-budget-design.md";
 
-/* A tolerant read, because the implementation creates the references. A
-   missing file reads as empty and fails an assertion rather than throwing. */
 function read(file: string) {
   const full = path.join(process.cwd(), file);
-  return fs.existsSync(full) ? fs.readFileSync(full, "utf8") : "";
+  return fs.readFileSync(full, "utf8");
 }
 
 /* The 12 components in plan order, each with the output heading that carries

@@ -29,7 +29,7 @@ const WIDTH = 1280;
    prose. A missing file reads as empty and fails an assertion. */
 function flat(file: string) {
   const full = path.join(ROOT, file);
-  return fs.existsSync(full) ? fs.readFileSync(full, "utf8").replace(/\s+/g, " ") : "";
+  return fs.readFileSync(full, "utf8").replace(/\s+/g, " ");
 }
 
 function python(args: string[], env: NodeJS.ProcessEnv = process.env) {

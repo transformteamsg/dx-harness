@@ -359,8 +359,18 @@ def run_self_test():
         )
 
     # #456 AC2: every design skill in this plugin is within the cap.
+    design_skills = [
+        d
+        for d in find_skill_dirs(DEFAULT_SKILLS_ROOT)
+        if os.path.basename(os.path.dirname(d)) == "design"
+    ]
+    check_true(
+        "#456 AC2 finds the plugin's design skills",
+        len(design_skills) > 0,
+        f"no design skill under {DEFAULT_SKILLS_ROOT}",
+    )
     design_errors = []
-    for skill_dir in find_skill_dirs(DEFAULT_SKILLS_ROOT):
+    for skill_dir in design_skills:
         design_errors.extend(audit_description(skill_dir, PLUGIN_ROOT))
     check_true(
         "#456 AC2 every design skill description is within the cap",

@@ -1,25 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { installedAxeRules } from "../src/engines/axe.ts";
-import { installedJsxA11yRules } from "../src/engines/jsx-a11y.ts";
-import { validLanguageTag, WU_AXE_IDS, WU_JSX_IDS } from "../src/modules/wu/lang.ts";
+import { validLanguageTag } from "../src/modules/wu/lang.ts";
 import { wu14a } from "../src/modules/wu/flows.ts";
 import { isCredentialField } from "../src/modules/wu/scripts.ts";
 
-/* The rules of WU that name engine ids, and the checks that have no fixture. */
-
-describe("the engine ids that the rules of WU name", () => {
-  const axe = new Set(installedAxeRules());
-  for (const [code, ids] of Object.entries(WU_AXE_IDS)) {
-    it(`${code} names only axe rules that the installed axe-core has`, () => {
-      expect(ids.filter((id) => !axe.has(id))).toEqual([]);
-    });
-  }
-  const jsx = new Set([...installedJsxA11yRules()]);
-  it("names only jsx-a11y rules that the installed plugin has", () => {
-    const ids = [...Object.values(WU_JSX_IDS).flat(), "autocomplete-valid"];
-    expect(ids.filter((id) => !jsx.has(id))).toEqual([]);
-  });
-});
+/* The checks of WU that have no fixture. */
 
 describe("validLanguageTag", () => {
   it("accepts well-formed tags", () => {

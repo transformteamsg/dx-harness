@@ -651,12 +651,12 @@ PARITY_GROUPS = ("known-positive", "known-negative")
 
 
 def parity_fixtures():
-    """(group, basename, path) for every parity-corpus fixture, in a stable order."""
+    """(group, basename, path) for every parity-corpus fixture, in a stable order.
+    A missing group directory raises, so a renamed folder cannot empty the
+    corpus and let every parity case pass."""
     out = []
     for group in PARITY_GROUPS:
         d = os.path.join(PARITY_DIR, group)
-        if not os.path.isdir(d):
-            continue
         for name in sorted(os.listdir(d)):
             if name.startswith("."):
                 continue
@@ -695,7 +695,11 @@ def parity_cases(check_name, scan_one):
     """
     failures = []
     count = 0
-    for group, name, path in parity_fixtures():
+    fixtures = parity_fixtures()
+    for group in PARITY_GROUPS:
+        if not any(g == group for g, _, _ in fixtures):
+            failures.append(f"FAIL parity {group}: no fixture in {os.path.join(PARITY_DIR, group)}")
+    for group, name, path in fixtures:
         count += 1
         want = parity_expected(name, check_name)
         got = parity_normalise(scan_one(path), path, name)

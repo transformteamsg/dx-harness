@@ -31,11 +31,9 @@ const BUILD_READS = [
   `${HARNESS}/procedures/catalogue-mechanics.md`,
 ];
 
-/* A tolerant read, because the implementation creates the rules file. A
-   missing file reads as empty and fails an assertion rather than throwing. */
 function read(file: string) {
   const full = path.join(process.cwd(), file);
-  return fs.existsSync(full) ? fs.readFileSync(full, "utf8") : "";
+  return fs.readFileSync(full, "utf8");
 }
 
 /* Phrases only the writing rules carry. */

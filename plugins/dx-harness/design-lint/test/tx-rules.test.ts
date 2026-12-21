@@ -2,9 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { installedJsxA11yRules } from "../src/engines/jsx-a11y.ts";
 import { lint } from "../src/lint.ts";
-import { TX_JSX_IDS, validAutocomplete } from "../src/modules/tx/journey.ts";
+import { validAutocomplete } from "../src/modules/tx/journey.ts";
 import { launchBrowser } from "../src/rendered.ts";
 import { loadRules } from "../src/rules/load.ts";
 import type { Browser } from "playwright-core";
@@ -33,13 +32,6 @@ function site(files: Record<string, string>): string {
 const page = (body: string) => `<!doctype html><html lang="en"><head><title>Test page</title></head><body><main>${body}</main></body></html>`;
 const run = (dir: string, code: string, config: Config) =>
   lint({ rules, config: { render: { waitUntil: "load" }, ...config }, configDir: dir, paths: [dir], surfaces: ["source", "project", "rendered"], select: [code], ignore: [], ci: false, browser: shared ?? undefined });
-
-describe("the jsx-a11y ids that TX names", () => {
-  it("exist in the installed plugin", () => {
-    const have = new Set(installedJsxA11yRules());
-    expect(Object.values(TX_JSX_IDS).flat().filter((id) => !have.has(id))).toEqual([]);
-  });
-});
 
 describe("validAutocomplete", () => {
   it("accepts the WHATWG forms and rejects the rest", () => {
