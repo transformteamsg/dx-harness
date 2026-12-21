@@ -1606,6 +1606,30 @@ def coverage_drift_errors(repo_root):
     return []
 
 
+def build_claim_errors(rel, text, checks_dir):
+    """One error for each "built in #N" claim in text whose nearby
+    `checks/*.py` script is not in checks_dir. A claim with no script name
+    near it cannot be checked mechanically, so it is not reported."""
+    errors = []
+    # \s+ rather than a literal space: prose wraps at the column width, so
+    # "built in #155" can land as "built\nin #155" across a line break —
+    # a plain space in the pattern missed slp-6.md's claim for exactly
+    # this reason during #150's own review.
+    for match in re.finditer(r"built\s+in\s+#\d+", text):
+        before = text[max(0, match.start() - 200):match.start()]
+        after = text[match.end():match.end() + 40]
+        script = re.search(r"checks/([\w./-]+\.py)", after) or \
+            re.search(r"checks/([\w./-]+\.py)(?!.*checks/[\w./-]+\.py)",
+                      before, re.DOTALL)
+        if not script:
+            continue
+        claim = re.sub(r"\s+", " ", match.group(0))
+        if not os.path.isfile(os.path.join(checks_dir, script.group(1))):
+            errors.append(f"{rel} claims checks/{script.group(1)} exists via "
+                          f"{claim!r}; it does not")
+    return errors
+
+
 # ── Self-test ──────────────────────────────────────────────────────────────────
 
 def run_self_test():
@@ -2067,28 +2091,31 @@ def run_self_test():
         if not fname.endswith(".md"):
             continue
         with open(os.path.join(control_dir, fname)) as fh:
-            text = fh.read()
-        # \s+ rather than a literal space: prose wraps at the column width, so
-        # "built in #155" can land as "built\nin #155" across a line break —
-        # a plain space in the pattern missed slp-6.md's claim for exactly
-        # this reason during #150's own review.
-        for match in re.finditer(r"built\s+in\s+#\d+", text):
-            before = text[max(0, match.start() - 200):match.start()]
-            after = text[match.end():match.end() + 40]
-            script = re.search(r"checks/([\w./-]+\.py)", after) or \
-                re.search(r"checks/([\w./-]+\.py)(?!.*checks/[\w./-]+\.py)",
-                          before, re.DOTALL)
-            if not script:
-                continue
-            script_path = os.path.join(REPO_ROOT, "checks", script.group(1))
-            claim = re.sub(r"\s+", " ", match.group(0))
-            if not os.path.isfile(script_path):
-                got.append(f"standards/controls/{fname} claims "
-                          f"checks/{script.group(1)} exists via {claim!r}; "
-                          f"it does not")
+            got += build_claim_errors(f"standards/controls/{fname}", fh.read(),
+                                      os.path.join(REPO_ROOT, "checks"))
     if want != got:
         failures.append(f"FAIL every 'built in #N' claim names a script that "
                         f"exists: want: {want!r}; got: {got!r}")
+
+    # No file in the repository carries a false claim, so the live case above
+    # passes whether or not the extractor works. These fixtures prove it flags one.
+    checks_here = os.path.join(REPO_ROOT, "checks")
+    for name, text, want in [
+        ("a claim that names a missing script is flagged",
+         "Detection is built in #999 by `checks/no-such-scan.py`.",
+         ["x.md claims checks/no-such-scan.py exists via 'built in #999'; it does not"]),
+        ("a claim wrapped across a line break is flagged",
+         "Run `checks/no-such-scan.py`, built\nin #999.",
+         ["x.md claims checks/no-such-scan.py exists via 'built in #999'; it does not"]),
+        ("a claim that names a script that exists is not flagged",
+         "Detection is built in #161 by `checks/token-audit.py`.", []),
+        ("a claim that names no script is not flagged",
+         "The structure check is built in #161.", []),
+    ]:
+        case_count += 1
+        got = build_claim_errors("x.md", text, checks_here)
+        if got != want:
+            failures.append(f"FAIL {name}: want: {want!r}; got: {got!r}")
 
     # SLP-6 and TYP-3 can both pass on the same page (#150). Read both controls
     # from the live catalog and measure, rather than restating the numbers: the

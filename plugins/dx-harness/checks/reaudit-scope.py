@@ -320,12 +320,13 @@ def run_self_test():
     d = make_records({"r.md": "COL-2"})
     try:
         recs = record_controls(d)
-        keyed = {os.path.basename(p) for p in recs}
+        keyed = {os.path.basename(p): ids for p, ids in recs.items()}
     finally:
         cleanup(d)
-    if "TEMPLATE.md" in keyed:
+    if keyed != {"r.md": {"COL-2"}}:
         failures.append(
-            f"FAIL TEMPLATE excluded from record_controls — keyed {keyed}"
+            f"FAIL record_controls keys r.md with COL-2 and leaves out "
+            f"TEMPLATE.md: expected {{'r.md': {{'COL-2'}}}} — got {keyed}"
         )
 
     # ── Case 3: --category mode returns ALL records touching that category

@@ -36,6 +36,7 @@ describe("UU-2d", () => {
   });
   it("accepts a severity in another case", async () => {
     const r = await go("UU-2d", { "f.md": "### A\n\nSeverity: High\n" }, { findingsReportPath: "f.md" });
-    expect(r.findings).toEqual([]);
+    expect(r.ran).toContain("UU-2d");
+    expect([r.findings, r.notes]).toEqual([[], []]);
   });
 });
