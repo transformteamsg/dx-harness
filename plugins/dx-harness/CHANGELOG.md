@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.0 (2026-12-22)
+
 ### Added
 
 - **Code review guide**: `docs/code-review.md` explains how `dx-code-review` chooses and runs its facets, what it leaves out, how a re-review and the one pass work, and how `REVIEW.md` changes the defaults ([#627](https://github.com/transformteamsg/dx-harness/pull/627)).
@@ -17,12 +19,6 @@
 - **Skip what CI already checks**: on GitHub, a `CI coverage` section in `REVIEW.md` names the checklist items each CI check covers, `dx-code-review` skips an item whose check passed at the head commit, asks whether to continue when a declared check failed, and its summary names each pending or missing check and any item name it does not know ([#633](https://github.com/transformteamsg/dx-harness/issues/633)).
 - **One pass for small changes**: `dx-code-review` reviews a pull request with fewer than 200 changed lines after the skips and no high-risk path, such as `auth` or `.github/workflows/**`, in one pass that starts no facet subagent and runs only the checklist items that can give an Important finding, unless the request asks for a full review or names a facet, and `REVIEW.md` can replace the limit and the paths ([#634](https://github.com/transformteamsg/dx-harness/issues/634)).
 
-### Fixed
-
-- **Reads at the head commit**: `dx-code-review` reads `REVIEW.md`, the manifest, and every file a finding cites at the pull request's head commit, never from the working directory, and a file it cannot read there confirms no finding ([#403](https://github.com/transformteamsg/dx-harness/issues/403)).
-- **One excerpt length**: `dx-code-review` asks for 5 to 10 lines of context in each code excerpt, in the skill and in its comment template alike ([#373](https://github.com/transformteamsg/dx-harness/issues/373)).
-- **No manifest, no trace**: where a suggestion names a shell command and the repository has no manifest, `dx-code-review` notes the missing manifest and stops there, rather than tracing the command against a list of failure modes that the skill does not define ([#373](https://github.com/transformteamsg/dx-harness/issues/373)).
-
 ### Changed
 
 - **One test quality standard**: `dx-write-tests` and `dx-implement-issue` plan and write tests to the same standard that `dx-code-review` reviews them against, in `procedures/test-standards.md`, and the review also flags a test that cannot fail, such as a loop over a list with no non-empty guard or a case that passes when its tool is missing ([#649](https://github.com/transformteamsg/dx-harness/issues/649)).
@@ -30,6 +26,12 @@
 - **Review prepass script**: on GitHub, `dx-code-review` fetches the request, its threads, and `REVIEW.md`, applies the skip rules, picks the facets by path, and caps the nits with `scripts/review-prepass.py`, which reads its rules from `procedures/review-defaults.md` ([#628](https://github.com/transformteamsg/dx-harness/issues/628)).
 - **One evidence bundle per review**: on GitHub, `scripts/review-prepass.py` fetches the diff once and reads `REVIEW.md`, the root manifests, and each changed file at the head commit into one bundle, and every `dx-code-review` facet and the verification step read it instead of fetching the same evidence again ([#629](https://github.com/transformteamsg/dx-harness/issues/629)).
 - **Run a check before listing it as manual**: `dx-create-pr` tells the agent to run any check it can run, put the result in the Test plan, list only what needs a person under Manual verification, and write `None` when nothing is left ([#619](https://github.com/transformteamsg/dx-harness/issues/619)).
+
+### Fixed
+
+- **Reads at the head commit**: `dx-code-review` reads `REVIEW.md`, the manifest, and every file a finding cites at the pull request's head commit, never from the working directory, and a file it cannot read there confirms no finding ([#403](https://github.com/transformteamsg/dx-harness/issues/403)).
+- **One excerpt length**: `dx-code-review` asks for 5 to 10 lines of context in each code excerpt, in the skill and in its comment template alike ([#373](https://github.com/transformteamsg/dx-harness/issues/373)).
+- **No manifest, no trace**: where a suggestion names a shell command and the repository has no manifest, `dx-code-review` notes the missing manifest and stops there, rather than tracing the command against a list of failure modes that the skill does not define ([#373](https://github.com/transformteamsg/dx-harness/issues/373)).
 
 ## 0.9.0 (2026-11-05)
 
