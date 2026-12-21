@@ -143,11 +143,13 @@ The second line goes on an inline finding only, and the summary comment omits it
 
    The `scope` field says which diff the facets examine. Where `scope.mode` is `incremental`, the newest summary from this skill recorded `scope.base_sha`, and that commit is in the history of `{head_sha}`. The bundle's `diff` then holds the commits from `scope.base_sha` to `{head_sha}`, plus the files of the open skill threads, and its `full_diff` holds the whole diff. Otherwise `diff` holds the whole diff, and `scope.reason` says why.
 
+   The `ci` field applies the CI coverage declaration per `review-facet.md` § Declaring CI coverage. `ci.covered` holds each item whose check passed, with its facet and the check. `ci.failed` holds each failed check with the items it covers. `ci.pending` and `ci.not_run` name checks whose items run. `ci.unknown_items` holds each declared name that no angle reference contains. `ci.checks` is `none` where the request has no checks, and `unread` where `gh pr checks` failed, with the error in `ci.error`.
+
    The `bundle` field is the evidence bundle: the diff of the remaining paths, the diff of the lockfiles in `lockfile_diff`, and `REVIEW.md`, the root manifests, and each remaining path read at `{head_sha}`. Where its `error` is null, `bundle.index` is `{bundle}`, which every facet receives. Where its `error` is set, the script still exits 0, and the stop rule below does not apply to that failed call. The review continues with no bundle: send no `{bundle}`, and each facet fetches its own evidence.
 
    **The script exits with an error**, from a failed `gh` call, a `REVIEW.md` that is not a file, or a `REVIEW.md` override with a value that is not valid → stop the review, print the error, post nothing, and resolve no thread. Do not run the script again.
 
-   On GitLab, the script does not run, and there is no bundle. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, including its overrides of `review-defaults.md`. Apply the default skips per `review-facet.md` § Applying the default skips. Pick the facets per Choosing the facets with the values that result. Every GitLab review examines the full diff: take `scope.mode` as `full` with no reason. A failed `glab` call, or an override with a value that is not valid, stops the review the same way.
+   On GitLab, the script does not run, and there is no bundle. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, including its overrides of `review-defaults.md`. Apply the default skips per `review-facet.md` § Applying the default skips. Pick the facets per Choosing the facets with the values that result. Every GitLab review examines the full diff: take `scope.mode` as `full` with no reason. Apply no CI coverage: every checklist item runs, and the summary has no CI line. A failed `glab` call, or an override with a value that is not valid, stops the review the same way.
 3. Read the thread sets from `threads`, for deduplication (analysis step 1) and resolution (step 9):
    - **`all_open`**: every thread whose `isResolved` is false. Used for deduplication in analysis step 1.
    - **`open_skill`**: of those, each thread whose first comment contains `code-review`. Used for resolution in step 9.
@@ -158,13 +160,20 @@ The second line goes on an inline finding only, and the summary comment omits it
 4. Check the scope and the paths in order and take the first that fits:
    - **`scope.mode` is `unchanged`** → print the nothing-changed outcome in [references/summary-format.md](references/summary-format.md) and stop. Start no facet, post nothing, and resolve no thread.
    - **`every_path_skipped` is true** → print the every-path-skipped outcome in [references/summary-format.md](references/summary-format.md), name the rules in `review_md.skip_rules` and the `section` of each entry in `paths.default_skipped`, and stop.
-   - **Otherwise** → step 5. Carry `paths.skipped`, `paths.default_skipped`, and `paths.security_only` to the summary's Skipped line, and `review_md.unknown_overrides` to its Not applied line.
+   - **`ci.failed` is not empty** → ask, then wait:
+
+     > "The CI check(s) <checks> failed at <head_sha>. Stop the review, or continue without the checklist items they cover?"
+
+     "Stop" → stop the review, post nothing, and resolve no thread. "Continue" → step 5.
+   - **Otherwise** → step 5.
+
+   Carry `paths.skipped`, `paths.default_skipped`, `paths.security_only`, and `ci.covered` to the summary's Skipped line, `review_md.unknown_overrides` and `ci.unknown_items` to its Not applied line, and the rest of `ci` to its CI line. Never wait for a pending check, and never ask about one.
 5. Choose the facets per Choosing the facets. `triage.selected` holds the facets that triage picks. Where no facet is left, print the every-path-skipped outcome and stop.
 6. **Dispatch the facets in parallel.** Start one subagent for each chosen facet from the facet's agent definition, all in one message, so that they run at the same time. Set no model on the dispatch, so the definition's `model` field applies. Give each one this prompt and nothing else:
 
    > "Facet run dispatched by dx-code-review. Run `<path to the facet's SKILL.md>` on {forge} {owner}/{repo} request {number} at head commit {head_sha}, with the evidence bundle at {bundle}."
 
-   Where there is no `{bundle}`, leave out the bundle clause and add "Leave these paths out of the diff: <paths>." With a bundle, add no such sentence. Its paths are the `path` of each entry in `paths.default_skipped`, and for every facet except Security, the `path` of each entry in `paths.security_only`. Leave out that sentence where it names no path. Add the issue number where the reviewer gave one in step 7. Wait until every subagent has returned, and start no wake-up, monitor, or polling call while they run.
+   Where there is no `{bundle}`, leave out the bundle clause and add "Leave these paths out of the diff: <paths>." With a bundle, add no such sentence. Its paths are the `path` of each entry in `paths.default_skipped`, and for every facet except Security, the `path` of each entry in `paths.security_only`. Leave out that sentence where it names no path. Add "Skip these checklist items, which a CI check covers: <items>." Its items are the facet's entries in `ci.covered`, and after "continue" in step 4, its entries in each `ci.failed` check. Leave out that sentence where it names no item. Add the issue number where the reviewer gave one in step 7. Wait until every subagent has returned, and start no wake-up, monitor, or polling call while they run.
 7. **Collect the results.** Check these in order and take the first that fits:
    - **A subagent does not start, and its error names the model that the facet's agent definition sets** ("unknown model: claude-mini-2", "you do not have access to this model") → start that facet again from the same agent definition, with the dispatch's model set to the session model. Where the dispatch takes only a model family alias, give the session model's family (`opus` for `claude-opus-5-5`). Record the facet and the model that the session cannot use for the summary's Models line, and repeat this step. A second failure of that facet takes the next bullet.
    - **A subagent fails, returns no result, or returns `Status: failed`** → stop the review. Post nothing and resolve no thread. Name each facet that failed and its error.
@@ -193,7 +202,7 @@ The second line goes on an inline finding only, and the summary comment omits it
     }' -f threadId="{thread_id}"
     ```
 10. **Post once.** Post every finding that no analysis step dropped, including a missing-test candidate from the Contract facet. Post them as a **single review**, not one comment per finding and not one review per facet: [references/inline-comment-format.md](references/inline-comment-format.md) for the `gh api` invocation and its fallback.
-11. Print the outcome and summary per [references/summary-format.md](references/summary-format.md), chosen once for the whole review. Merge each facet's `Model`, `Truncated`, `Skipped`, `Declared manual`, and `Reviewer To-Do` lines into the one summary, and take its Scope line and its head marker from `scope`.
+11. Print the outcome and summary per [references/summary-format.md](references/summary-format.md), chosen once for the whole review. Merge each facet's `Model`, `Truncated`, `Skipped`, `Declared manual`, and `Reviewer To-Do` lines into the one summary, take its Scope line and its head marker from `scope`, and its CI line from `ci`.
 
 ---
 

@@ -18,6 +18,7 @@ and the reviewing section of [pr-mechanics.md](pr-mechanics.md).
 - `{head_sha}`, the head commit the orchestrator read
 - `{bundle}`, the evidence bundle's `index.json`, where the orchestrator wrote one. It holds the diff, and files read at `{head_sha}`. Where its `base_sha` is not null, its `diff` holds only the commits after `base_sha`, plus the files of the open threads from `dx-code-review`, and its `full_diff` holds the whole diff
 - Where the orchestrator wrote no bundle, the paths to leave out of the diff, per Applying the default skips
+- The checklist items to skip, where a CI check covers them, per Declaring CI coverage
 - For the Contract facet only, an issue number the reviewer gave, where an earlier run of that facet returned the no-issue question
 
 Do not resolve the repository again, and pass `--repo {owner}/{repo}` to every call.
@@ -142,6 +143,34 @@ globs. A list that `REVIEW.md` does not set keeps its default.
 The orchestrator applies every override. A facet applies only `Test plan headings`, in
 the Contract facet's test plan check.
 
+### Declaring CI coverage
+
+A CI coverage declaration is a list item under a heading whose text is `CI coverage`,
+in any case, at any level. The section ends at the next heading of the same or a
+higher level. The first value in backticks on the item names a CI check, as `gh pr
+checks` lists it. Each later value in backticks names a checklist item: the bold label
+of an item in a facet's angle reference, in any case.
+
+```markdown
+## CI coverage
+
+- `typecheck` covers `Unresolved reference` and `Type coercion`
+- `lint` covers `Error handling`
+```
+
+`scripts/review-prepass.py` applies the declaration on GitHub and records the result
+in `ci`. A declared check counts by its state at `{head_sha}`:
+
+- **Passed** → the items it covers do not run.
+- **Failed** → the orchestrator asks the reviewer whether to stop or continue. On "continue", the items it covers do not run.
+- **Pending, skipped, cancelled, or not listed** → the items it covers run.
+
+An item name that no angle reference contains covers nothing. Where the request has no
+checks, or the checks cannot be read, every item runs. On GitLab, no declaration
+applies, and every item runs.
+
+A facet does not read the declaration. It skips the items that its prompt names.
+
 ## Applying the default skips
 
 The orchestrator leaves out the paths that the `Lockfiles` and `Snapshot files`
@@ -164,7 +193,8 @@ line.
 
 Run every angle the facet's reference file defines, on the diff that remains after
 `REVIEW.md`. Work through each checklist item explicitly, rather than scanning for
-anything that stands out.
+anything that stands out. Skip each item that the prompt names as covered by a CI
+check, and raise no candidate under it.
 
 **Raise every candidate the angle finds, then trim.** Do not stop looking at a count.
 Rank what the angle raised, keep the top 6, and record the angle name and the number

@@ -29,6 +29,7 @@ esac
 if [ -f "$FAKE_GH/$key.fail" ]; then cat "$FAKE_GH/$key.fail" >&2; exit 1; fi
 if [ "$key" = blobs ]; then exec python3 "$FAKE_GH/blobs.py" "$@"; fi
 cat "$FAKE_GH/$key.json"
+if [ -f "$FAKE_GH/$key.exit" ]; then exit "$(cat "$FAKE_GH/$key.exit")"; fi
 `;
 
 /* Answers the file query from tree.json: each `-f <alias>=<sha>:<path>`
@@ -71,6 +72,8 @@ type Fixture = {
   /* What `gh pr checks` lists. Left out, the request has no checks, and gh
      exits 1 as it does then. */
   checks?: { name: string; bucket: string }[];
+  /* The status gh exits with after it prints the checks. */
+  checksExit?: number;
   fail?: Partial<
     Record<"pr" | "threads" | "review" | "diff" | "blobs" | "compare" | "compare_diff" | "checks", string>
   >;
@@ -133,6 +136,7 @@ function fixture(f: Fixture) {
   write("tree.json", f.tree ?? Object.fromEntries(files.map((p) => [p, `// ${p}\n`])));
   if (f.checks) write("checks.json", f.checks);
   else write("checks.fail", "no checks reported on the 'feat/x' branch");
+  if (f.checksExit !== undefined) write("checks.exit", String(f.checksExit));
   for (const [key, message] of Object.entries(f.fail ?? {})) write(`${key}.fail`, message);
   return { dir, bin, out: path.join(dir, "prepass.json") };
 }
@@ -849,6 +853,13 @@ describe("CI coverage skips the checklist items that a passed check covers", () 
     expect(run.status, run.stderr).toBe(0);
     expect(run.written.ci.covered).toEqual([]);
     expect(run.written.ci.unknown_items).toEqual([{ check: "typecheck", item: "Unresolved import" }]);
+  });
+
+  it("a checks list that gh prints before it exits 8 for a pending check is still read", () => {
+    const run = prepare({ reviewMd: declared, checks: [{ name: "typecheck", bucket: "pending" }], checksExit: 8 });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.written.ci.checks).toBe("listed");
+    expect(run.written.ci.pending).toEqual(["typecheck"]);
   });
 
   it("a gh checks call that fails for another reason covers no item and records the error", () => {
