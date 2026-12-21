@@ -154,7 +154,7 @@ The second line goes on an inline finding only, and the summary comment omits it
 
    > "Facet run dispatched by dx-code-review. Run `<path to the facet's SKILL.md>` on {forge} {owner}/{repo} request {number} at head commit {head_sha}, with the evidence bundle at {bundle}."
 
-   Leave out the bundle clause where there is no `{bundle}`, and add "Leave these paths out of the diff: <paths>." Its paths are the `path` of each entry in `paths.default_skipped`, and for every facet except Security, the `path` of each entry in `paths.security_only`. Leave out that sentence where it names no path. Add the issue number where the reviewer gave one in step 7. Wait until every subagent has returned, and start no wake-up, monitor, or polling call while they run.
+   Where there is no `{bundle}`, leave out the bundle clause and add "Leave these paths out of the diff: <paths>." With a bundle, add no such sentence. Its paths are the `path` of each entry in `paths.default_skipped`, and for every facet except Security, the `path` of each entry in `paths.security_only`. Leave out that sentence where it names no path. Add the issue number where the reviewer gave one in step 7. Wait until every subagent has returned, and start no wake-up, monitor, or polling call while they run.
 7. **Collect the results.** Check these in order and take the first that fits:
    - **A subagent fails, returns no result, or returns `Status: failed`** → stop the review. Post nothing and resolve no thread. Name each facet that failed and its error.
    - **The Contract result has the no-issue question** → ask it. A number in reply → dispatch the Contract facet again with that number, and repeat this step. "Proceed" → keep the result.
