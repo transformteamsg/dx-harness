@@ -494,4 +494,11 @@ describe("REVIEW.md overrides the review defaults", () => {
     expect(result.kept).toHaveLength(10);
     expect(result.held_back_count).toBe(2);
   });
+
+  it("a nit cap of zero keeps no nit on a first review", () => {
+    const result = capNitsAfter(overrides({ "Nit cap": "- `0`" }), 3);
+    expect(result.re_review).toBe(false);
+    expect(result.kept).toEqual([]);
+    expect(result.held_back_count).toBe(3);
+  });
 });
