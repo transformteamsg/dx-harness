@@ -80,7 +80,9 @@ facet out, whichever bullet above fired.
 Triage reads the paths that remain after `REVIEW.md`, and picks each facet whose
 condition holds. The prepass applies these conditions and records the result in
 `triage`. The test-file, Markdown, and test-plan patterns are in
-[`review-defaults.md`](../../../procedures/review-defaults.md).
+[`review-defaults.md`](../../../procedures/review-defaults.md), and `REVIEW.md` can
+replace them per `review-facet.md` § Applying `REVIEW.md`. The prepass records the
+values it used in `defaults`.
 
 - **Contract** → the pull request's body or closing references link an issue, its body has a test plan section, or a path is a test file.
 - **Correctness** → any path remains.
@@ -129,9 +131,9 @@ The second line goes on an inline finding only, and the summary comment omits it
 
    The `bundle` field is the evidence bundle: the diff, and `REVIEW.md`, the root manifests, and each remaining path read at `{head_sha}`. Where its `error` is null, `bundle.index` is `{bundle}`, which every facet receives. Where its `error` is set, the script still exits 0, and the stop rule below does not apply to that failed call. The review continues with no bundle: send no `{bundle}`, and each facet fetches its own evidence.
 
-   **The script exits with an error**, from a failed `gh` call or a `REVIEW.md` that is not a file → stop the review, print the error, post nothing, and resolve no thread. Do not run the script again.
+   **The script exits with an error**, from a failed `gh` call, a `REVIEW.md` that is not a file, or a `REVIEW.md` override with a value that is not valid → stop the review, print the error, post nothing, and resolve no thread. Do not run the script again.
 
-   On GitLab, the script does not run, and there is no bundle. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, and pick the facets per Choosing the facets. A failed `glab` call stops the review the same way.
+   On GitLab, the script does not run, and there is no bundle. Fetch the same values with the commands in `pr-mechanics.md` § Reviewing a request: `{head_sha}` is the merge request's head commit, and the thread sets come from its discussions and their award emoji. Read `REVIEW.md` per `review-facet.md` § Applying `REVIEW.md`, including its overrides of `review-defaults.md`, and pick the facets per Choosing the facets with the values that result. A failed `glab` call, or an override with a value that is not valid, stops the review the same way.
 3. Read the thread sets from `threads`, for deduplication (analysis step 1) and resolution (step 9):
    - **`all_open`**: every thread whose `isResolved` is false. Used for deduplication in analysis step 1.
    - **`open_skill`**: of those, each thread whose first comment contains `code-review`. Used for resolution in step 9.
@@ -141,7 +143,7 @@ The second line goes on an inline finding only, and the summary comment omits it
      **Report the verdicts and nothing more.** One 👎 silences no pattern and drops no finding. Suppression is the registry's, and it has a threshold.
 4. Check the paths in order and take the first that fits:
    - **`every_path_skipped` is true** → print the every-path-skipped outcome in [references/summary-format.md](references/summary-format.md), name the rules in `review_md.skip_rules`, and stop.
-   - **Otherwise** → step 5. Carry `paths.skipped` to the summary's Skipped line.
+   - **Otherwise** → step 5. Carry `paths.skipped` to the summary's Skipped line, and `review_md.unknown_overrides` to its Not applied line.
 5. Choose the facets per Choosing the facets. `triage.selected` holds the facets that triage picks.
 6. **Dispatch the facets in parallel.** Start one subagent for each chosen facet, all in one message, so that they run at the same time. Give each one this prompt and nothing else:
 
@@ -192,15 +194,15 @@ A finding produced by a rule from `REVIEW.md` names that rule.
    - **Never cap Important or Pre-existing.**
    - **With an overlay, drop every candidate whose pattern it suppresses:** not tagged, not verified, not posted. Count the drops for the summary. Only an overlay row whose `Status` starts with `suppressed` suppresses a pattern. With no overlay, skip this bullet.
    - **On a re-review (`re_review` is true), hold back every nit, unverified.** Run no script. Carry the count to the summary.
-   - **Otherwise cap nits at 5.** The cap covers the whole review, across every facet and every angle, so one angle may use all 5. With 5 nits or fewer, keep them all: none is held back, and a nit that step 3 drops has no backfill. With more than 5, the script ranks them; do not rank them yourself. Give it every remaining candidate as a JSON array with its `severity`, `file`, `line`, and `evidence`:
+   - **Otherwise cap nits at `{nit_cap}`**: `defaults.nit_cap` in the prepass, or on GitLab the nit cap per `review-defaults.md` after `REVIEW.md`. The cap covers the whole review, across every facet and every angle, so one angle may use all of it. With `{nit_cap}` nits or fewer, keep them all: none is held back, and a nit that step 3 drops has no backfill. With more, the script ranks them; do not rank them yourself. Give it every remaining candidate as a JSON array with its `severity`, `file`, `line`, and `evidence`:
      ```bash
      python3 <harness>/scripts/review-prepass.py cap-nits --prepass <file> <<'EOF'
      [<candidates>]
      EOF
      ```
-     It ranks a nit whose `evidence` cites a `file:line` above one that does not, then by diff order. It prints `kept`, the first 5, and `held_back`, the rest, as positions in that array, counted from 0, in rank order.
+     It ranks a nit whose `evidence` cites a `file:line` above one that does not, then by diff order. It prints `kept`, the first `{nit_cap}`, and `held_back`, the rest, as positions in that array, counted from 0, in rank order.
 
-     **Backfill a kept nit that step 3 drops:** pull in the first nit left in `held_back`, verify it, and repeat until 5 nits stand or `held_back` is empty. Carry the number still in `held_back`, not `held_back_count`, to the summary.
+     **Backfill a kept nit that step 3 drops:** pull in the first nit left in `held_back`, verify it, and repeat until `{nit_cap}` nits stand or `held_back` is empty. Carry the number still in `held_back`, not `held_back_count`, to the summary.
 3. **Verify each surviving candidate in one pass.** Take one candidate, do all three parts below on it, then take the next. Read every file per `review-facet.md` § Reading repository files.
 
    Before Part 1 of the first candidate, read in one call, one command or several reads in one message, every file that a surviving candidate names in its `file` or `evidence` field. Where `bundle.error` is null, read a path in `bundle.files` from the local file it names. A path in `bundle.absent` does not exist at `{head_sha}`, so it takes no read. Read each other file at `{head_sha}`. Where a suggestion names a library or a shell command, add all four manifests that Part 2 lists. Read in a later call only a file that the first read did not hold: one that a part below shows you need, or one that a backfilled nit names.

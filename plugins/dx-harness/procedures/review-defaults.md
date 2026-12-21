@@ -2,8 +2,8 @@
 
 `dx-code-review` applies these rules on every pull request. `scripts/review-prepass.py`
 reads them from this file, and on GitLab the orchestrator reads them here. A
-repository's `REVIEW.md` does not change them: it adds check rules and skip rules per
-[review-facet.md](review-facet.md) § Applying `REVIEW.md`.
+repository's `REVIEW.md` can replace a list in one section, and add check rules and
+skip rules, per [review-facet.md](review-facet.md) § Applying `REVIEW.md`.
 
 Each section holds its values in backticks on list items. A glob matches a file name,
 not a path.
@@ -31,6 +31,7 @@ names, in any case.
 
 ## Nit cap
 
-The number of nits a first review keeps. A re-review keeps none.
+The number of nits a first review keeps, a whole number from 0 up. A re-review keeps
+none.
 
 - `5`
